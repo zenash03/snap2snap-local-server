@@ -98,10 +98,22 @@ type CreateCheckoutInput = {
   metadata: Record<string, string>;
 };
 
-type CheckoutConfiguration = {
-  id: string;
-  purchase_url?: string | null;
+type WhopHttpResponse = {
+  ok: boolean;
+  status: number;
+  json: () => Promise<unknown>;
 };
+
+async function whopRequest(
+  url: string,
+  init: {
+    method: string;
+    headers: Record<string, string>;
+    body?: string;
+  }
+) {
+  return (await fetch(url, init)) as WhopHttpResponse;
+}
 
 export async function createWhopCheckout(input: CreateCheckoutInput) {
   const body: Record<string, unknown> = {
@@ -115,11 +127,14 @@ export async function createWhopCheckout(input: CreateCheckoutInput) {
     body.account_id = input.accountId;
   }
 
-  const response = await fetch(`${getWhopApiBase()}/checkout_configurations`, {
-    method: "POST",
-    headers: whopHeaders(),
-    body: JSON.stringify(body),
-  });
+  const response = await whopRequest(
+    `${getWhopApiBase()}/checkout_configurations`,
+    {
+      method: "POST",
+      headers: whopHeaders(),
+      body: JSON.stringify(body),
+    }
+  );
 
   const payload = (await response.json().catch(() => null)) as
     | CheckoutConfiguration
@@ -134,7 +149,7 @@ export async function createWhopCheckout(input: CreateCheckoutInput) {
 }
 
 export async function deleteWhopCheckout(checkoutId: string) {
-  const response = await fetch(
+  const response = await whopRequest(
     `${getWhopApiBase()}/checkout_configurations/${encodeURIComponent(checkoutId)}`,
     {
       method: "DELETE",
