@@ -31,38 +31,8 @@ const uploadRateLimiter = rateLimiter({
   skip: (c) => c.req.method !== "POST",
 });
 
-function originFromEnvUrl(value: string | undefined) {
-  const raw = value?.trim();
-  if (!raw) return null;
-
-  try {
-    return new URL(raw).origin;
-  } catch {
-    return raw.replace(/\/$/, "") || null;
-  }
-}
-
-function allowedCorsOrigins() {
-  const fromList = (process.env.CORS_ORIGIN ?? "")
-    .split(",")
-    .map((origin) => origin.trim().replace(/\/$/, ""))
-    .filter(Boolean);
-
-  const fromUrls = [
-    originFromEnvUrl(process.env.WEB_APP_URL),
-    originFromEnvUrl(process.env.BASE_WEB_URL),
-  ].filter((origin): origin is string => Boolean(origin));
-
-  return [...new Set([...fromList, ...fromUrls])];
-}
-
 function corsOrigin() {
-  const origins = allowedCorsOrigins();
-  if (origins.length === 0 || origins.includes("*")) {
-    return "*";
-  }
-
-  return (origin: string) => (origins.includes(origin) ? origin : null);
+  return (origin: string) => origin || "*";
 }
 
 const app = new Hono();
