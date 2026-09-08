@@ -31,19 +31,51 @@ const uploadRateLimiter = rateLimiter({
   skip: (c) => c.req.method !== "POST",
 });
 
-function corsOrigin() {
-  const raw = process.env.CORS_ORIGIN?.trim() ?? "*";
-  if (raw === "*") return "*";
-  const origins = raw
+function originFromEnvUrl(value: string | undefined) {
+  const raw = value?.trim();
+  if (!raw) return null;
+
+  try {
+    return new URL(raw).origin;
+  } catch {
+    return raw.replace(/\/$/, "") || null;
+  }
+}
+
+function allowedCorsOrigins() {
+  const fromList = (process.env.CORS_ORIGIN ?? "")
     .split(",")
-    .map((origin) => origin.trim())
+    .map((origin) => origin.trim().replace(/\/$/, ""))
     .filter(Boolean);
-  return origins.length <= 1 ? origins[0] ?? "*" : origins;
+
+  const fromUrls = [
+    originFromEnvUrl(process.env.WEB_APP_URL),
+    originFromEnvUrl(process.env.BASE_WEB_URL),
+  ].filter((origin): origin is string => Boolean(origin));
+
+  return [...new Set([...fromList, ...fromUrls])];
+}
+
+function corsOrigin() {
+  const origins = allowedCorsOrigins();
+  if (origins.length === 0 || origins.includes("*")) {
+    return "*";
+  }
+
+  return (origin: string) => (origins.includes(origin) ? origin : null);
 }
 
 const app = new Hono();
 
-app.use("*", cors({ origin: corsOrigin() }));
+app.use(
+  "*",
+  cors({
+    origin: corsOrigin(),
+    allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowHeaders: ["Content-Type", "Authorization", "X-Gallery-Token"],
+    maxAge: 86400,
+  })
+);
 
 app.get("/health", (c) => c.json({ ok: true }));
 app.route("/auth", authRoutes);

@@ -53,7 +53,11 @@ async function markEventPaid(options: {
 
 export const whopWebhookRoutes = new Hono().post("/whop", async (c) => {
   const rawBody = await c.req.text();
-  const headers = Object.fromEntries(c.req.raw.headers);
+  const headers = {
+    "webhook-id": c.req.header("webhook-id"),
+    "webhook-timestamp": c.req.header("webhook-timestamp"),
+    "webhook-signature": c.req.header("webhook-signature"),
+  };
 
   let webhookEvent: ReturnType<typeof unwrapWhopWebhook>;
 
