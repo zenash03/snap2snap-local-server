@@ -98,6 +98,11 @@ type CreateCheckoutInput = {
   metadata: Record<string, string>;
 };
 
+type CheckoutConfiguration = {
+  id: string;
+  purchase_url?: string | null;
+};
+
 type WhopHttpResponse = {
   ok: boolean;
   status: number;
