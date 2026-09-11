@@ -99,9 +99,7 @@ export default function EventSettingsPage() {
 
     const payment = searchParams.get("payment");
     if (payment === "success") {
-      setPlanMessage(
-        "Payment submitted. Paid features activate after Whop confirms the payment."
-      );
+      setPlanMessage("Payment received. Unlocking paid features…");
       return;
     }
     if (payment === "cancelled") {
@@ -117,10 +115,16 @@ export default function EventSettingsPage() {
 
     let cancelled = false;
 
+    const receiptId =
+      searchParams.get("receipt_id") ?? searchParams.get("receiptId");
+    const statusPath = receiptId
+      ? `/billing/events/${slug}/status?receiptId=${encodeURIComponent(receiptId)}`
+      : `/billing/events/${slug}/status`;
+
     const poll = async () => {
       for (let attempt = 0; attempt < 15 && !cancelled; attempt += 1) {
         try {
-          const status = (await apiFetch(`/billing/events/${slug}/status`)) as {
+          const status = (await apiFetch(statusPath)) as {
             plan: EventPlan;
             paymentStatus: PaymentStatus;
           };
@@ -148,7 +152,7 @@ export default function EventSettingsPage() {
             return;
           }
         } catch {
-          // Keep polling while Whop confirms the payment.
+          // Keep polling until the payment is marked paid.
         }
         await new Promise((resolve) => setTimeout(resolve, 2000));
       }

@@ -10,11 +10,17 @@ import { createCheckoutSchema } from "@app/shared/validators";
 import {
   createWhopCheckout,
   deleteWhopCheckout,
+  getWhopPayment,
   getWhopPlanId,
   resolveWhopCheckoutUrl,
   WhopApiError,
 } from "../lib/whop.js";
 import { canPurchasePlan } from "../lib/event-limits.js";
+import {
+  fulfillSucceededWhopPayment,
+  isSucceededWhopPayment,
+  paymentRecordFromWhop,
+} from "../lib/whop-fulfill.js";
 
 const JWT_SECRET = process.env.JWT_SECRET!;
 const WEB_APP_URL = process.env.WEB_APP_URL ?? "https://127.0.0.1:3443";
@@ -223,7 +229,7 @@ export const billingRoutes = new Hono()
 
       const slug = c.req.param("slug");
 
-      const [event] = await db
+      let [event] = await db
         .select()
         .from(events)
         .where(
@@ -235,6 +241,30 @@ export const billingRoutes = new Hono()
 
       if (!event) {
         return c.json({ error: "Event not found" }, 404);
+      }
+
+      const receiptId =
+        c.req.query("receiptId") ?? c.req.query("receipt_id") ?? "";
+
+      if (
+        event.paymentStatus !== "paid" &&
+        receiptId.startsWith("pay_")
+      ) {
+        try {
+          const payment = paymentRecordFromWhop(await getWhopPayment(receiptId));
+
+          if (payment && isSucceededWhopPayment(payment)) {
+            const updated = await fulfillSucceededWhopPayment(payment, {
+              expectedEventId: event.id,
+            });
+
+            if (updated) {
+              event = updated;
+            }
+          }
+        } catch (error) {
+          console.error("Failed to confirm Whop receipt", error);
+        }
       }
 
       return c.json({

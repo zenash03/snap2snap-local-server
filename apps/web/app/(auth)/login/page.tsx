@@ -79,7 +79,7 @@ export default function LoginPage() {
 
       {/* Right auth card */}
       <div className="flex flex-1 items-center justify-center px-4 py-8 md:px-8">
-        <Card className="w-full max-w-sm border shadow-sm">
+        <Card className="w-full max-w-sm overflow-visible border shadow-sm">
           <CardHeader className="space-y-2">
             <CardTitle className="text-xl text-foreground">Sign in</CardTitle>
             <CardDescription className="text-sm text-muted-foreground">
@@ -89,8 +89,20 @@ export default function LoginPage() {
 
           <CardContent className="space-y-4">
             {/* Google button block */}
-            <div className="flex justify-center">
-              <GoogleLogin onSuccess={handleGoogleSuccess} onError={handleGoogleError} />
+            <div className="relative z-10 flex w-full justify-center overflow-visible">
+              <GoogleLogin
+                onSuccess={handleGoogleSuccess}
+                onError={handleGoogleError}
+                use_fedcm_for_button
+                text="signin_with"
+                shape="rectangular"
+                size="large"
+                width="320"
+                containerProps={{
+                  className: "flex w-full justify-center overflow-visible",
+                  style: { height: 44, overflow: "visible" },
+                }}
+              />
             </div>
 
             <div className="flex items-center gap-2">

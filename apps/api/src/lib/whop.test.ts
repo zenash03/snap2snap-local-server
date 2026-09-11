@@ -111,6 +111,26 @@ describe("createWhopCheckout", () => {
     );
   });
 
+  it("retrieves a payment by id", async () => {
+    vi.resetModules();
+    process.env.WHOP_API_KEY = "whop_key";
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ id: "pay_1", status: "succeeded" }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { getWhopPayment } = await import("./whop.js");
+    await expect(getWhopPayment("pay_1")).resolves.toEqual({
+      id: "pay_1",
+      status: "succeeded",
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://api.whop.com/api/v1/payments/pay_1",
+      expect.objectContaining({ method: "GET" })
+    );
+  });
+
   it("throws WhopApiError when Whop rejects the request", async () => {
     vi.resetModules();
     process.env.WHOP_API_KEY = "whop_key";

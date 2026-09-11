@@ -5,50 +5,17 @@ import { db } from "@app/shared/db";
 import { events } from "@app/shared/schema";
 import { EVENT_LIMITS } from "../lib/event-limits.js";
 import { unwrapWhopWebhook } from "../lib/whop-webhook.js";
+import {
+  asRecord,
+  asString,
+  fulfillSucceededWhopPayment,
+  paymentRecordFromWhop,
+} from "../lib/whop-fulfill.js";
 
 const WEBHOOK_SECRET = process.env.WHOP_WEBHOOK_SECRET;
 
 if (!WEBHOOK_SECRET) {
   throw new Error("WHOP_WEBHOOK_SECRET is not configured");
-}
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return null;
-  }
-
-  return value as Record<string, unknown>;
-}
-
-function asString(value: unknown) {
-  return typeof value === "string" && value.length > 0 ? value : null;
-}
-
-function readPlan(value: unknown): "premium" | "pro" | null {
-  return value === "premium" || value === "pro" ? value : null;
-}
-
-function readMetadata(data: Record<string, unknown>) {
-  return asRecord(data.metadata) ?? {};
-}
-
-async function markEventPaid(options: {
-  eventId: string;
-  plan: "premium" | "pro";
-  checkoutConfigurationId: string | null;
-  paymentId: string | null;
-}) {
-  await db
-    .update(events)
-    .set({
-      plan: options.plan,
-      paymentStatus: "paid",
-      maxMediaCount: EVENT_LIMITS[options.plan].maxMediaCount,
-      whopCheckoutConfigurationId: options.checkoutConfigurationId,
-      whopPaymentId: options.paymentId,
-      paidAt: new Date(),
-    })
-    .where(eq(events.id, options.eventId));
 }
 
 export const whopWebhookRoutes = new Hono().post("/whop", async (c) => {
@@ -73,39 +40,30 @@ export const whopWebhookRoutes = new Hono().post("/whop", async (c) => {
   try {
     switch (eventType) {
       case "payment.succeeded": {
-        const data = asRecord(webhookEvent.data);
+        const data = paymentRecordFromWhop(webhookEvent.data) ?? asRecord(webhookEvent.data);
 
         if (!data) {
           break;
         }
 
-        const metadata = readMetadata(data);
-        const eventId = asString(metadata.eventId);
-        const plan = readPlan(metadata.plan);
+        const updated = await fulfillSucceededWhopPayment(data);
 
-        if (!eventId || !plan) {
+        if (!updated) {
           console.error("Payment webhook is missing valid metadata");
-          break;
         }
-
-        await markEventPaid({
-          eventId,
-          plan,
-          checkoutConfigurationId: asString(data.checkout_configuration_id),
-          paymentId: asString(data.id),
-        });
 
         break;
       }
 
       case "payment.failed": {
-        const data = asRecord(webhookEvent.data);
+        const data = paymentRecordFromWhop(webhookEvent.data) ?? asRecord(webhookEvent.data);
 
         if (!data) {
           break;
         }
 
-        const eventId = asString(readMetadata(data).eventId);
+        const eventId = asString(asRecord(data.metadata)?.eventId);
+        const checkoutId = asString(data.checkout_configuration_id);
 
         if (eventId) {
           await db
@@ -117,20 +75,32 @@ export const whopWebhookRoutes = new Hono().post("/whop", async (c) => {
             .where(
               and(eq(events.id, eventId), ne(events.paymentStatus, "paid"))
             );
+        } else if (checkoutId) {
+          await db
+            .update(events)
+            .set({
+              paymentStatus: "failed",
+              whopCheckoutConfigurationId: null,
+            })
+            .where(
+              and(
+                eq(events.whopCheckoutConfigurationId, checkoutId),
+                ne(events.paymentStatus, "paid")
+              )
+            );
         }
 
         break;
       }
 
       case "payment.canceled": {
-        const data = asRecord(webhookEvent.data);
+        const data = paymentRecordFromWhop(webhookEvent.data) ?? asRecord(webhookEvent.data);
 
         if (!data) {
           break;
         }
 
-        const metadata = readMetadata(data);
-        const eventId = asString(metadata.eventId);
+        const eventId = asString(asRecord(data.metadata)?.eventId);
         const checkoutId = asString(data.checkout_configuration_id);
 
         if (eventId) {

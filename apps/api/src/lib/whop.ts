@@ -153,6 +153,27 @@ export async function createWhopCheckout(input: CreateCheckoutInput) {
   return payload as CheckoutConfiguration;
 }
 
+export async function getWhopPayment(paymentId: string) {
+  const response = await whopRequest(
+    `${getWhopApiBase()}/payments/${encodeURIComponent(paymentId)}`,
+    {
+      method: "GET",
+      headers: whopHeaders(),
+    }
+  );
+
+  const payload = (await response.json().catch(() => null)) as
+    | Record<string, unknown>
+    | { error?: { message?: string } | string }
+    | null;
+
+  if (!response.ok) {
+    throw new WhopApiError(response.status, whopErrorMessage(payload));
+  }
+
+  return payload as Record<string, unknown>;
+}
+
 export async function deleteWhopCheckout(checkoutId: string) {
   const response = await whopRequest(
     `${getWhopApiBase()}/checkout_configurations/${encodeURIComponent(checkoutId)}`,
