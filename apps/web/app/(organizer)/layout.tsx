@@ -7,6 +7,7 @@ import { TopBar } from "@/components/topbar/topbar";
 import { getToken, logoutAndRedirectToLogin, saveOrganizer } from "@/lib/auth";
 import { fetchAuthMe } from "@/lib/auth-redirect";
 import { ApiError } from "@/lib/api";
+import { LoadingIndicator } from "@/components/loading-indicator";
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -69,9 +70,10 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
   if (!allowed) {
     return (
-      <div className="flex min-h-dvh items-center justify-center px-4 text-sm text-muted-foreground">
-        Checking your session…
-      </div>
+      <LoadingIndicator
+        label="Checking your session…"
+        className="min-h-dvh px-4"
+      />
     );
   }
 

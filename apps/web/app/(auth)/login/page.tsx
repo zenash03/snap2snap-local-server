@@ -1,6 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import { GoogleLogin } from "@react-oauth/google";
+import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
@@ -17,6 +19,14 @@ type AuthResponse = {
 
 export default function LoginPage() {
   const router = useRouter();
+  const [loading, setLoading] = useState(false);
+
+  const completeLogin = async (data: AuthResponse) => {
+    saveToken(data.token);
+    saveOrganizer(data.organizer);
+    const path = await resolvePostAuthPath(data);
+    router.push(path);
+  };
 
   const handleGoogleSuccess = async (credentialResponse: { credential?: string }) => {
     const idToken = credentialResponse.credential;
@@ -25,21 +35,21 @@ export default function LoginPage() {
       return;
     }
 
+    setLoading(true);
     try {
       const data = await apiFetch<AuthResponse>("/auth/google", {
         method: "POST",
         body: JSON.stringify({ idToken }),
       });
-      saveToken(data.token);
-      saveOrganizer(data.organizer);
-      const path = await resolvePostAuthPath(data);
-      router.push(path);
+      await completeLogin(data);
     } catch (err) {
+      setLoading(false);
       reportApiError(err, "Google sign-in failed", { showAuthFailureDetail: true });
     }
   };
 
   const handleGoogleError = () => {
+    setLoading(false);
     showErrorAlert("Google sign-in was cancelled or failed.");
   };
 
@@ -49,16 +59,15 @@ export default function LoginPage() {
     const email = formData.get("email");
     const password = formData.get("password");
 
+    setLoading(true);
     try {
       const data = await apiFetch<AuthResponse>("/auth/login", {
         method: "POST",
         body: JSON.stringify({ email, password }),
       });
-      saveToken(data.token);
-      saveOrganizer(data.organizer);
-      const path = await resolvePostAuthPath(data);
-      router.push(path);
+      await completeLogin(data);
     } catch (err) {
+      setLoading(false);
       reportApiError(err, "Login failed", { showAuthFailureDetail: true });
     }
   };
@@ -79,7 +88,14 @@ export default function LoginPage() {
 
       {/* Right auth card */}
       <div className="flex flex-1 items-center justify-center px-4 py-8 md:px-8">
-        <Card className="w-full max-w-sm overflow-visible border shadow-sm">
+        <Card aria-busy={loading} className="relative w-full max-w-sm overflow-visible border shadow-sm">
+          {loading && (
+            <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 rounded-xl bg-card/85 backdrop-blur-[2px]">
+              <Loader2 className="h-8 w-8 animate-spin text-primary" aria-hidden="true" />
+              <p className="text-sm text-muted-foreground">Signing in…</p>
+            </div>
+          )}
+
           <CardHeader className="space-y-2">
             <CardTitle className="text-xl text-foreground">Sign in</CardTitle>
             <CardDescription className="text-sm text-muted-foreground">
@@ -89,7 +105,10 @@ export default function LoginPage() {
 
           <CardContent className="space-y-4">
             {/* Google button block */}
-            <div className="relative z-10 flex w-full justify-center overflow-visible">
+            <div
+              className="relative z-10 flex w-full justify-center overflow-visible"
+              aria-hidden={loading}
+            >
               <GoogleLogin
                 onSuccess={handleGoogleSuccess}
                 onError={handleGoogleError}
@@ -122,8 +141,9 @@ export default function LoginPage() {
                   name="email"
                   type="email"
                   required
+                  disabled={loading}
                   placeholder="Enter your email"
-                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50"
                 />
               </div>
               <div className="space-y-1">
@@ -135,12 +155,20 @@ export default function LoginPage() {
                   name="password"
                   type="password"
                   required
+                  disabled={loading}
                   placeholder="Enter your password"
-                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50"
                 />
               </div>
-              <Button type="submit" className="w-full" size="sm">
-                Sign in with email
+              <Button type="submit" className="w-full" size="sm" disabled={loading}>
+                {loading ? (
+                  <>
+                    <Loader2 className="animate-spin" />
+                    Signing in…
+                  </>
+                ) : (
+                  "Sign in with email"
+                )}
               </Button>
             </form>
           </CardContent>

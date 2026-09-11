@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { getToken } from "@/lib/auth";
 import { fetchAuthMe, resolvePostAuthPath } from "@/lib/auth-redirect";
+import { LoadingIndicator } from "@/components/loading-indicator";
 
 export function RedirectIfAuthenticated({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -35,9 +36,7 @@ export function RedirectIfAuthenticated({ children }: { children: ReactNode }) {
 
   if (!ready) {
     return (
-      <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">
-        Redirecting…
-      </div>
+      <LoadingIndicator label="Redirecting…" className="min-h-screen" />
     );
   }
 
