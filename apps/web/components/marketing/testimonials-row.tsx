@@ -7,6 +7,7 @@ export type Testimonial = {
   name: string;
   location: string;
   photoLabel?: string;
+  photoSrc?: string;
 };
 
 export function TestimonialsRow({
@@ -60,9 +61,10 @@ export function TestimonialsRow({
             </div>
 
             <div className="mt-6">
-              {testimonial.photoLabel && (
+              {(testimonial.photoSrc || testimonial.photoLabel) && (
                 <AssetPlaceholder
-                  label={testimonial.photoLabel}
+                  label={testimonial.photoLabel ?? testimonial.name}
+                  src={testimonial.photoSrc}
                   className="mb-4 min-h-[120px]"
                 />
               )}

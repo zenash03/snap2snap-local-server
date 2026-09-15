@@ -66,6 +66,7 @@ const howItWorksSteps = [
     description:
       "Name your event, add a cover, and make the page feel like yours.",
     imageLabel: "Screenshot: event creation form (name, date, cover)",
+    imageSrc: "/images/Create your event.webp",
   },
   {
     title: "Share it with your guests",
@@ -77,6 +78,7 @@ const howItWorksSteps = [
       "No app downloads, no registrations needed",
     ],
     imageLabel: "Photo: printed table card + QR code",
+    imageSrc: "/images/share with your guest.webp",
   },
   {
     title: "Display it all on a live slideshow",
@@ -84,6 +86,7 @@ const howItWorksSteps = [
       "Bring the gallery to life on a screen at your event — new uploads appear automatically as guests add them.",
     note: { label: "See real examples from other hosts", href: "/stories" },
     imageLabel: "Photo/video: TV screen showing live photo wall at an event",
+    imageSrc: "/images/Display it all on a live slideshow.webp",
   },
   {
     title: "Enjoy all captured moments",
@@ -95,6 +98,7 @@ const howItWorksSteps = [
     ],
     cta: { label: "Create your event", href: "/dashboard" },
     imageLabel: "Screenshot: finished gallery with guest uploads",
+    imageSrc: "/images/Enjoy all captured moments.webp",
   },
 ];
 
@@ -164,6 +168,7 @@ export default function LandingPage() {
 
           <AssetPlaceholder
             label="Photo/video: phone mockup showing the guest upload screen with real event photos, plus a QR code card"
+            src="/images/Hero Sections.webp"
             className="min-h-[480px]"
           />
         </section>
@@ -175,6 +180,7 @@ export default function LandingPage() {
           subtext="Collect & share photos and videos with your guests in a breeze — setup is a breeze, and sharing is even easier."
           features={highlightFeatures}
           mockupLabel="Screenshot: shared gallery view with a grid of guest uploads"
+          mockupSrc="/images/Event photo sharing made easy.webp"
         />
 
         <HowItWorksFlow
@@ -253,6 +259,8 @@ export default function LandingPage() {
             <AssetPlaceholder
               type="image"
               label="Logos: recognizable brands/venues that have used the product (optional, for social proof)"
+              src="/images/social proof.webp"
+              objectFit="contain"
               className="mx-auto mt-8 max-w-2xl border-brand-off-white/20 bg-brand-off-white/5"
             />
 
@@ -287,6 +295,7 @@ export default function LandingPage() {
           emphasis="seriously"
           subtext="Don't settle for less — ensure a seamless and easy photo experience for you and your guests."
           collageLabel="Photo collage: mix of guest-uploaded event photos"
+          collageSrc="/images/We take event photo sharing seriously.webp"
           oursPoints={[
             "Effortless and smooth experience",
             "Beautifully designed digital albums",

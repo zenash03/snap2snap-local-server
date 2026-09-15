@@ -14,12 +14,14 @@ export function FeatureHighlight({
   subtext,
   features,
   mockupLabel,
+  mockupSrc,
   cta,
 }: {
   heading: string;
   subtext: string;
   features: HighlightFeature[];
   mockupLabel: string;
+  mockupSrc?: string;
   cta?: { label: string; href: string };
 }) {
   return (
@@ -62,7 +64,11 @@ export function FeatureHighlight({
           })}
         </div>
 
-        <AssetPlaceholder label={mockupLabel} className="min-h-[420px]" />
+        <AssetPlaceholder
+          label={mockupLabel}
+          src={mockupSrc}
+          className="min-h-[420px]"
+        />
       </div>
     </section>
   );

@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { cn } from "@/lib/utils";
 import { ImageIcon, VideoIcon } from "lucide-react";
 
@@ -5,11 +6,34 @@ export function AssetPlaceholder({
   label,
   type = "image",
   className,
+  src,
+  objectFit = "cover",
 }: {
   label: string;
   type?: "image" | "video";
   className?: string;
+  src?: string;
+  objectFit?: "cover" | "contain";
 }) {
+  if (src) {
+    return (
+      <div
+        className={cn(
+          "relative min-h-[220px] w-full overflow-hidden rounded-2xl border border-border bg-muted/40",
+          className
+        )}
+      >
+        <Image
+          src={encodeURI(src)}
+          alt={label}
+          fill
+          className={objectFit === "contain" ? "object-contain p-4" : "object-cover"}
+          sizes="(min-width: 1024px) 50vw, 100vw"
+        />
+      </div>
+    );
+  }
+
   const Icon = type === "video" ? VideoIcon : ImageIcon;
 
   return (

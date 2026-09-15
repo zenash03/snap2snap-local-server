@@ -37,6 +37,7 @@ export const defaultTestimonials: Testimonial[] = [
     name: "Sara M.",
     location: "Canada",
     photoLabel: "Photo: guest holding phone at the event",
+    photoSrc: "/images/guest holding phone at the event.webp",
   },
   {
     quote:

@@ -8,6 +8,7 @@ export function ComparisonList({
   emphasis,
   subtext,
   collageLabel,
+  collageSrc,
   oursPoints,
   othersPoints,
   cta,
@@ -16,6 +17,7 @@ export function ComparisonList({
   emphasis: string;
   subtext: string;
   collageLabel: string;
+  collageSrc?: string;
   oursPoints: string[];
   othersPoints: string[];
   cta: { label: string; href: string };
@@ -33,7 +35,11 @@ export function ComparisonList({
         </div>
 
         <div className="mt-12">
-          <AssetPlaceholder label={collageLabel} className="min-h-[220px]" />
+          <AssetPlaceholder
+            label={collageLabel}
+            src={collageSrc}
+            className="min-h-[220px]"
+          />
         </div>
 
         <div className="mt-10 grid gap-4 sm:grid-cols-2">

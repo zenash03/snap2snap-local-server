@@ -7,6 +7,7 @@ export type HowItWorksStep = {
   description: string;
   bullets?: string[];
   imageLabel: string;
+  imageSrc?: string;
   imageType?: "image" | "video";
   optionalLabel?: string;
   note?: { label: string; href: string };
@@ -99,6 +100,7 @@ export function HowItWorksFlow({
               <AssetPlaceholder
                 type={step.imageType ?? "image"}
                 label={step.imageLabel}
+                src={step.imageSrc}
                 className="min-h-[300px]"
               />
             </div>
