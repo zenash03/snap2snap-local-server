@@ -235,6 +235,28 @@
   animation-play-state: paused;
 }
 
+@keyframes living-mockup-kenburns {
+  0%,
+  100% {
+    transform: translate3d(-0.8%, -0.4%, 0);
+  }
+
+  50% {
+    transform: translate3d(0.8%, 0.5%, 0);
+  }
+}
+
+.living-mockup-image {
+  animation: living-mockup-kenburns 14s ease-in-out infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .living-mockup-image {
+    animation: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .landing-marquee {
     animation: none;

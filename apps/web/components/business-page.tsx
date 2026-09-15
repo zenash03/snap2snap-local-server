@@ -6,6 +6,7 @@ import { AssetPlaceholder } from "@/components/marketing/asset-placeholder";
 import { TrustLogos } from "@/components/marketing/trust-logos";
 import { FaqSplit } from "@/components/marketing/faq-split";
 import { BusinessTabs, type BusinessTab } from "@/components/business-tabs";
+import { marketingImages } from "@/lib/marketing-images";
 
 const businessTabs: BusinessTab[] = [
   {
@@ -75,16 +76,19 @@ const professionalFeatures = [
     title: "Custom branding & watermarks",
     text: "Automatically add a text or logo watermark to every upload, so your brand travels with every photo guests share on social.",
     imageLabel: "Screenshot: watermark settings with a logo applied to a sample photo",
+    imageSrc: marketingImages.gallery,
   },
   {
     title: "Guest intake forms",
     text: "Collect custom details from guests when they join — names, emails, or consent — and export it whenever you need it.",
     imageLabel: "Screenshot: custom welcome form on the guest upload screen",
+    imageSrc: marketingImages.createEvent,
   },
   {
     title: "White-label galleries",
     text: "Offer a fully branded experience under your own name, colors, and domain for clients and their guests.",
     imageLabel: "Screenshot: white-labeled gallery dashboard",
+    imageSrc: marketingImages.enjoyMoments,
   },
 ];
 
@@ -215,7 +219,10 @@ export function BusinessPage() {
           </a>
         </section>
 
-        <TrustLogos label="Trusted by professionals and event teams" />
+        <TrustLogos
+          label="Trusted by professionals and event teams"
+          imageSrc={marketingImages.socialProof}
+        />
 
         <BusinessTabs tabs={businessTabs} />
 
@@ -239,7 +246,11 @@ export function BusinessPage() {
                 key={feature.title}
                 className="rounded-[1.75rem] border border-border bg-card p-6"
               >
-                <AssetPlaceholder label={feature.imageLabel} className="min-h-[140px]" />
+                <AssetPlaceholder
+                  label={feature.imageLabel}
+                  src={feature.imageSrc}
+                  className="min-h-[140px]"
+                />
                 <h3 className="mt-5 text-sm font-bold text-foreground">
                   {feature.title}
                 </h3>

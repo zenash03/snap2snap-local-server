@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AssetPlaceholder } from "./asset-placeholder";
+import { LivingMockup } from "./living-mockup";
 
 export type HighlightFeature = {
   icon: LucideIcon;
@@ -40,7 +41,7 @@ export function FeatureHighlight({
         )}
       </div>
 
-      <div className="mt-14 grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
+      <div className="mt-14 grid items-start gap-10 lg:grid-cols-2 lg:gap-16">
         <div className="grid gap-4 sm:grid-cols-2">
           {features.map((feature) => {
             const Icon = feature.icon;
@@ -64,11 +65,11 @@ export function FeatureHighlight({
           })}
         </div>
 
-        <AssetPlaceholder
-          label={mockupLabel}
-          src={mockupSrc}
-          className="min-h-[420px]"
-        />
+        {mockupSrc ? (
+          <LivingMockup src={mockupSrc} alt={mockupLabel} />
+        ) : (
+          <AssetPlaceholder label={mockupLabel} className="min-h-[420px]" />
+        )}
       </div>
     </section>
   );

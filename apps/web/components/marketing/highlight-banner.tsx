@@ -8,12 +8,14 @@ export function HighlightBanner({
   cta,
   secondaryCta,
   mediaLabel,
+  mediaSrc,
 }: {
   heading: string;
   bullets: string[];
   cta: { label: string; href: string };
   secondaryCta?: { label: string; href: string };
   mediaLabel: string;
+  mediaSrc?: string;
 }) {
   return (
     <section className="px-4 py-24 sm:px-6 lg:px-8 lg:py-32">
@@ -54,6 +56,7 @@ export function HighlightBanner({
         <AssetPlaceholder
           type="video"
           label={mediaLabel}
+          src={mediaSrc}
           className="min-h-[280px] border-primary/30 bg-card/60"
         />
       </div>

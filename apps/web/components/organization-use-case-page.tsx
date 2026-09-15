@@ -14,6 +14,10 @@ import {
   defaultTestimonials,
   organizationFeatures,
 } from "@/lib/marketing-content";
+import {
+  marketingHowItWorksImages,
+  marketingImages,
+} from "@/lib/marketing-images";
 import type { UseCase } from "@/lib/use-cases-data";
 
 export function OrganizationUseCasePage({ useCase }: { useCase: UseCase }) {
@@ -25,21 +29,25 @@ export function OrganizationUseCasePage({ useCase }: { useCase: UseCase }) {
       title: "Increase your brand visibility",
       text: `Display your gallery on screens or a live photo wall, with your logo, colors, and sponsors built right into the ${labelLower}.`,
       imageLabel: `Photo: branded live photo wall at a ${labelLower}`,
+      imageSrc: marketingImages.liveSlideshow,
     },
     {
       title: "Engage your attendees",
       text: "Let people take part in the moment instead of just watching it — every upload keeps the room engaged.",
       imageLabel: "Photo: attendees uploading photos on their phones",
+      imageSrc: marketingImages.guestPhone,
     },
     {
       title: "Go viral on social",
       text: "Guests can share any photo or video straight to social media, extending your event's reach for free.",
       imageLabel: "Photo/graphic: social share icons over an event photo",
+      imageSrc: marketingImages.shareWithGuests,
     },
     {
       title: "Get real event content",
       text: "Every angle captured by the people who were actually there, ready to reuse in your own marketing.",
       imageLabel: "Photo collage: guest-uploaded content from a past event",
+      imageSrc: marketingImages.comparison,
     },
   ];
 
@@ -48,6 +56,7 @@ export function OrganizationUseCasePage({ useCase }: { useCase: UseCase }) {
       title: `Create your ${labelLower} gallery`,
       description: useCase.howItWorks[0]?.text ?? useCase.description,
       imageLabel: `Screenshot: ${labelLower} gallery creation form (name, date, cover, branding)`,
+      imageSrc: marketingHowItWorksImages[0],
     },
     {
       title: "Share your digital album",
@@ -59,6 +68,7 @@ export function OrganizationUseCasePage({ useCase }: { useCase: UseCase }) {
         "No app downloads, no registrations needed",
       ],
       imageLabel: `Photo: QR code signage + phone mockup for a ${labelLower}`,
+      imageSrc: marketingHowItWorksImages[1],
     },
     {
       title: "Display it on a live photo wall",
@@ -68,6 +78,7 @@ export function OrganizationUseCasePage({ useCase }: { useCase: UseCase }) {
       note: { label: "See real examples from other hosts", href: "/stories" },
       imageType: "video" as const,
       imageLabel: `Photo/video: TV screen showing a live photo wall at a ${labelLower}`,
+      imageSrc: marketingHowItWorksImages[2],
       cta: { label: "Create your event", href: "/dashboard" },
     },
   ];
@@ -109,11 +120,15 @@ export function OrganizationUseCasePage({ useCase }: { useCase: UseCase }) {
 
           <AssetPlaceholder
             label={`Photo/video: phone, tablet, and TV mockup showing the live gallery for a ${labelLower}`}
+            src={marketingImages.hero}
             className="min-h-[420px]"
           />
         </section>
 
-        <TrustLogos label="Trusted by event teams everywhere" />
+        <TrustLogos
+          label="Trusted by event teams everywhere"
+          imageSrc={marketingImages.socialProof}
+        />
 
         <FeatureImageGrid
           heading={`Why run your ${labelLower} on`}

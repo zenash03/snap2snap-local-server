@@ -3,6 +3,18 @@ import Link from "next/link";
 import { PublicHeader } from "@/components/public-header";
 import { SiteFooter } from "@/components/site-footer";
 import { useCases } from "@/lib/use-cases-data";
+import { marketingImages } from "@/lib/marketing-images";
+
+const forCardImages = [
+  marketingImages.hero,
+  marketingImages.gallery,
+  marketingImages.shareWithGuests,
+  marketingImages.liveSlideshow,
+  marketingImages.enjoyMoments,
+  marketingImages.comparison,
+  marketingImages.createEvent,
+  marketingImages.guestPhone,
+] as const;
 
 export const metadata: Metadata = {
   title: "Use cases — Event Photo",
@@ -28,12 +40,18 @@ export default function UseCasesIndexPage() {
 
         <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {useCases.map((useCase) => (
+            {useCases.map((useCase, index) => (
               <Link
                 key={useCase.slug}
                 href={`/for/${useCase.slug}`}
                 className="group relative min-h-[290px] overflow-hidden rounded-[2rem] border border-border bg-card p-6 transition duration-500 hover:-translate-y-2"
               >
+                <img
+                  src={encodeURI(forCardImages[index % forCardImages.length])}
+                  alt=""
+                  className="absolute inset-0 h-full w-full object-cover opacity-25 transition duration-500 group-hover:scale-105 group-hover:opacity-40"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-card via-card/80 to-card/30" />
                 <div className="absolute -right-10 -top-10 h-36 w-36 rounded-full bg-primary/20 blur-2xl transition group-hover:scale-150" />
                 <div className="relative flex h-full flex-col justify-between">
                   <div className="text-xs font-bold uppercase tracking-[0.15em] text-muted-foreground">

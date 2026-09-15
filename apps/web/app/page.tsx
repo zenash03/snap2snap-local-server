@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { PublicHeader } from "@/components/public-header";
 import { SiteFooter } from "@/components/site-footer";
 import { AssetPlaceholder } from "@/components/marketing/asset-placeholder";
+import { SocialProofPan } from "@/components/marketing/social-proof-pan";
 import { CountUp } from "@/components/marketing/count-up";
 import { ProcessStepsStrip } from "@/components/marketing/process-steps-strip";
 import { FeatureHighlight } from "@/components/marketing/feature-highlight";
@@ -256,13 +257,7 @@ export default function LandingPage() {
               captured.
             </p>
 
-            <AssetPlaceholder
-              type="image"
-              label="Logos: recognizable brands/venues that have used the product (optional, for social proof)"
-              src="/images/social proof.webp"
-              objectFit="contain"
-              className="mx-auto mt-8 max-w-2xl border-brand-off-white/20 bg-brand-off-white/5"
-            />
+            <SocialProofPan />
 
             <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
               <Link href="/dashboard">

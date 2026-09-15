@@ -63,7 +63,8 @@ export function BusinessTabs({ tabs }: { tabs: BusinessTab[] }) {
           <div className="mt-4 flex items-center gap-3">
             <AssetPlaceholder
               label="Photo: customer headshot"
-              className="h-11 w-11 min-h-0 shrink-0 rounded-full p-0"
+              src="/images/guest holding phone at the event.webp"
+              className="h-11 w-11 min-h-0 shrink-0 overflow-hidden rounded-full p-0"
             />
             <div>
               <div className="text-xs font-semibold text-foreground">

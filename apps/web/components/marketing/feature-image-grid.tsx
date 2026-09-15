@@ -4,6 +4,7 @@ export type FeatureImageItem = {
   title: string;
   text: string;
   imageLabel: string;
+  imageSrc?: string;
 };
 
 export function FeatureImageGrid({
@@ -40,7 +41,11 @@ export function FeatureImageGrid({
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
               {item.text}
             </p>
-            <AssetPlaceholder label={item.imageLabel} className="mt-5 min-h-[140px]" />
+            <AssetPlaceholder
+              label={item.imageLabel}
+              src={item.imageSrc}
+              className="mt-5 min-h-[140px]"
+            />
           </div>
         ))}
       </div>

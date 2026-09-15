@@ -17,6 +17,10 @@ import {
   defaultTestimonials,
   highlightIconRotation,
 } from "@/lib/marketing-content";
+import {
+  marketingHowItWorksImages,
+  marketingImages,
+} from "@/lib/marketing-images";
 import type { UseCase } from "@/lib/use-cases-data";
 
 export function UseCasePage({ useCase }: { useCase: UseCase }) {
@@ -34,6 +38,7 @@ export function UseCasePage({ useCase }: { useCase: UseCase }) {
       title: `Create your ${labelLower} gallery`,
       description: useCase.howItWorks[0]?.text ?? useCase.description,
       imageLabel: `Screenshot: ${labelLower} gallery creation form (name, date, cover)`,
+      imageSrc: marketingHowItWorksImages[0],
     },
     {
       title: "Share it with your guests",
@@ -46,6 +51,7 @@ export function UseCasePage({ useCase }: { useCase: UseCase }) {
         "No app downloads, no registrations needed",
       ],
       imageLabel: `Photo: printed ${labelLower} card + QR code`,
+      imageSrc: marketingHowItWorksImages[1],
     },
     {
       title: "Display it on a live slideshow",
@@ -54,6 +60,7 @@ export function UseCasePage({ useCase }: { useCase: UseCase }) {
       note: { label: "See real examples from other hosts", href: "/stories" },
       imageType: "video" as const,
       imageLabel: `Photo/video: TV screen showing a live photo wall at a ${labelLower}`,
+      imageSrc: marketingHowItWorksImages[2],
     },
     {
       title: "Enjoy all captured moments",
@@ -66,6 +73,7 @@ export function UseCasePage({ useCase }: { useCase: UseCase }) {
       ],
       cta: { label: `Create your ${labelLower} event`, href: "/dashboard" },
       imageLabel: `Screenshot: finished ${labelLower} gallery with guest uploads`,
+      imageSrc: marketingHowItWorksImages[3],
     },
   ];
 
@@ -113,9 +121,12 @@ export function UseCasePage({ useCase }: { useCase: UseCase }) {
             <div className="mt-8 flex items-center gap-3">
               <div className="flex -space-x-3" aria-hidden="true">
                 {Array.from({ length: 4 }).map((_, index) => (
-                  <div
+                  <img
                     key={index}
-                    className="h-8 w-8 rounded-full border-2 border-dashed border-border bg-muted/60"
+                    src={encodeURI(marketingImages.guestPhone)}
+                    alt=""
+                    className="h-8 w-8 rounded-full border-2 border-background object-cover"
+                    style={{ objectPosition: `${20 + index * 20}% 30%` }}
                   />
                 ))}
               </div>
@@ -132,6 +143,7 @@ export function UseCasePage({ useCase }: { useCase: UseCase }) {
 
           <AssetPlaceholder
             label={`Photo/video: real ${labelLower} photos in a phone mockup, plus a QR code card`}
+            src={marketingImages.hero}
             className="min-h-[420px]"
           />
         </section>
@@ -141,6 +153,7 @@ export function UseCasePage({ useCase }: { useCase: UseCase }) {
           subtext={useCase.description}
           features={highlightFeatures}
           mockupLabel={`Screenshot: shared gallery for a ${labelLower} event`}
+          mockupSrc={marketingImages.gallery}
         />
 
         <HowItWorksFlow
@@ -165,6 +178,7 @@ export function UseCasePage({ useCase }: { useCase: UseCase }) {
           cta={{ label: `Create your ${labelLower} event`, href: "/dashboard" }}
           secondaryCta={{ label: "See it in action", href: "/stories" }}
           mediaLabel={`Photo/video: guests using the live slideshow at a real ${labelLower}`}
+          mediaSrc={marketingImages.liveSlideshow}
         />
 
         <ComparisonList
@@ -172,6 +186,7 @@ export function UseCasePage({ useCase }: { useCase: UseCase }) {
           emphasis="seriously"
           subtext="Don't settle for less — ensure a seamless and easy photo experience for you and your guests."
           collageLabel={`Photo collage: guest-uploaded photos from real ${labelLower} events`}
+          collageSrc={marketingImages.comparison}
           oursPoints={[
             "Effortless and smooth experience",
             "Beautifully designed digital albums",

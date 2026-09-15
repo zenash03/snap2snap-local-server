@@ -1,3 +1,4 @@
+import "./load-env.js";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { cors } from "hono/cors";
