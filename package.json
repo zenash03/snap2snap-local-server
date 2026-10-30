@@ -2,8 +2,9 @@
   "name": "event-photo-sharing",
   "private": true,
   "packageManager": "pnpm@9.15.4",
-  "engines": { "node": ">=22.0.0" },
+  "engines": { "node": ">=22.23.4" },
   "scripts": {
+    "preinstall": "node scripts/assert-node-version.mjs",
     "dev:web": "pnpm --filter @app/web dev",
     "dev:api": "pnpm --filter @app/api dev",
     "build": "pnpm -r build",

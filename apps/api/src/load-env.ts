@@ -2,6 +2,29 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+const MIN_NODE = [22, 23, 4] as const;
+
+function parseNodeVersion(version: string): number[] {
+  return version.split("-")[0].split(".").map(Number);
+}
+
+function nodeVersionAtLeast(current: string, minimum: readonly number[]): boolean {
+  const cur = parseNodeVersion(current);
+  for (let i = 0; i < 3; i++) {
+    const a = cur[i] ?? 0;
+    const b = minimum[i] ?? 0;
+    if (a > b) return true;
+    if (a < b) return false;
+  }
+  return true;
+}
+
+if (!nodeVersionAtLeast(process.versions.node, MIN_NODE)) {
+  throw new Error(
+    `Node.js 22.23.4+ is required (current: ${process.versions.node}).`,
+  );
+}
+
 const envPath = resolve(dirname(fileURLToPath(import.meta.url)), "../.env");
 
 try {

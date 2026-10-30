@@ -4,7 +4,7 @@ Web app for event photo and video collection. Organizers create events, share a 
 
 ## Prerequisites
 
-- Node.js 22+
+- Node.js 22.23.4+ (security patch; see `.nvmrc`)
 - [pnpm](https://pnpm.io/) 9+
 - PostgreSQL database
 - Cloudflare R2 bucket (or other S3-compatible storage)
