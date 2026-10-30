@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useCases } from "@/lib/use-cases-data";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 const navigation = [
   {
@@ -69,7 +70,7 @@ export function PublicHeader() {
           className="group flex min-w-0 flex-1 items-center gap-2.5 md:flex-none"
           aria-label="Event Photo home"
         >
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-brand-deep-navy text-xl text-brand-off-white shadow-sm transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-brand-surface text-xl text-brand-surface-foreground shadow-sm transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105">
             e
           </div>
 
@@ -189,6 +190,8 @@ export function PublicHeader() {
 
         {/* Desktop actions */}
         <div className="hidden items-center gap-2 md:flex">
+          <ThemeToggle className="rounded-full h-8 px-2.5" />
+          
           <Link href="/login">
             <Button
               variant="ghost"
@@ -386,6 +389,11 @@ export function PublicHeader() {
                   Create event
                 </Button>
               </Link>
+            </div>
+
+            <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-3 px-2">
+              <span className="text-xs text-muted-foreground font-medium">Theme</span>
+              <ThemeToggle className="rounded-full h-8 px-2.5" />
             </div>
         </div>
       </div>

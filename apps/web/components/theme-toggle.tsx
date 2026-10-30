@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useTheme } from "@/components/theme-provider";
 import type { Theme } from "@/lib/theme";
+import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
 
 const themeLabels: Record<Theme, string> = {
@@ -17,7 +18,7 @@ const themeIcons: Record<Theme, string> = {
   system: "◐",
 };
 
-export function ThemeToggle() {
+export function ThemeToggle({ className }: { className?: string }) {
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
 
@@ -25,13 +26,18 @@ export function ThemeToggle() {
     setMounted(true);
   }, []);
 
+  const buttonClassName = cn(
+    "h-9 w-9 shrink-0 gap-0 px-0 sm:h-9 sm:w-auto sm:gap-2 sm:px-2.5",
+    className
+  );
+
   if (!mounted) {
     return (
       <Button
         type="button"
         variant="outline"
         size="sm"
-        className="h-9 w-9 shrink-0 gap-0 px-0 sm:h-9 sm:w-auto sm:gap-2 sm:px-2.5"
+        className={buttonClassName}
         disabled
         aria-label="Change theme"
       >
@@ -58,7 +64,7 @@ export function ThemeToggle() {
       type="button"
       variant="outline"
       size="sm"
-      className="h-9 w-9 shrink-0 gap-0 px-0 sm:h-9 sm:w-auto sm:gap-2 sm:px-2.5"
+      className={buttonClassName}
       onClick={() => setTheme(nextTheme)}
       aria-label={`Switch theme. Current theme: ${themeLabels[currentTheme]}`}
       title={`Current theme: ${themeLabels[currentTheme]}`}
