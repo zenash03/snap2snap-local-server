@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { Camera, MessageSquare, MonitorPlay, Play, Sparkles, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PublicHeader } from "@/components/public-header";
@@ -111,68 +112,150 @@ const homeUseCases = useCases.filter((useCase) =>
 );
 
 export default function LandingPage() {
+  const marqueeItems = [
+    "Loved by 10,000+ hosts",
+    "No app downloads",
+    "Instant live slideshow",
+    "Original-quality downloads",
+    "Unlimited guests",
+    "Beautiful digital albums",
+    "Easy table QR codes",
+    "Captions & guest guestbook",
+  ];
+
   return (
-    <div className="min-h-screen overflow-hidden bg-background text-foreground">
+    <div className="landing-shell min-h-screen overflow-hidden bg-background text-foreground">
       <PublicHeader />
 
-      <main>
-        <section className="mx-auto grid max-w-7xl gap-14 px-4 pb-24 pt-16 sm:px-6 sm:pt-24 lg:grid-cols-[0.9fr_1.1fr] lg:items-center lg:px-8 lg:pb-32">
-          <div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-xs text-muted-foreground">
-              <span className="flex text-primary">
-                {Array.from({ length: 5 }).map((_, index) => (
-                  <Star key={index} className="h-3.5 w-3.5 fill-current" />
-                ))}
-              </span>
-              Loved by hosts everywhere
-            </div>
+      <main className="space-y-16 py-6 sm:py-8 lg:py-12">
+        {/* Rounded Purple Hero Block */}
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <section className="landing-brand-block relative overflow-hidden rounded-[2.5rem] bg-gradient-to-br from-[#642AEE] via-[#5A23DB] to-[#481AB0] px-6 py-14 text-white sm:px-12 sm:py-20 lg:px-16 lg:py-24 grid gap-12 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
+            {/* Decorative background subtle glow */}
+            <div className="absolute -right-24 -top-24 h-96 w-96 rounded-full bg-[#C2F22C]/10 blur-3xl pointer-events-none" />
+            <div className="absolute -left-24 -bottom-24 h-96 w-96 rounded-full bg-black/20 blur-3xl pointer-events-none" />
 
-            <h1 className="mt-6 max-w-2xl text-5xl leading-[0.98] sm:text-6xl lg:text-[5.2rem]">
-              Easily collect photos from every guest at your event.
-            </h1>
+            <div className="relative z-10">
+              <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/10 px-4 py-2 text-xs text-white/95">
+                <span className="flex text-[var(--highlight)]">
+                  {Array.from({ length: 5 }).map((_, index) => (
+                    <Star key={index} className="h-3.5 w-3.5 fill-current" />
+                  ))}
+                </span>
+                Loved by hosts everywhere
+              </div>
 
-            <p className="mt-7 max-w-xl text-base leading-7 text-muted-foreground sm:text-lg">
-              Gather every photo and video from your guests into a stunning
-              digital album, ready to share in a live slideshow — no apps,
-              no hassle, so simple even grandma will use it.
-            </p>
+              <h1 className="mt-6 max-w-2xl text-4xl font-extrabold tracking-[-0.04em] leading-[0.92] sm:text-5xl lg:text-[4.75rem] text-white">
+                Easily collect photos from every guest at <span className="text-[var(--highlight)] font-black">your event.</span>
+              </h1>
 
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Link href="/dashboard" className="w-full sm:w-auto">
-                <Button
-                  size="lg"
-                  className="w-full rounded-full bg-primary px-7 text-primary-foreground hover:bg-[var(--primary-hover)] sm:w-auto"
+              <p className="mt-7 max-w-xl text-base leading-7 text-[var(--brand-surface-muted)] sm:text-lg">
+                Gather every photo and video from your guests into a stunning
+                digital album, ready to share in a live slideshow — no apps,
+                no hassle, so simple even grandma will use it.
+              </p>
+
+              <div className="mt-8 flex flex-col gap-4 sm:flex-row sm:items-center">
+                <Link href="/dashboard" className="w-full sm:w-auto">
+                  <Button
+                    size="lg"
+                    className="w-full rounded-full bg-[var(--highlight)] text-[var(--highlight-foreground)] hover:bg-[var(--highlight-hover)] px-8 py-5 text-sm font-bold shadow-lg transition-transform hover:scale-105 active:scale-100 sm:w-auto"
+                  >
+                    Create your event
+                    <span className="ml-2">↗</span>
+                  </Button>
+                </Link>
+
+                <a
+                  href="#how-it-works"
+                  className="w-full sm:w-auto inline-flex items-center justify-center py-3 px-6 text-sm font-semibold text-white hover:text-[var(--highlight)] transition-colors"
                 >
-                  Create your event
-                  <span className="ml-2">↗</span>
-                </Button>
-              </Link>
-
-              <a href="#how-it-works" className="w-full sm:w-auto">
-                <Button
-                  size="lg"
-                  variant="outline"
-                  className="w-full rounded-full border-border bg-card/65 px-7 sm:w-auto"
-                >
-                  <Play className="mr-2 h-4 w-4 fill-current" />
+                  <Play className="mr-2 h-4 w-4 fill-current text-[var(--highlight)]" />
                   Watch how it works
-                </Button>
-              </a>
+                </a>
+              </div>
+
+              <div className="mt-9 flex flex-wrap gap-x-6 gap-y-2 text-xs text-[var(--brand-surface-muted)] font-medium">
+                <span className="flex items-center gap-1.5">
+                  <span className="text-[var(--highlight)] font-bold">✓</span> No guest app
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="text-[var(--highlight)] font-bold">✓</span> Original-quality files
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="text-[var(--highlight)] font-bold">✓</span> One-time event pricing
+                </span>
+              </div>
             </div>
 
-            <div className="mt-9 flex flex-wrap gap-x-6 gap-y-2 text-xs text-muted-foreground">
-              <span>✓ No guest app</span>
-              <span>✓ Original-quality files</span>
-              <span>✓ One-time event pricing</span>
+            {/* Scattered visual thumbnails overlapping/floating */}
+            <div className="relative h-[420px] w-full flex items-center justify-center sm:h-[480px] lg:h-[520px]">
+              {/* Main Phone Mockup */}
+              <div className="relative w-[65%] max-w-[260px] z-10 rounded-[2.25rem] overflow-hidden shadow-2xl border-4 border-white/10 landing-float bg-[#101010]">
+                <Image
+                  src="/images/Hero Sections.webp"
+                  alt="Phone showing guest photo upload app"
+                  width={520}
+                  height={1040}
+                  priority
+                  className="w-full h-auto object-cover"
+                />
+              </div>
+
+              {/* Floating Thumbnail 1: Table cards / QR Code */}
+              <div className="absolute left-[5%] top-[12%] w-[42%] max-w-[160px] z-20 rounded-2xl overflow-hidden shadow-xl border border-white/10 -rotate-[8deg] landing-float landing-float-delay hover:rotate-0 hover:scale-105 transition-all duration-300">
+                <Image
+                  src="/images/share with your guest.webp"
+                  alt="Printed QR code card on table"
+                  width={320}
+                  height={320}
+                  className="w-full h-auto object-cover aspect-square"
+                />
+              </div>
+
+              {/* Floating Thumbnail 2: Live slideshow */}
+              <div className="absolute right-[5%] bottom-[12%] w-[48%] max-w-[180px] z-20 rounded-2xl overflow-hidden shadow-xl border border-white/10 rotate-[6deg] landing-float hover:rotate-0 hover:scale-105 transition-all duration-300">
+                <Image
+                  src="/images/Display it all on a live slideshow.webp"
+                  alt="TV screen showing live event photo wall"
+                  width={400}
+                  height={300}
+                  className="w-full h-auto object-cover aspect-[4/3]"
+                />
+              </div>
+            </div>
+          </section>
+        </div>
+
+        {/* Slow horizontal marquee scrolling row */}
+        <div className="landing-marquee-mask overflow-hidden border-y border-border py-4 bg-card/30">
+          <div className="flex w-max landing-marquee">
+            {/* First copy */}
+            <div className="flex shrink-0 items-center gap-12 px-6">
+              {marqueeItems.map((item, i) => (
+                <div
+                  key={`m1-${i}`}
+                  className="flex items-center gap-2.5 text-xs font-bold uppercase tracking-wider text-muted-foreground/85"
+                >
+                  <Star className="h-3 w-3 fill-primary text-primary" />
+                  <span>{item}</span>
+                </div>
+              ))}
+            </div>
+            {/* Second copy */}
+            <div className="flex shrink-0 items-center gap-12 px-6">
+              {marqueeItems.map((item, i) => (
+                <div
+                  key={`m2-${i}`}
+                  className="flex items-center gap-2.5 text-xs font-bold uppercase tracking-wider text-muted-foreground/85"
+                >
+                  <Star className="h-3 w-3 fill-primary text-primary" />
+                  <span>{item}</span>
+                </div>
+              ))}
             </div>
           </div>
-
-          <AssetPlaceholder
-            label="Photo/video: phone mockup showing the guest upload screen with real event photos, plus a QR code card"
-            src="/images/Hero Sections.webp"
-            className="min-h-[480px]"
-          />
-        </section>
+        </div>
 
         <ProcessStepsStrip steps={processSteps} />
 
@@ -196,7 +279,7 @@ export default function LandingPage() {
           items={allYouNeedFeatures}
         />
 
-        <section className="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8 lg:py-32">
+        <section className="landing-reveal mx-auto max-w-5xl px-4 py-20 sm:px-6 lg:px-8 lg:py-28">
           <div className="mx-auto max-w-2xl text-center">
             <div className="text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground">
               For any occasion
@@ -210,60 +293,66 @@ export default function LandingPage() {
             </p>
           </div>
 
-          <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-14 divide-y divide-border border-y border-border">
             {homeUseCases.map((useCase) => {
               const Icon = useCase.icon;
 
               return (
-                <div
+                <Link
                   key={useCase.slug}
-                  className="group relative min-h-[220px] overflow-hidden rounded-[2rem] border border-border bg-card p-6 transition duration-500 hover:-translate-y-2"
+                  href={`/for/${useCase.slug}`}
+                  className="group block py-8 md:py-10 transition-colors hover:bg-card/30 relative"
                 >
-                  <div className="absolute -right-10 -top-10 h-36 w-36 rounded-full bg-primary/20 blur-2xl transition group-hover:scale-150" />
-                  <div className="relative flex h-full flex-col justify-between">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/15 text-primary">
-                      <Icon className="h-5 w-5" strokeWidth={1.75} />
-                    </div>
-                    <div>
-                      <div className="text-lg font-bold text-foreground">
-                        {useCase.navLabel}
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 px-4">
+                    <div className="flex items-center gap-5">
+                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary transition-transform duration-300 group-hover:scale-110">
+                        <Icon className="h-6 w-6" strokeWidth={1.5} />
                       </div>
-                      <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                        {useCase.subheadline}
-                      </p>
-                      <Link
-                        href={`/for/${useCase.slug}`}
-                        className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-primary opacity-80 transition group-hover:opacity-100"
-                      >
-                        Learn more
-                        <span className="transition group-hover:translate-x-1">→</span>
-                      </Link>
+                      <div>
+                        <h3 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+                          {useCase.navLabel}
+                        </h3>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          {useCase.subheadline}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-3 self-end md:self-auto">
+                      <span className="text-sm font-bold tracking-tight text-primary opacity-0 -translate-x-2 transition-all duration-300 group-hover:opacity-100 group-hover:translate-x-0">
+                        Explore
+                      </span>
+                      <div className="flex h-12 w-12 items-center justify-center rounded-full border border-border bg-background transition-all duration-300 group-hover:bg-primary group-hover:text-primary-foreground group-hover:scale-105">
+                        <span className="text-xl transition-transform duration-300 group-hover:translate-x-0.5">
+                          →
+                        </span>
+                      </div>
                     </div>
                   </div>
-                </div>
+                </Link>
               );
             })}
           </div>
         </section>
 
-        <section className="px-4 py-24 sm:px-6 lg:px-8 lg:py-32">
-          <div className="mx-auto max-w-5xl rounded-[2.75rem] bg-brand-deep-navy px-6 py-16 text-center text-brand-off-white sm:px-10 sm:py-20">
-            <h2 className="text-3xl leading-tight sm:text-4xl">
+        <section className="landing-reveal px-4 py-20 sm:px-6 lg:px-8 lg:py-28">
+          <div className="landing-brand-block mx-auto max-w-5xl rounded-[2.5rem] bg-brand-surface px-6 py-16 text-center text-white sm:px-10 sm:py-20 relative overflow-hidden">
+            <h2 className="text-3xl leading-tight sm:text-4xl font-extrabold tracking-tight">
               <CountUp value={42006007} /> moments snapped &amp; shared by{" "}
               <CountUp value={1444522} /> unforgettable events
             </h2>
-            <p className="mx-auto mt-4 max-w-lg text-sm leading-7 text-brand-off-white/55">
+            <p className="mx-auto mt-4 max-w-lg text-sm leading-7 text-[var(--brand-surface-muted)]">
               From tiny backyard parties to intimate weddings — every moment,
               captured.
             </p>
 
             <SocialProofPan />
 
-            <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
+            <div className="mt-8 flex flex-col items-center gap-4 sm:flex-row sm:justify-center">
               <Link href="/dashboard">
                 <Button
                   size="lg"
-                  className="rounded-full bg-primary px-7 text-primary-foreground hover:bg-[var(--primary-hover)]"
+                  className="rounded-full bg-[var(--highlight)] text-[var(--highlight-foreground)] hover:bg-[var(--highlight-hover)] px-7 py-5 text-sm font-bold shadow-lg transition-transform hover:scale-105"
                 >
                   Create your event
                   <span className="ml-2">↗</span>
@@ -271,7 +360,7 @@ export default function LandingPage() {
               </Link>
               <Link
                 href="/pricing"
-                className="text-sm font-medium text-brand-off-white/70 hover:text-brand-off-white"
+                className="text-sm font-semibold text-[var(--brand-surface-muted)] hover:text-white transition-colors py-2 px-4"
               >
                 More photos &amp; pricing →
               </Link>
