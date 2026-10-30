@@ -23,6 +23,7 @@ import { GuestMyUploadsDialog } from "@/components/guest-my-uploads";
 import { getGuestSession, saveGuestSession } from "@/lib/guest-session";
 import { cn } from "@/lib/utils";
 import { FileDropzone } from "@/components/file-dropzone";
+import { GuestCameraCapture } from "@/components/guest-camera-capture";
 
 type PublicEvent = {
   slug: string;
@@ -892,12 +893,17 @@ export default function GuestEventPage() {
                   <FileDropzone
                     accept="image/*,video/*"
                     multiple
-                    capture="environment"
                     disabled={uploading}
                     prompt="Drop your image here, or"
                     browseLabel="browse"
-                    hint="Supports: JPG, JPEG2000, PNG"
+                    hint="JPG, PNG, GIF, MP4, WebM — or take a photo below"
                     onFiles={handleFilesSelected}
+                  />
+
+                  <GuestCameraCapture
+                    active={uploadPanelOpen}
+                    disabled={uploading}
+                    onCapture={(file) => handleFilesSelected([file])}
                   />
 
                   {uploads.length > 0 && (
