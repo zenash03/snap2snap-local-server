@@ -24,12 +24,12 @@
     "hono": "^4.12.34",
     "hono-rate-limiter": "^0.5.3",
     "nanoid": "^6.0.0",
+    "qrcode": "^1.5.4",
     "recharts": "^3.10.1"
   },
   "devDependencies": {
     "@types/node": "^26.1.2",
     "@types/qrcode": "^1.5.5",
-    "qrcode": "^1.5.4",
     "tsx": "^4.23.5",
     "typescript": "~6.0.3",
     "vitest": "^4.1.11"
