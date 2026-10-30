@@ -16,30 +16,32 @@ export function AllYouNeedGrid({
   items: AllYouNeedItem[];
 }) {
   return (
-    <section className="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8 lg:py-32">
+    <section className="landing-reveal mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8 lg:py-32">
       <div className="mx-auto max-w-2xl text-center">
-        <h2 className="text-3xl leading-tight sm:text-4xl">{heading}</h2>
-        <p className="mt-4 text-sm leading-7 text-muted-foreground sm:text-base">
+        <h2 className="text-[clamp(2rem,4vw+1rem,3.75rem)] font-bold leading-[1.05] tracking-tight">
+          {heading}
+        </h2>
+        <p className="mt-5 text-base leading-7 text-muted-foreground sm:text-lg">
           {subtext}
         </p>
       </div>
 
-      <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-16 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         {items.map((item) => {
           const Icon = item.icon;
 
           return (
             <div
               key={item.title}
-              className="rounded-[1.75rem] border border-border bg-card p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-lg"
+              className="rounded-[2rem] border border-border bg-card p-8 shadow-sm transition duration-300 hover:-translate-y-1.5 hover:shadow-lg"
             >
-              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/15 text-primary">
-                <Icon className="h-5 w-5" strokeWidth={1.75} />
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/15 text-primary">
+                <Icon className="h-6 w-6" strokeWidth={1.75} />
               </div>
-              <h3 className="mt-5 text-sm font-bold text-foreground">
+              <h3 className="mt-6 text-base font-bold text-foreground">
                 {item.title}
               </h3>
-              <p className="mt-2 text-xs leading-5 text-muted-foreground">
+              <p className="mt-2.5 text-sm leading-6 text-muted-foreground">
                 {item.text}
               </p>
             </div>

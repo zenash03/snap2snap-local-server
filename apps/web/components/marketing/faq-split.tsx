@@ -20,17 +20,17 @@ export function FaqSplit({
   const [openIndex, setOpenIndex] = useState<number | null>(null);
 
   return (
-    <section className="mx-auto max-w-6xl px-4 py-24 sm:px-6 lg:px-8 lg:py-32">
+    <section className="landing-reveal mx-auto max-w-6xl px-4 py-24 sm:px-6 lg:px-8 lg:py-32">
       <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
         <div>
-          <h2 className="text-3xl leading-tight sm:text-4xl">{heading}</h2>
+          <h2 className="text-[clamp(2rem,4vw+1rem,3.75rem)] font-bold leading-[1.05] tracking-tight">{heading}</h2>
           {note && (
-            <p className="mt-4 text-sm leading-6 text-muted-foreground">
+            <p className="mt-5 text-base leading-7 text-muted-foreground">
               {note}
             </p>
           )}
-          <Link href="/dashboard" className="mt-6 inline-block">
-            <Button className="rounded-full bg-primary px-6 text-primary-foreground hover:bg-[var(--primary-hover)]">
+          <Link href="/dashboard" className="mt-7 inline-block">
+            <Button className="rounded-full bg-primary px-7 py-5 text-sm font-bold text-primary-foreground hover:bg-[var(--primary-hover)]">
               I&apos;m ready to start
             </Button>
           </Link>
