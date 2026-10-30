@@ -398,6 +398,7 @@
     radial-gradient(ellipse 55% 45% at 100% 35%, rgba(91, 35, 255, 0.12), transparent 70%),
     radial-gradient(ellipse 50% 40% at 0% 75%, rgba(114, 62, 195, 0.1), transparent 72%),
     linear-gradient(180deg, #0f172a 0%, #151032 42%, #0f172a 100%);
+}
 
 /* Landing palette — scoped like .guest-welcome-shell so app screens keep their theme. */
 .landing-shell {
@@ -506,6 +507,4 @@
   .landing-float {
     animation: none;
   }
-}
-
 }

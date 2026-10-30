@@ -4,7 +4,6 @@ import { Camera, MessageSquare, MonitorPlay, Play, Sparkles, Star } from "lucide
 import { Button } from "@/components/ui/button";
 import { PublicHeader } from "@/components/public-header";
 import { SiteFooter } from "@/components/site-footer";
-import { AssetPlaceholder } from "@/components/marketing/asset-placeholder";
 import { SocialProofPan } from "@/components/marketing/social-proof-pan";
 import { CountUp } from "@/components/marketing/count-up";
 import { ProcessStepsStrip } from "@/components/marketing/process-steps-strip";
@@ -145,7 +144,7 @@ export default function LandingPage() {
                 Loved by hosts everywhere
               </div>
 
-              <h1 className="mt-6 max-w-2xl text-4xl font-extrabold tracking-[-0.04em] leading-[0.92] sm:text-5xl lg:text-[4.75rem] text-white">
+              <h1 className="mt-6 max-w-2xl text-[clamp(2.75rem,6vw+1rem,5.5rem)] font-extrabold tracking-[-0.04em] leading-[0.95] text-white">
                 Easily collect photos from every guest at <span className="text-[var(--highlight)] font-black">your event.</span>
               </h1>
 
@@ -284,10 +283,10 @@ export default function LandingPage() {
             <div className="text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground">
               For any occasion
             </div>
-            <h2 className="mt-4 text-3xl leading-tight sm:text-4xl">
+            <h2 className="mt-4 text-[clamp(2rem,4vw+1rem,3.75rem)] font-bold leading-[1.05] tracking-tight">
               Event photo sharing for any occasion
             </h2>
-            <p className="mt-4 text-sm leading-7 text-muted-foreground sm:text-base">
+            <p className="mt-5 text-base leading-7 text-muted-foreground sm:text-lg">
               From intimate weddings to grand conferences, we&apos;ve got
               every moment covered.
             </p>
@@ -312,7 +311,7 @@ export default function LandingPage() {
                         <h3 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
                           {useCase.navLabel}
                         </h3>
-                        <p className="mt-1 text-sm text-muted-foreground">
+                        <p className="mt-1.5 text-base text-muted-foreground">
                           {useCase.subheadline}
                         </p>
                       </div>
@@ -337,7 +336,7 @@ export default function LandingPage() {
 
         <section className="landing-reveal px-4 py-20 sm:px-6 lg:px-8 lg:py-28">
           <div className="landing-brand-block mx-auto max-w-5xl rounded-[2.5rem] bg-brand-surface px-6 py-16 text-center text-white sm:px-10 sm:py-20 relative overflow-hidden">
-            <h2 className="text-3xl leading-tight sm:text-4xl font-extrabold tracking-tight">
+            <h2 className="text-[clamp(2rem,4vw+1rem,3.75rem)] font-extrabold leading-tight tracking-tight">
               <CountUp value={42006007} /> moments snapped &amp; shared by{" "}
               <CountUp value={1444522} /> unforgettable events
             </h2>
