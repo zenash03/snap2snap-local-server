@@ -48,6 +48,14 @@ app.use(
   })
 );
 
+app.onError((err, c) => {
+  console.error(err);
+  return c.json(
+    { error: err instanceof Error ? err.message : "Internal server error" },
+    500
+  );
+});
+
 app.get("/health", (c) => c.json({ ok: true }));
 app.route("/auth", authRoutes);
 app.route("/auth", googleAuthRoutes);

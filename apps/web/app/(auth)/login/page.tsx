@@ -112,7 +112,6 @@ export default function LoginPage() {
               <GoogleLogin
                 onSuccess={handleGoogleSuccess}
                 onError={handleGoogleError}
-                use_fedcm_for_button
                 text="signin_with"
                 shape="rectangular"
                 size="large"

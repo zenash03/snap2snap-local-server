@@ -22,7 +22,11 @@ export type UserFacingErrorOptions = {
 };
 
 function isGenericErrorStatus(status: number) {
-  return status === 401 || status === 408 || status >= 500;
+  return status === 408 || status >= 500;
+}
+
+function isApiUnreachableStatus(status: number) {
+  return status === 0 || status === 502 || status === 503 || status === 504;
 }
 
 function isPlainApiStatusMessage(message: string) {
@@ -36,6 +40,10 @@ export function getUserFacingErrorMessage(
 ): string {
   if (!(error instanceof ApiError)) {
     return fallback;
+  }
+
+  if (isApiUnreachableStatus(error.status)) {
+    return "Unable to connect to the API. Check that it is running.";
   }
 
   if (error.status === 401 && !options?.showAuthFailureDetail) {
@@ -124,10 +132,15 @@ export async function apiFetch<T = unknown>(path: string, options: RequestInit =
     headers["X-Gallery-Token"] = galleryToken;
   }
 
-  const res = await fetch(`${API_URL}${path}`, {
-    ...options,
-    headers,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      ...options,
+      headers,
+    });
+  } catch {
+    throw new ApiError(502, "Unable to connect to the API. Check that it is running.");
+  }
 
   if (!res.ok) {
     const error = await readApiErrorResponse(res);

@@ -28,7 +28,13 @@ describe("getUserFacingErrorMessage", () => {
       getUserFacingErrorMessage(new ApiError(401, "Invalid credentials"), "Failed", {
         showAuthFailureDetail: true,
       })
-    ).toBe("Failed");
+    ).toBe("Invalid credentials");
+  });
+
+  it("explains 502 as an unreachable API", () => {
+    expect(
+      getUserFacingErrorMessage(new ApiError(502, "Bad gateway"), "Failed")
+    ).toBe("Unable to connect to the API. Check that it is running.");
   });
 
   it("uses the fallback for server errors", () => {
