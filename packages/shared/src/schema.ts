@@ -230,6 +230,15 @@ export const faqs = pgTable("faqs", {
     .notNull(),
 });
 
+export const platformSettings = pgTable("platform_settings", {
+  id: text("id").primaryKey().default("default"),
+  siteName: text("site_name").notNull().default("Event Photo"),
+  supportEmail: text("support_email").notNull().default(""),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
 export const guideComments = pgTable("guide_comments", {
   id: uuid("id").defaultRandom().primaryKey(),
 

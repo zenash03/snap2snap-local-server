@@ -133,6 +133,61 @@ export const testimonialPhotoUploadSchema = z.object({
   fileSize: z.number().int().positive().max(8 * 1024 * 1024),
 });
 
+export const adminStatsQuerySchema = z.object({
+  range: z.enum(["7d", "30d", "365d"]).default("30d"),
+});
+
+export const adminOrganizersQuerySchema = z.object({
+  q: z.string().trim().max(120).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(10),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+
+export const adminEventsQuerySchema = z.object({
+  q: z.string().trim().max(120).optional(),
+  plan: z.enum(["free", "premium", "pro"]).optional(),
+  payment: z.enum(["free", "pending", "paid", "failed", "refunded"]).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(10),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+
+export const adminEventMediaQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(60).default(12),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+
+export const updateAdminEventPlanSchema = z.object({
+  plan: z.enum(["free", "premium", "pro"]),
+});
+
+export const pricingPlanFieldsSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  priceCents: z.number().int().min(0).max(1_000_000),
+  originalPriceCents: z.number().int().min(0).max(1_000_000).nullable(),
+  billingNote: z.string().trim().min(1).max(120),
+  description: z.string().trim().min(1).max(500),
+  badge: z.string().trim().max(40).nullable(),
+  sortOrder: z.number().int().min(0).max(100),
+  active: z.boolean(),
+  features: z.array(z.string().trim().min(1).max(160)).max(20),
+});
+
+export const createPricingPlanSchema = pricingPlanFieldsSchema.extend({
+  key: z
+    .string()
+    .trim()
+    .min(1)
+    .max(40)
+    .regex(/^[a-z0-9-]+$/),
+});
+
+export const updatePricingPlanSchema = pricingPlanFieldsSchema;
+
+export const updatePlatformSettingsSchema = z.object({
+  siteName: z.string().trim().min(1).max(80),
+  supportEmail: z.union([z.string().trim().email().max(160), z.literal("")]),
+});
+
 export const createTestimonialSchema = z.object({
   authorName: z.string().trim().min(1).max(80),
   authorEmail: z.string().trim().email().max(160).optional(),

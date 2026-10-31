@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 const quickAnswers = [
@@ -27,8 +28,11 @@ const quickAnswers = [
 ];
 
 export function SupportWidget() {
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+
+  if (pathname.startsWith("/admin")) return null;
 
   const results = quickAnswers.filter((item) =>
     item.question.toLowerCase().includes(query.toLowerCase())

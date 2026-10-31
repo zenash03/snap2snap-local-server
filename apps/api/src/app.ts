@@ -15,6 +15,7 @@ import { billingRoutes } from "./routes/billing.js";
 import { whopWebhookRoutes } from "./routes/whop-webhook.js";
 import { dashboardRoutes } from "./routes/dashboard.js";
 import { publicRoutes } from "./routes/public.js";
+import { adminRoutes } from "./routes/admin.js";
 
 function clientIp(c: Context) {
   const forwarded = c.req.header("x-forwarded-for");
@@ -65,6 +66,7 @@ app.route("/billing", billingRoutes);
 app.route("/webhooks", whopWebhookRoutes);
 app.route("/dashboard", dashboardRoutes);
 app.route("/public", publicRoutes);
+app.route("/admin", adminRoutes);
 
 app.route(
   "/e",
