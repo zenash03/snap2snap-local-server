@@ -15,11 +15,19 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import {
   ArrowsClockwiseIcon,
   CaretLeftIcon,
   CaretRightIcon,
+  CheckIcon,
+  FunnelSimpleIcon,
   HeartIcon,
   ImageIcon,
   LockKeyIcon,
@@ -73,17 +81,24 @@ type MediaResponse = {
   revealAt?: string | null;
 };
 
+type GalleryFilter = "all" | "photos" | "videos" | "liked";
+
+const GALLERY_FILTERS: { value: GalleryFilter; label: string }[] = [
+  { value: "all", label: "All moments" },
+  { value: "photos", label: "Photos" },
+  { value: "videos", label: "Videos" },
+  { value: "liked", label: "Most liked" },
+];
+
 function MediaTile({
   item,
   light,
-  likesEnabled,
   canLike,
   onOpen,
   onLike,
 }: {
   item: MediaItem;
   light: boolean;
-  likesEnabled: boolean;
   canLike: boolean;
   onOpen: () => void;
   onLike: () => void;
@@ -145,21 +160,19 @@ function MediaTile({
           )}
         </div>
 
-        {likesEnabled && (
-          <button
-            type="button"
-            onClick={onLike}
-            disabled={!canLike || item.liked}
-            aria-label={item.liked ? "Liked" : "Like"}
-            className="pointer-events-auto flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-black/45 px-2.5 text-white backdrop-blur transition hover:bg-black/60 disabled:opacity-100"
-          >
-            <HeartIcon
-              weight={item.liked ? "fill" : "regular"}
-              className={cn("size-4", item.liked ? "text-red-500" : "text-white/80")}
-            />
-            <span className="text-xs font-medium">{item.likesCount}</span>
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={onLike}
+          disabled={!canLike || item.liked}
+          aria-label={item.liked ? "Liked" : "Like"}
+          className="pointer-events-auto flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-black/45 px-2.5 text-white backdrop-blur transition hover:bg-black/60 disabled:opacity-100"
+        >
+          <HeartIcon
+            weight={item.liked ? "fill" : "regular"}
+            className={cn("size-4", item.liked ? "text-red-500" : "text-white/80")}
+          />
+          <span className="text-xs font-medium">{item.likesCount}</span>
+        </button>
       </div>
     </div>
   );
@@ -200,6 +213,7 @@ export default function GuestEventPage() {
   const [mediaCursor, setMediaCursor] = useState<string | null>(null);
   const [mediaHasMore, setMediaHasMore] = useState(false);
   const [revealAt, setRevealAt] = useState<string | null>(null);
+  const [galleryFilter, setGalleryFilter] = useState<GalleryFilter>("all");
 
   // Lightbox state
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -242,7 +256,7 @@ export default function GuestEventPage() {
     if (!slug || !event || !galleryUnlocked) return;
     loadMedia(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slug, event, galleryUnlocked]);
+  }, [slug, event, galleryUnlocked, galleryFilter]);
 
   const loadMedia = async (initial = false) => {
     if (!slug || !galleryUnlocked) return;
@@ -255,6 +269,9 @@ export default function GuestEventPage() {
       }
       if (guestId) {
         query.set("guestId", guestId);
+      }
+      if (galleryFilter !== "all") {
+        query.set("filter", galleryFilter);
       }
 
       const res = await apiFetch(
@@ -324,7 +341,7 @@ export default function GuestEventPage() {
   };
 
   const handleLike = async (item: MediaItem) => {
-    if (!event?.likesEnabled || !guestId || item.liked) return;
+    if (!guestId || item.liked) return;
 
     try {
       const res = await apiFetch(`/e/${slug}/media/${item.id}/like`, {
@@ -338,7 +355,7 @@ export default function GuestEventPage() {
         )
       );
     } catch (err) {
-      console.error("Failed to like media", err);
+      reportApiError(err, "Failed to like this moment.");
     }
   };
 
@@ -405,7 +422,7 @@ export default function GuestEventPage() {
         )}
       >
         <img
-          src="/logo.svg"
+          src="/snap2snap-logo.svg"
           alt="Snap2Snap"
           className="guest-entrance-item h-9 w-auto"
         />
@@ -567,6 +584,34 @@ export default function GuestEventPage() {
               />
             </Button>
           )}
+
+          {galleryUnlocked && (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                aria-label="Filter"
+                title="Filter"
+                className={cn(
+                  "inline-flex size-14 shrink-0 items-center justify-center rounded-2xl border p-0 outline-none",
+                  t.tileBtn
+                )}
+              >
+                <FunnelSimpleIcon weight="bold" className="size-6" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-44 rounded-xl p-1">
+                {GALLERY_FILTERS.map((option) => (
+                  <DropdownMenuItem
+                    key={option.value}
+                    onClick={() => setGalleryFilter(option.value)}
+                  >
+                    {option.label}
+                    {galleryFilter === option.value ? (
+                      <CheckIcon className="ml-auto size-4" />
+                    ) : null}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
 
         {event.povEnabled && event.povRevealAt && revealAt && (
@@ -631,7 +676,9 @@ export default function GuestEventPage() {
           </StateMessage>
         ) : media.length === 0 ? (
           <StateMessage className={t.muted}>
-            No moments yet. Be the first to add one.
+            {galleryFilter === "all"
+              ? "No moments yet. Be the first to add one."
+              : "No moments match this filter."}
           </StateMessage>
         ) : (
           <>
@@ -641,7 +688,6 @@ export default function GuestEventPage() {
                   key={item.id}
                   item={item}
                   light={isLightAlbum}
-                  likesEnabled={Boolean(event.likesEnabled)}
                   canLike={Boolean(guestId)}
                   onOpen={() => openLightbox(idx)}
                   onLike={() => handleLike(item)}
@@ -738,24 +784,22 @@ export default function GuestEventPage() {
             </Button>
 
             <div className="flex items-center gap-3">
-              {event.likesEnabled && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className={cn("h-12 gap-2 rounded-full border px-5", t.tileBtn)}
-                  disabled={!currentLightboxItem || !guestId || currentLightboxItem.liked}
-                  onClick={() => currentLightboxItem && handleLike(currentLightboxItem)}
-                >
-                  <HeartIcon
-                    weight={currentLightboxItem?.liked ? "fill" : "regular"}
-                    className={cn(
-                      "size-5",
-                      currentLightboxItem?.liked ? "text-red-500" : "opacity-70"
-                    )}
-                  />
-                  {currentLightboxItem?.likesCount ?? 0}
-                </Button>
-              )}
+              <Button
+                type="button"
+                variant="outline"
+                className={cn("h-12 gap-2 rounded-full border px-5", t.tileBtn)}
+                disabled={!currentLightboxItem || !guestId || currentLightboxItem.liked}
+                onClick={() => currentLightboxItem && handleLike(currentLightboxItem)}
+              >
+                <HeartIcon
+                  weight={currentLightboxItem?.liked ? "fill" : "regular"}
+                  className={cn(
+                    "size-5",
+                    currentLightboxItem?.liked ? "text-red-500" : "opacity-70"
+                  )}
+                />
+                {currentLightboxItem?.likesCount ?? 0}
+              </Button>
               <span className={cn("text-xs tabular-nums", t.muted)}>
                 {media.length > 0 ? `${lightboxIndex + 1} / ${media.length}` : "0 / 0"}
               </span>

@@ -15,7 +15,7 @@ import {
   guestMediaQuerySchema,
   likeMediaSchema,
 } from "@app/shared/validators";
-import { count, desc, eq, lt, and, sql, or, ilike, inArray } from "drizzle-orm";
+import { count, desc, eq, lt, and, sql, or, ilike, inArray, type SQLWrapper } from "drizzle-orm";
 import { R2_BUCKET, getSignedReadUrl, getSignedUploadUrl, r2 } from "../lib/r2.js";
 import { hashPassword, verifyPassword } from "../lib/password.js";
 import {
@@ -825,6 +825,9 @@ export const publicEventRoutes = new Hono()
     const limit = Number(c.req.query("limit") ?? "30");
     const cursor = c.req.query("cursor");
     const guestId = c.req.query("guestId");
+    const filter = c.req.query("filter") ?? "all";
+    const typeFilter = filter === "photos" ? "photo" : filter === "videos" ? "video" : null;
+    const sortByLikes = filter === "liked";
 
     const [event] = await db.select().from(events).where(eq(events.slug, slug));
     if (!event) return c.json({ error: "Event not found" }, 404);
@@ -836,10 +839,13 @@ export const publicEventRoutes = new Hono()
     const now = new Date();
     const revealAt = event.povRevealAt;
 
-    const whereClause = and(
+    const conditions: SQLWrapper[] = [
       eq(media.eventId, event.id),
-      eq(media.status, "approved")
-    );
+      eq(media.status, "approved"),
+    ];
+    if (typeFilter) {
+      conditions.push(eq(media.type, typeFilter));
+    }
 
     if (event.povEnabled && revealAt && now < revealAt) {
       return c.json({
@@ -849,15 +855,37 @@ export const publicEventRoutes = new Hono()
       });
     }
 
+    if (cursor) {
+      if (sortByLikes) {
+        const sep = cursor.indexOf("|");
+        const likes = Number(cursor.slice(0, sep));
+        const createdAt = new Date(cursor.slice(sep + 1));
+        if (sep > 0 && Number.isFinite(likes) && !Number.isNaN(createdAt.getTime())) {
+          const likesCursor = or(
+            lt(media.likesCount, likes),
+            and(eq(media.likesCount, likes), lt(media.createdAt, createdAt))
+          );
+          if (likesCursor) conditions.push(likesCursor);
+        }
+      } else {
+        const createdAt = new Date(cursor);
+        if (!Number.isNaN(createdAt.getTime())) {
+          conditions.push(lt(media.createdAt, createdAt));
+        }
+      }
+    }
+
+    const whereClause = and(...conditions);
+
     const items = await db
       .select()
       .from(media)
-      .where(
-        cursor
-          ? and(whereClause, lt(media.createdAt, new Date(cursor)))
-          : whereClause
+      .where(whereClause)
+      .orderBy(
+        ...(sortByLikes
+          ? [desc(media.likesCount), desc(media.createdAt)]
+          : [desc(media.createdAt)])
       )
-      .orderBy(desc(media.createdAt))
       .limit(limit);
 
     let likedIds = new Set<string>();
@@ -905,8 +933,13 @@ export const publicEventRoutes = new Hono()
       })
     );
 
+    const last = items[items.length - 1];
     const nextCursor =
-      items.length === limit ? items[items.length - 1].createdAt?.toISOString() : null;
+      items.length === limit && last?.createdAt
+        ? sortByLikes
+          ? `${last.likesCount ?? 0}|${last.createdAt.toISOString()}`
+          : last.createdAt.toISOString()
+        : null;
 
     return c.json({ items: withUrls, nextCursor });
   })
