@@ -2,7 +2,9 @@
   "name": "event-photo-sharing",
   "private": true,
   "packageManager": "pnpm@9.15.4",
-  "engines": { "node": ">=22.23.4" },
+  "engines": {
+    "node": ">=22.23.4"
+  },
   "scripts": {
     "preinstall": "node scripts/assert-node-version.mjs",
     "dev:web": "pnpm --filter @app/web dev",
@@ -12,5 +14,8 @@
     "test": "pnpm test:api && pnpm test:web",
     "test:api": "pnpm --filter @app/api test",
     "test:web": "pnpm --filter @app/web test"
+  },
+  "dependencies": {
+    "heic-to": "^1.6.7"
   }
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, FormEvent } from "react";
+import { useEffect, useState, FormEvent, ReactNode } from "react";
 import { useParams } from "next/navigation";
 import { apiFetch, ApiError, reportApiError, showErrorAlert } from "@/lib/api";
 import { formatEventDate } from "@/lib/format-date";
@@ -14,16 +14,23 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { HeartIcon } from "@phosphor-icons/react";
+import {
+  ArrowsClockwiseIcon,
+  CaretLeftIcon,
+  CaretRightIcon,
+  HeartIcon,
+  ImageIcon,
+  LockKeyIcon,
+  PlayIcon,
+  PlusIcon,
+} from "@phosphor-icons/react";
 import { EventSlideshowOverlay } from "@/components/event-slideshow-overlay";
 import { GuestMyUploadsDialog } from "@/components/guest-my-uploads";
 import { getGuestSession, saveGuestSession } from "@/lib/guest-session";
+import { guestTheme } from "@/lib/guest-theme";
 import { cn } from "@/lib/utils";
-import { FileDropzone } from "@/components/file-dropzone";
-import { GuestCameraCapture } from "@/components/guest-camera-capture";
 
 type PublicEvent = {
   slug: string;
@@ -65,12 +72,193 @@ type MediaResponse = {
   revealAt?: string | null;
 };
 
-type UploadItem = {
-  file: File;
-  caption: string;
-  status: "queued" | "uploading" | "done" | "error";
-  progress: number;
+type GuestUploadDialogProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  slug: string;
+  guestId: string;
+  guestName: string;
+  uploadsEnabled: boolean;
+  povEnabled: boolean;
+  povMaxPerGuest: number;
+  moderationEnabled: boolean;
+  light: boolean;
+  onUploaded: () => void;
 };
+
+function GuestUploadDialog({
+  open,
+  onOpenChange,
+  slug,
+  guestId,
+  guestName,
+  uploadsEnabled,
+  povEnabled,
+  povMaxPerGuest,
+  moderationEnabled,
+  light,
+  onUploaded,
+}: GuestUploadDialogProps) {
+  const [file, setFile] = useState<File | null>(null);
+  const [caption, setCaption] = useState("");
+  const [uploading, setUploading] = useState(false);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!file || !slug || !guestId || uploading) return;
+
+    setUploading(true);
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      body.append("guestId", guestId);
+      body.append("guestName", guestName);
+      if (caption.trim()) body.append("caption", caption.trim());
+
+      await apiFetch(`/e/${slug}/media`, { method: "POST", body });
+      setFile(null);
+      setCaption("");
+      onOpenChange(false);
+      onUploaded();
+    } catch (err) {
+      reportApiError(err, "Failed to upload your moment.");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className={cn("rounded-3xl", light ? "bg-white" : "bg-zinc-950 text-white")}>
+        <DialogHeader>
+          <DialogTitle>Add a photo or video</DialogTitle>
+        </DialogHeader>
+        <form className="space-y-4" onSubmit={submit}>
+          <input
+            type="file"
+            accept="image/*,video/*"
+            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            required
+            className="block w-full text-sm"
+          />
+          <input
+            value={caption}
+            onChange={(e) => setCaption(e.target.value)}
+            placeholder="Caption (optional)"
+            className="h-11 w-full rounded-xl border bg-transparent px-3 text-sm outline-none"
+          />
+          {(povEnabled || moderationEnabled) && (
+            <p className="text-xs opacity-70">
+              {povEnabled && povMaxPerGuest > 0
+                ? `You can upload up to ${povMaxPerGuest} moment${povMaxPerGuest === 1 ? "" : "s"}. `
+                : ""}
+              {moderationEnabled ? "Uploads may be reviewed before appearing." : ""}
+            </p>
+          )}
+          <Button type="submit" className="h-12 w-full rounded-full" disabled={!uploadsEnabled || !file || uploading}>
+            {uploading ? "Uploading…" : "Upload"}
+          </Button>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function MediaTile({
+  item,
+  light,
+  likesEnabled,
+  canLike,
+  onOpen,
+  onLike,
+}: {
+  item: MediaItem;
+  light: boolean;
+  likesEnabled: boolean;
+  canLike: boolean;
+  onOpen: () => void;
+  onLike: () => void;
+}) {
+  const [broken, setBroken] = useState(false);
+  const isPhoto = item.type === "photo" || item.mimeType.startsWith("image/");
+  const label = item.guestName ?? "Guest";
+
+  return (
+    <div
+      className={cn(
+        "group relative aspect-[4/5] overflow-hidden rounded-2xl",
+        light ? "bg-muted" : "bg-white/5"
+      )}
+    >
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-label={`Open media by ${label}`}
+        className="absolute inset-0 block size-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      >
+        {broken ? (
+          <span
+            className={cn(
+              "flex size-full flex-col items-center justify-center gap-2 text-xs",
+              light ? "text-muted-foreground" : "text-white/50"
+            )}
+          >
+            <ImageIcon className="size-7" />
+            Preview unavailable
+          </span>
+        ) : isPhoto ? (
+          <img
+            src={item.url}
+            alt={label}
+            loading="lazy"
+            onError={() => setBroken(true)}
+            className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
+          />
+        ) : (
+          <video
+            src={item.url}
+            className="size-full object-cover"
+            muted
+            playsInline
+            preload="metadata"
+            onError={() => setBroken(true)}
+          />
+        )}
+      </button>
+
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-gradient-to-t from-black/75 via-black/30 to-transparent p-2.5 pt-10">
+        <div className="min-w-0 text-white">
+          {item.guestName && (
+            <p className="truncate text-xs font-semibold">{item.guestName}</p>
+          )}
+          {item.caption && (
+            <p className="truncate text-[11px] text-white/75">{item.caption}</p>
+          )}
+        </div>
+
+        {likesEnabled && (
+          <button
+            type="button"
+            onClick={onLike}
+            disabled={!canLike || item.liked}
+            aria-label={item.liked ? "Liked" : "Like"}
+            className="pointer-events-auto flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-black/45 px-2.5 text-white backdrop-blur transition hover:bg-black/60 disabled:opacity-100"
+          >
+            <HeartIcon
+              weight={item.liked ? "fill" : "regular"}
+              className={cn("size-4", item.liked ? "text-red-500" : "text-white/80")}
+            />
+            <span className="text-xs font-medium">{item.likesCount}</span>
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function StateMessage({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cn("px-4 py-10 text-center text-sm", className)}>{children}</div>;
+}
 
 export default function GuestEventPage() {
   const params = useParams();
@@ -89,10 +277,7 @@ export default function GuestEventPage() {
   const [welcomeDone, setWelcomeDone] = useState(Boolean(initialGuest));
   const [myUploadsRefreshKey, setMyUploadsRefreshKey] = useState(0);
 
-  // Upload state
-  const [uploads, setUploads] = useState<UploadItem[]>([]);
-  const [uploading, setUploading] = useState(false);
-  const [uploadSuccess, setUploadSuccess] = useState<string | null>(null);
+  // Upload popup
   const [uploadPanelOpen, setUploadPanelOpen] = useState(false);
 
   // Gallery protection
@@ -229,141 +414,6 @@ export default function GuestEventPage() {
     setWelcomeDone(true);
   };
 
-  const handleFilesSelected = (files: File[]) => {
-    if (!files.length) return;
-
-    const items: UploadItem[] = files.map((file) => ({
-      file,
-      caption: "",
-      status: "queued",
-      progress: 0,
-    }));
-
-    setUploads((prev) => [...prev, ...items]);
-    setUploadSuccess(null);
-    setUploadPanelOpen(true);
-  };
-
-  const handleUploadItemCaptionChange = (index: number, caption: string) => {
-    setUploads((prev) =>
-      prev.map((u, idx) => (idx === index ? { ...u, caption } : u))
-    );
-  };
-
-  const uploadWithPerFileProgress = (
-    url: string,
-    file: File,
-    contentType: string,
-    index: number
-  ) => {
-    return new Promise<void>((resolve, reject) => {
-      const xhr = new XMLHttpRequest();
-      xhr.open("PUT", url);
-      xhr.setRequestHeader("Content-Type", contentType);
-
-      xhr.upload.onprogress = (event) => {
-        if (!event.lengthComputable) return;
-        const progress = Math.round((event.loaded / event.total) * 100);
-        setUploads((prev) =>
-          prev.map((u, idx) =>
-            idx === index ? { ...u, progress, status: "uploading" } : u
-          )
-        );
-      };
-
-      xhr.onload = () => {
-        if (xhr.status >= 200 && xhr.status < 300) {
-          setUploads((prev) =>
-            prev.map((u, idx) =>
-              idx === index ? { ...u, progress: 100, status: "done" } : u
-            )
-          );
-          resolve();
-        } else {
-          setUploads((prev) =>
-            prev.map((u, idx) =>
-              idx === index ? { ...u, status: "error" } : u
-            )
-          );
-          reject(new Error(`Upload failed with status ${xhr.status}`));
-        }
-      };
-
-      xhr.onerror = () => {
-        setUploads((prev) =>
-          prev.map((u, idx) =>
-            idx === index ? { ...u, status: "error" } : u
-          )
-        );
-        reject(new Error("Network error during upload"));
-      };
-
-      xhr.send(file);
-    });
-  };
-
-  const handleUpload = async (e?: FormEvent) => {
-    e?.preventDefault();
-    if (!event || !event.uploadsEnabled || uploads.length === 0) return;
-
-    if (event.povEnabled && event.povMaxPerGuest > 0 && !guestId) {
-      showErrorAlert("Guest identity is required before uploading in POV mode.");
-      return;
-    }
-
-    setUploading(true);
-    setUploadSuccess(null);
-
-    try {
-      for (let i = 0; i < uploads.length; i++) {
-        const item = uploads[i];
-        const file = item.file;
-        const contentType = file.type || "application/octet-stream";
-        const fileSize = file.size;
-
-        const presign = await apiFetch(`/e/${slug}/upload-url`, {
-          method: "POST",
-          body: JSON.stringify({ contentType, fileSize }),
-        });
-
-        const { uploadUrl, key } = presign as {
-          uploadUrl: string;
-          key: string;
-          type: string;
-        };
-
-        await uploadWithPerFileProgress(uploadUrl, file, contentType, i);
-
-        await apiFetch(`/e/${slug}/media`, {
-          method: "POST",
-          body: JSON.stringify({
-            key,
-            contentType,
-            fileSize,
-            guestName: guestName || undefined,
-            guestId: guestId || undefined,
-            caption: item.caption || undefined,
-          }),
-        });
-      }
-
-      setUploadSuccess(
-        event.moderationEnabled
-          ? "All files uploaded successfully! They will appear after organizer approval."
-          : "All files uploaded successfully!"
-      );
-      setUploads([]);
-      setUploadPanelOpen(false);
-      setMyUploadsRefreshKey((key) => key + 1);
-      loadMedia(true);
-    } catch (err) {
-      console.error(err);
-      reportApiError(err, "Failed to upload some files. Please try again.");
-    } finally {
-      setUploading(false);
-    }
-  };
-
   const handleLike = async (item: MediaItem) => {
     if (!event?.likesEnabled || !guestId || item.liked) return;
 
@@ -397,7 +447,7 @@ export default function GuestEventPage() {
 
   if (loadingEvent) {
     return (
-      <div className="flex-1 flex items-center justify-center p-6 bg-background">
+      <div className="flex min-h-screen flex-1 items-center justify-center bg-background p-6">
         <div className="text-sm text-muted-foreground">Loading event…</div>
       </div>
     );
@@ -405,106 +455,108 @@ export default function GuestEventPage() {
 
   if (eventError || !event) {
     return (
-      <div className="flex-1 flex items-center justify-center p-6 bg-background">
-        <div className="text-sm text-red-500">
-          {eventError ?? "Event not found"}
-        </div>
+      <div className="flex min-h-screen flex-1 items-center justify-center bg-background p-6">
+        <div className="text-sm text-red-500">{eventError ?? "Event not found"}</div>
       </div>
     );
   }
 
-  const coverOverlayClass =
-    event.coverOverlay === "gradient"
-      ? "bg-gradient-to-t from-black/80 via-black/35 to-black/20"
-      : "bg-gradient-to-t from-black/80 via-black/40 to-transparent";
-
-  const heroOverlayClass =
-    "bg-gradient-to-t from-black/90 via-black/45 to-black/10";
-
-  const mediaCountLabel =
-    event.protected && !galleryUnlocked
-      ? "Gallery locked"
-      : `${media.length} photo${media.length === 1 ? "" : "s"}, video${
-          media.length === 1 ? "" : "s"
-        } & posts`;
-
   const isLightAlbum = event.backgroundVariant === "light";
-  const heroHasCover = Boolean(event.coverImageUrl);
-  const heroUsesLightSurface = isLightAlbum && !heroHasCover;
+  const t = guestTheme(isLightAlbum);
+  const hasCover = Boolean(event.coverImageUrl);
+  const galleryLocked = event.protected && !galleryUnlocked;
+  const povLimited = event.povEnabled && event.povMaxPerGuest > 0;
 
-  const welcomeCoverOverlayClass =
+  const coverShade =
     event.coverOverlay === "gradient"
-      ? "bg-gradient-to-t from-black/60 via-black/20 to-transparent"
-      : "";
+      ? "from-black/65 via-black/15 to-transparent"
+      : "from-black/20 via-transparent to-transparent";
 
-  // Step 1: Welcome — centered card with app purple & pastel theme
+  const stats = [
+    {
+      label: "Moments",
+      value: galleryLocked ? "—" : `${media.length}${mediaHasMore ? "+" : ""}`,
+    },
+    { label: "Uploads", value: event.uploadsEnabled ? "Open" : "Closed" },
+    ...(povLimited ? [{ label: "Shots each", value: String(event.povMaxPerGuest) }] : []),
+  ];
+
+  const inputClass = cn(
+    "h-12 w-full rounded-xl border px-4 text-sm outline-none focus:ring-2",
+    t.input
+  );
+
+  // ── Step 1: Welcome ────────────────────────────────────────────────
   if (!welcomeDone) {
     return (
-      <div className="guest-welcome-shell flex min-h-screen items-center justify-center p-4">
-        <div className="guest-entrance-item w-full max-w-lg overflow-hidden rounded-3xl border border-border bg-card text-card-foreground shadow-[0_24px_80px_-24px_rgba(109,74,174,0.35)]">
-          <div className="relative h-56 w-full overflow-hidden sm:h-72">
-            {event.coverImageUrl ? (
-              <div className="relative h-full w-full">
-                <img
-                  src={event.coverImageUrl}
-                  alt={event.name}
-                  className="h-full w-full object-cover"
-                />
-                {event.coverOverlay === "gradient" && (
-                  <div className={`absolute inset-0 ${welcomeCoverOverlayClass}`} />
-                )}
-                <div className="absolute bottom-4 left-4 h-14 w-14 overflow-hidden rounded-full border-2 border-white shadow-md">
-                  <img
-                    src={event.coverImageUrl}
-                    alt=""
-                    className="h-full w-full object-cover"
-                  />
-                </div>
-              </div>
-            ) : (
-              <div className="flex h-full w-full flex-col justify-end bg-gradient-to-br from-primary/15 via-secondary to-background p-6">
-                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/15 text-primary">
-                  ✦
-                </div>
-              </div>
-            )}
-          </div>
+      <div
+        className={cn(
+          "flex min-h-screen flex-col items-center justify-center gap-6 px-4 py-8",
+          t.page
+        )}
+      >
+        <img
+          src="/logo.svg"
+          alt="Snap2Snap"
+          className="guest-entrance-item h-9 w-auto"
+        />
 
-          <div className="space-y-4 px-6 pb-6 pt-5">
-            <div className="guest-entrance-item guest-entrance-item-1 space-y-1">
-              <h1 className="text-xl font-semibold">{event.name}</h1>
+        <div
+          className={cn(
+            "guest-entrance-item w-full max-w-md overflow-hidden rounded-[2rem] border shadow-[0_24px_80px_-24px_rgba(109,74,174,0.45)]",
+            t.surface
+          )}
+        >
+          {hasCover && (
+            <div className="relative h-52 w-full overflow-hidden sm:h-60">
+              <img
+                src={event.coverImageUrl!}
+                alt={event.name}
+                className="size-full object-cover"
+              />
+              <div className={`absolute inset-0 bg-gradient-to-t ${coverShade}`} />
+            </div>
+          )}
+
+          <div className="space-y-5 px-6 pb-6 pt-6">
+            <div className="guest-entrance-item guest-entrance-item-1 space-y-1.5 text-center">
+              <h1 className="text-2xl font-extrabold leading-tight tracking-tight">
+                {event.name}
+              </h1>
               {event.eventDate && (
-                <p className="text-sm text-muted-foreground">
-                  {formatEventDate(event.eventDate)}
-                </p>
+                <p className={cn("text-sm", t.muted)}>{formatEventDate(event.eventDate)}</p>
               )}
-              <p className="text-sm text-muted-foreground">
+              <p className={cn("text-sm", t.muted)}>
                 Share your photos and videos from this event.
               </p>
             </div>
 
             <form
-              className="guest-entrance-item guest-entrance-item-2 space-y-3 text-sm"
+              className="guest-entrance-item guest-entrance-item-2 space-y-3"
               onSubmit={handleWelcomeSubmit}
             >
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-muted-foreground">
-                  Name
+              <div className="space-y-1.5">
+                <label className={cn("text-xs font-medium", t.muted)} htmlFor="guest-name">
+                  Your name
                 </label>
                 <input
-                  className="w-full rounded-xl border border-input bg-background px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                  id="guest-name"
+                  className={inputClass}
                   value={guestName}
                   onChange={(e) => setGuestName(e.target.value)}
-                  placeholder="Your name"
+                  placeholder="e.g. Alex"
                   autoFocus
                 />
               </div>
               <Button
                 type="submit"
-                size="lg"
-                className="guest-entrance-item guest-entrance-item-3 mt-2 w-full rounded-full text-sm font-semibold"
+                disabled={!guestName.trim()}
+                className={cn(
+                  "guest-entrance-item guest-entrance-item-3 h-14 w-full rounded-2xl text-base font-bold",
+                  t.cta
+                )}
               >
-                Let&apos;s Go!
+                Let&apos;s go
               </Button>
             </form>
           </div>
@@ -513,352 +565,187 @@ export default function GuestEventPage() {
     );
   }
 
-  // Album view + gallery + upload panel
+  // ── Step 2: Album ──────────────────────────────────────────────────
   return (
-    <div
-      className={cn(
-        "min-h-screen",
-        isLightAlbum ? "guest-welcome-shell" : "bg-neutral-950 text-white"
-      )}
-    >
-      <section className="relative min-h-[min(52vh,520px)] w-full">
-        {heroHasCover ? (
-          <img
-            src={event.coverImageUrl!}
-            alt=""
-            aria-hidden
-            className="absolute inset-0 h-full w-full object-cover"
-          />
-        ) : isLightAlbum ? (
-          <div className="absolute inset-0 bg-gradient-to-br from-primary/15 via-secondary to-background" />
-        ) : (
-          <div className="absolute inset-0 bg-brand-deep-navy" />
+    <div className={cn("min-h-screen pb-12", t.page)}>
+      <header className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 pb-3 pt-4 sm:px-6">
+        <img src="/logo.svg" alt="Snap2Snap" className="h-8 w-auto" />
+        {guestName && (
+          <span className={cn("max-w-[55%] truncate text-xs", t.muted)}>Hi, {guestName}</span>
         )}
+      </header>
 
-        {(heroHasCover || !isLightAlbum) && (
-          <div className={`absolute inset-0 ${heroOverlayClass}`} />
-        )}
-        {event.coverOverlay === "gradient" && heroHasCover && (
-          <div className={`absolute inset-0 ${coverOverlayClass}`} />
-        )}
-
-        <div className="relative flex min-h-[min(52vh,520px)] flex-col justify-end px-4 pb-6 pt-16 sm:px-8 sm:pb-8">
-          <div className="mb-5 flex items-center gap-4">
-            {heroHasCover ? (
-              <div className="h-14 w-14 shrink-0 overflow-hidden rounded-full border-2 border-white sm:h-16 sm:w-16">
-                <img
-                  src={event.coverImageUrl!}
-                  alt=""
-                  className="h-full w-full object-cover"
-                />
-              </div>
-            ) : (
-              <div
-                className={cn(
-                  "flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 text-xl sm:h-16 sm:w-16",
-                  heroUsesLightSurface
-                    ? "border-primary/20 bg-primary/10 text-primary"
-                    : "border-white bg-white/10 text-white"
-                )}
-              >
-                ✦
-              </div>
-            )}
-            <div>
-              <h1
-                className={cn(
-                  "text-xl font-semibold leading-tight sm:text-2xl",
-                  heroUsesLightSurface ? "text-foreground" : "text-white"
-                )}
-              >
-                {event.name}
-              </h1>
-              {event.eventDate && (
-                <p
-                  className={cn(
-                    "mt-1 text-xs sm:text-sm",
-                    heroUsesLightSurface ? "text-muted-foreground" : "text-white/75"
-                  )}
-                >
-                  {formatEventDate(event.eventDate)}
-                </p>
-              )}
-            </div>
+      {/* Cover only exists when there is one — no empty band otherwise. */}
+      {hasCover && (
+        <div className="mx-auto max-w-3xl px-4 sm:px-6">
+          <div className="relative aspect-[16/10] max-h-80 w-full overflow-hidden rounded-3xl">
+            <img
+              src={event.coverImageUrl!}
+              alt=""
+              aria-hidden
+              className="size-full object-cover"
+            />
+            <div className={`absolute inset-0 bg-gradient-to-t ${coverShade}`} />
           </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              size="sm"
-              className={cn(
-                "rounded-full px-5",
-                heroUsesLightSurface
-                  ? "bg-primary text-primary-foreground hover:bg-primary/90"
-                  : "bg-white text-neutral-950 hover:bg-white/90"
-              )}
-              onClick={() => setUploadPanelOpen(true)}
-              disabled={!event.uploadsEnabled}
-            >
-              + Add to album
-            </Button>
-            {galleryUnlocked && media.length > 0 && (
-              <Button
-                variant="outline"
-                size="sm"
-                className={cn(
-                  "rounded-full",
-                  heroUsesLightSurface
-                    ? "border-border bg-card text-foreground hover:bg-muted"
-                    : "border-white/30 bg-white/10 text-white hover:bg-white/20"
-                )}
-                onClick={() => openSlideshow()}
-              >
-                Slideshow
-              </Button>
-            )}
-            {guestId && (
-              <GuestMyUploadsDialog
-                slug={slug}
-                guestId={guestId}
-                refreshKey={myUploadsRefreshKey}
-                light={isLightAlbum}
-                heroLight={heroUsesLightSurface}
-              />
-            )}
-            {galleryUnlocked && (
-              <Button
-                variant="outline"
-                size="sm"
-                className={cn(
-                  "rounded-full",
-                  heroUsesLightSurface
-                    ? "border-border bg-card text-foreground hover:bg-muted"
-                    : "border-white/30 bg-white/10 text-white hover:bg-white/20"
-                )}
-                onClick={() => loadMedia(true)}
-                disabled={loadingMedia}
-              >
-                Refresh
-              </Button>
-            )}
-          </div>
-
-          <p
-            className={cn(
-              "mt-3 text-xs",
-              heroUsesLightSurface ? "text-muted-foreground" : "text-white/70"
-            )}
-          >
-            {mediaCountLabel}
-          </p>
         </div>
-      </section>
+      )}
 
-      <section className="w-full space-y-2 px-1 py-2 sm:px-2">
-        {event.povEnabled && event.povRevealAt && revealAt && (
-          <div
-            className={cn(
-              "mx-2 rounded-md border p-3 text-xs",
-              isLightAlbum
-                ? "border-border bg-muted text-muted-foreground"
-                : "border-white/10 bg-white/5 text-white/70"
-            )}
+      <div className="mx-auto mt-6 max-w-3xl space-y-5 px-4 sm:px-6">
+        <div className="space-y-1.5 text-center">
+          <h1 className="text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">
+            {event.name}
+          </h1>
+          {event.eventDate && (
+            <p className={cn("text-sm", t.muted)}>{formatEventDate(event.eventDate)}</p>
+          )}
+        </div>
+
+        <div className={cn("flex divide-x rounded-3xl border py-4", t.surface, t.divide)}>
+          {stats.map((stat) => (
+            <div key={stat.label} className="flex-1 px-2 text-center">
+              <p className="text-xl font-extrabold tracking-tight sm:text-2xl">{stat.value}</p>
+              <p className={cn("mt-0.5 text-xs", t.muted)}>{stat.label}</p>
+            </div>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            className={cn("h-14 flex-1 rounded-2xl text-base font-bold", t.cta)}
+            onClick={() => setUploadPanelOpen(true)}
+            disabled={!event.uploadsEnabled}
           >
-            Gallery will unlock on{" "}
-            <span className={cn("font-semibold", isLightAlbum && "text-foreground")}>
+            <PlusIcon weight="bold" className="size-5" />
+            Add photos
+          </Button>
+
+          {galleryUnlocked && media.length > 0 && (
+            <Button
+              type="button"
+              variant="outline"
+              aria-label="Slideshow"
+              title="Slideshow"
+              className={cn("size-14 shrink-0 rounded-2xl border p-0", t.tileBtn)}
+              onClick={() => openSlideshow()}
+            >
+              <PlayIcon weight="fill" className="size-6" />
+            </Button>
+          )}
+
+          {guestId && (
+            <GuestMyUploadsDialog
+              slug={slug}
+              guestId={guestId}
+              refreshKey={myUploadsRefreshKey}
+              light={isLightAlbum}
+            />
+          )}
+
+          {galleryUnlocked && (
+            <Button
+              type="button"
+              variant="outline"
+              aria-label="Refresh"
+              title="Refresh"
+              className={cn("size-14 shrink-0 rounded-2xl border p-0", t.tileBtn)}
+              onClick={() => loadMedia(true)}
+              disabled={loadingMedia}
+            >
+              <ArrowsClockwiseIcon
+                weight="bold"
+                className={cn("size-6", loadingMedia && "animate-spin")}
+              />
+            </Button>
+          )}
+        </div>
+
+        {event.povEnabled && event.povRevealAt && revealAt && (
+          <p className={cn("rounded-2xl border px-4 py-3 text-xs", t.soft, t.muted)}>
+            The gallery unlocks on{" "}
+            <span className="font-semibold text-inherit">
               {formatEventDate(event.povRevealAt)}
             </span>
             . You can still upload your shots now.
-          </div>
+          </p>
         )}
 
-        {event.povEnabled && event.povMaxPerGuest > 0 && (
-          <div
-            className={cn(
-              "mx-2 rounded-md border p-3 text-xs",
-              isLightAlbum
-                ? "border-border bg-muted text-muted-foreground"
-                : "border-white/10 bg-white/5 text-white/70"
-            )}
-          >
-            POV mode is enabled. Each guest can upload up to{" "}
-            <span className={cn("font-semibold", isLightAlbum && "text-foreground")}>
-              {event.povMaxPerGuest} photo
-              {event.povMaxPerGuest === 1 ? "" : "s"}
+        {povLimited && (
+          <p className={cn("rounded-2xl border px-4 py-3 text-xs", t.soft, t.muted)}>
+            POV mode: each guest can upload up to{" "}
+            <span className="font-semibold text-inherit">
+              {event.povMaxPerGuest} photo{event.povMaxPerGuest === 1 ? "" : "s"}
             </span>
-            . Try to capture your best moments!
-          </div>
+            . Make them count.
+          </p>
         )}
+      </div>
 
-        {event.protected && !galleryUnlocked ? (
-          <div
-            className={cn(
-              "mx-2 rounded-lg border p-4 sm:p-6",
-              isLightAlbum
-                ? "border-border bg-card"
-                : "border-white/10 bg-white/5"
-            )}
-          >
-            <div className="mx-auto max-w-sm space-y-4">
-              <div className="space-y-1 text-center sm:text-left">
-                <h3 className="text-sm font-semibold">This gallery is protected</h3>
-                <p className={cn("text-xs", isLightAlbum ? "text-muted-foreground" : "text-white/70")}>
+      <section className="mx-auto mt-6 max-w-5xl px-4 sm:px-6">
+        {galleryLocked ? (
+          <div className={cn("mx-auto max-w-sm rounded-3xl border p-6", t.surface)}>
+            <div className="flex flex-col items-center gap-3 text-center">
+              <span className="flex size-12 items-center justify-center rounded-full bg-primary/15 text-primary">
+                <LockKeyIcon weight="bold" className="size-6" />
+              </span>
+              <div>
+                <h3 className="text-base font-bold">This gallery is protected</h3>
+                <p className={cn("mt-1 text-xs", t.muted)}>
                   Enter the event password to view photos and videos.
                 </p>
               </div>
-              <form className="space-y-3" onSubmit={handleUnlock}>
-                <input
-                  type="password"
-                  className={cn(
-                    "w-full rounded-md border px-3 py-2 text-sm",
-                    isLightAlbum
-                      ? "border-input bg-background text-foreground placeholder:text-muted-foreground"
-                      : "border-white/15 bg-white/10 text-white placeholder:text-white/40"
-                  )}
-                  value={unlockPassword}
-                  onChange={(e) => setUnlockPassword(e.target.value)}
-                  placeholder="Gallery password"
-                  autoComplete="current-password"
-                />
-                <Button
-                  type="submit"
-                  size="sm"
-                  className="w-full rounded-full"
-                  disabled={unlocking || !unlockPassword.trim()}
-                >
-                  {unlocking ? "Unlocking…" : "Unlock gallery"}
-                </Button>
-              </form>
             </div>
+            <form className="mt-5 space-y-3" onSubmit={handleUnlock}>
+              <input
+                type="password"
+                className={inputClass}
+                value={unlockPassword}
+                onChange={(e) => setUnlockPassword(e.target.value)}
+                placeholder="Gallery password"
+                autoComplete="current-password"
+              />
+              <Button
+                type="submit"
+                className={cn("h-12 w-full rounded-full text-sm font-bold", t.cta)}
+                disabled={unlocking || !unlockPassword.trim()}
+              >
+                {unlocking ? "Unlocking…" : "Unlock gallery"}
+              </Button>
+            </form>
           </div>
         ) : loadingMedia && media.length === 0 ? (
-          <div className={cn("px-4 py-8 text-sm", isLightAlbum ? "text-muted-foreground" : "text-white/60")}>
-            Loading media…
-          </div>
+          <StateMessage className={t.muted}>Loading moments…</StateMessage>
         ) : revealAt && media.length === 0 ? (
-          <div className={cn("px-4 py-8 text-sm", isLightAlbum ? "text-muted-foreground" : "text-white/60")}>
-            Gallery is in POV reveal mode and will unlock on{" "}
+          <StateMessage className={t.muted}>
+            The gallery is in POV reveal mode and unlocks on{" "}
             {formatEventDate(event.povRevealAt ?? revealAt)}.
-          </div>
+          </StateMessage>
         ) : media.length === 0 ? (
-          <div className={cn("px-4 py-8 text-sm", isLightAlbum ? "text-muted-foreground" : "text-white/60")}>
-            No media yet. Be the first to upload!
-          </div>
+          <StateMessage className={t.muted}>
+            No moments yet. Be the first to add one.
+          </StateMessage>
         ) : (
           <>
-            <div className="grid grid-cols-2 gap-1 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-              {media.map((item, idx) => {
-                const isPhoto =
-                  item.type === "photo" || item.mimeType.startsWith("image/");
-                const label = item.guestName ?? "Guest";
-
-                return (
-                  <div
-                    key={item.id}
-                    className={cn(
-                      "group relative flex flex-col overflow-hidden",
-                      isLightAlbum ? "bg-card" : "bg-neutral-900"
-                    )}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => openLightbox(idx)}
-                      className={cn(
-                        "w-full overflow-hidden focus:outline-none focus:ring-2",
-                        isLightAlbum ? "focus:ring-primary/30" : "focus:ring-white/30"
-                      )}
-                    >
-                      {isPhoto ? (
-                        <img
-                          src={item.url}
-                          alt={label}
-                          className="aspect-[4/5] w-full object-cover transition-transform group-hover:scale-105"
-                        />
-                      ) : (
-                        <video
-                          src={item.url}
-                          className="aspect-[4/5] w-full object-cover"
-                          muted
-                          playsInline
-                        />
-                      )}
-                    </button>
-
-                    <div
-                      className={cn(
-                        "flex items-center justify-between gap-2 border-t px-2 py-2",
-                        isLightAlbum ? "border-border bg-card" : "border-white/10"
-                      )}
-                    >
-                      {event.likesEnabled ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleLike(item)}
-                        disabled={!guestId || item.liked}
-                        className={cn(
-                          "h-8 gap-1.5 px-2",
-                          isLightAlbum
-                            ? "text-foreground hover:bg-muted"
-                            : "text-white hover:bg-white/10"
-                        )}
-                      >
-                        <HeartIcon
-                          weight={item.liked ? "fill" : "regular"}
-                          className={cn(
-                            "size-4",
-                            item.liked
-                              ? "text-red-500"
-                              : isLightAlbum
-                                ? "text-muted-foreground"
-                                : "text-white/60"
-                          )}
-                        />
-                        <span className="text-xs font-medium">
-                          {item.likesCount}
-                        </span>
-                      </Button>
-                      ) : (
-                        <span />
-                      )}
-                      {item.guestName && (
-                        <span
-                          className={cn(
-                            "max-w-[50%] truncate text-[10px] sm:text-xs",
-                            isLightAlbum ? "text-muted-foreground" : "text-white/60"
-                          )}
-                        >
-                          {item.guestName}
-                        </span>
-                      )}
-                    </div>
-
-                    {item.caption && (
-                      <div
-                        className={cn(
-                          "truncate px-2 pb-2 text-[10px] sm:text-xs",
-                          isLightAlbum ? "text-muted-foreground" : "text-white/60"
-                        )}
-                      >
-                        {item.caption}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+              {media.map((item, idx) => (
+                <MediaTile
+                  key={item.id}
+                  item={item}
+                  light={isLightAlbum}
+                  likesEnabled={Boolean(event.likesEnabled)}
+                  canLike={Boolean(guestId)}
+                  onOpen={() => openLightbox(idx)}
+                  onLike={() => handleLike(item)}
+                />
+              ))}
             </div>
 
             {mediaHasMore && (
-              <div className="flex justify-center py-4">
+              <div className="flex justify-center py-6">
                 <Button
+                  type="button"
                   variant="outline"
-                  size="sm"
-                  className={cn(
-                    "rounded-full",
-                    isLightAlbum
-                      ? "border-border bg-card text-foreground hover:bg-muted"
-                      : "border-white/20 bg-white/5 text-white hover:bg-white/10"
-                  )}
+                  className={cn("h-12 rounded-full border px-8 text-sm font-semibold", t.tileBtn)}
                   disabled={loadingMedia}
                   onClick={() => loadMedia(false)}
                 >
@@ -870,216 +757,110 @@ export default function GuestEventPage() {
         )}
       </section>
 
-      <Dialog open={uploadPanelOpen} onOpenChange={setUploadPanelOpen}>
-        <DialogContent className="flex max-h-[90vh] w-[min(96vw,720px)] max-w-[min(96vw,720px)] flex-col overflow-hidden sm:max-w-[min(96vw,720px)]">
-            <DialogHeader>
-              <DialogTitle className="text-base">Add photos & videos</DialogTitle>
-            </DialogHeader>
-
-            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
-              {event.uploadsEnabled ? (
-                <>
-                  {event.povEnabled && event.povMaxPerGuest > 0 && (
-                    <div className="rounded-md border bg-muted/40 p-3 text-xs text-muted-foreground">
-                      POV mode is enabled. Each guest can upload up to{" "}
-                      <span className="font-semibold">
-                        {event.povMaxPerGuest} photo
-                        {event.povMaxPerGuest === 1 ? "" : "s"}
-                      </span>
-                      . Think like a disposable camera!
-                    </div>
-                  )}
-
-                  <FileDropzone
-                    accept="image/*,video/*"
-                    multiple
-                    disabled={uploading}
-                    prompt="Drop your image here, or"
-                    browseLabel="browse"
-                    hint="JPG, PNG, GIF, MP4, WebM — or take a photo below"
-                    onFiles={handleFilesSelected}
-                  />
-
-                  <GuestCameraCapture
-                    active={uploadPanelOpen}
-                    disabled={uploading}
-                    onCapture={(file) => handleFilesSelected([file])}
-                  />
-
-                  {uploads.length > 0 && (
-                    <div className="space-y-3">
-                      <div className="text-xs font-semibold">
-                        {uploads.length} item{uploads.length === 1 ? "" : "s"} selected
-                      </div>
-                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        {uploads.map((u, idx) => {
-                          const isPhoto = u.file.type.startsWith("image/");
-                          return (
-                            <div
-                              key={idx}
-                              className="flex flex-col overflow-hidden rounded-lg border bg-muted"
-                            >
-                              <div className="flex h-36 w-full items-center justify-center overflow-hidden bg-black">
-                                {isPhoto ? (
-                                  <img
-                                    src={URL.createObjectURL(u.file)}
-                                    alt={u.file.name}
-                                    className="h-full w-full object-cover"
-                                  />
-                                ) : (
-                                  <div className="px-2 text-center text-[11px] text-muted-foreground">
-                                    {u.file.name}
-                                  </div>
-                                )}
-                              </div>
-                              <div className="space-y-1 p-2 text-xs">
-                                <div className="flex items-center justify-between">
-                                  <span className="max-w-[120px] truncate">
-                                    {u.file.name}
-                                  </span>
-                                  <span className="text-[10px] text-muted-foreground">
-                                    {u.status === "queued" && "Queued"}
-                                    {u.status === "uploading" && `${u.progress}%`}
-                                    {u.status === "done" && "Done"}
-                                    {u.status === "error" && "Error"}
-                                  </span>
-                                </div>
-                                <input
-                                  className="w-full rounded-md border px-2 py-1 text-xs"
-                                  placeholder="Add caption (optional)"
-                                  value={u.caption}
-                                  onChange={(e) =>
-                                    handleUploadItemCaptionChange(idx, e.target.value)
-                                  }
-                                />
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-
-                  {uploadSuccess && (
-                    <div className="text-xs text-green-600">{uploadSuccess}</div>
-                  )}
-                </>
-              ) : (
-                <div className="text-sm text-muted-foreground">
-                  Uploads are currently disabled for this event.
-                </div>
-              )}
-            </div>
-
-            <DialogFooter className="flex-row justify-end border-t pt-3">
-              {event.uploadsEnabled ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={uploads.length === 0 || uploading}
-                  className="rounded-full px-6"
-                  onClick={() => handleUpload()}
-                >
-                  {uploading ? "Uploading…" : "Upload"}
-                </Button>
-              ) : null}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setUploadPanelOpen(false)}
-                disabled={uploading}
-              >
-                Close
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+      <GuestUploadDialog
+        open={uploadPanelOpen}
+        onOpenChange={setUploadPanelOpen}
+        slug={slug}
+        guestId={guestId}
+        guestName={guestName}
+        uploadsEnabled={event.uploadsEnabled}
+        povEnabled={event.povEnabled}
+        povMaxPerGuest={event.povMaxPerGuest}
+        moderationEnabled={Boolean(event.moderationEnabled)}
+        light={isLightAlbum}
+        onUploaded={() => {
+          setMyUploadsRefreshKey((key) => key + 1);
+          loadMedia(true);
+        }}
+      />
 
       <Dialog open={lightboxOpen} onOpenChange={setLightboxOpen}>
-        <DialogContent className="flex h-[min(92vh,900px)] w-[min(96vw,1100px)] max-w-[min(96vw,1100px)] flex-col overflow-hidden sm:max-w-[min(96vw,1100px)]">
-          <DialogHeader>
-            <DialogTitle className="text-base">
+        <DialogContent
+          className={cn(
+            "flex h-[min(88vh,820px)] w-[calc(100vw-2rem)] max-w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden rounded-3xl p-0 sm:max-w-3xl",
+            t.dialog
+          )}
+        >
+          <DialogHeader className="px-5 pb-3 pt-5 text-left">
+            <DialogTitle className="truncate pr-8 text-base font-bold">
               {currentLightboxItem?.guestName
-                ? `Media by ${currentLightboxItem.guestName}`
-                : "Media"}
+                ? `By ${currentLightboxItem.guestName}`
+                : "Moment"}
             </DialogTitle>
           </DialogHeader>
 
-          <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-lg bg-neutral-950 p-2 sm:p-4">
+          <div className="mx-4 flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-2xl bg-black">
             {currentLightboxItem ? (
               currentLightboxItem.type === "photo" ||
               currentLightboxItem.mimeType.startsWith("image/") ? (
                 <img
                   src={currentLightboxItem.url}
                   alt={currentLightboxItem.guestName ?? "Media"}
-                  className="max-h-full max-w-full rounded-lg object-contain"
+                  className="max-h-full max-w-full object-contain"
                 />
               ) : (
                 <video
                   src={currentLightboxItem.url}
                   controls
-                  className="max-h-full max-w-full rounded-lg object-contain"
+                  className="max-h-full max-w-full object-contain"
                 />
               )
             ) : (
-              <div className="text-sm text-muted-foreground">
-                No media available.
-              </div>
+              <p className="text-sm text-white/60">No media available.</p>
             )}
           </div>
 
           {currentLightboxItem?.caption && (
-            <p className="truncate px-1 text-sm text-muted-foreground">
+            <p className={cn("truncate px-5 pt-3 text-sm", t.muted)}>
               {currentLightboxItem.caption}
             </p>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
+          <div className="flex items-center justify-between gap-3 px-5 py-4">
             <Button
               type="button"
               variant="outline"
-              size="sm"
+              aria-label="Previous"
+              className={cn("size-12 rounded-full border p-0", t.tileBtn)}
               disabled={lightboxIndex <= 0}
               onClick={() => setLightboxIndex((i) => i - 1)}
             >
-              Previous
+              <CaretLeftIcon weight="bold" className="size-5" />
             </Button>
 
-            {event.likesEnabled && (
-            <Button
-              type="button"
-              size="sm"
-              disabled={
-                !currentLightboxItem ||
-                !guestId ||
-                currentLightboxItem.liked
-              }
-              onClick={() =>
-                currentLightboxItem && handleLike(currentLightboxItem)
-              }
-              className="gap-2"
-            >
-              <HeartIcon
-                weight={currentLightboxItem?.liked ? "fill" : "regular"}
-                className={`size-4 ${currentLightboxItem?.liked ? "text-red-400" : "text-neutral-300"}`}
-              />
-              Like ({currentLightboxItem?.likesCount ?? 0})
-            </Button>
-            )}
-
-            <div className="text-xs text-muted-foreground">
-              {media.length > 0 ? `${lightboxIndex + 1} / ${media.length}` : "0 / 0"}
+            <div className="flex items-center gap-3">
+              {event.likesEnabled && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className={cn("h-12 gap-2 rounded-full border px-5", t.tileBtn)}
+                  disabled={!currentLightboxItem || !guestId || currentLightboxItem.liked}
+                  onClick={() => currentLightboxItem && handleLike(currentLightboxItem)}
+                >
+                  <HeartIcon
+                    weight={currentLightboxItem?.liked ? "fill" : "regular"}
+                    className={cn(
+                      "size-5",
+                      currentLightboxItem?.liked ? "text-red-500" : "opacity-70"
+                    )}
+                  />
+                  {currentLightboxItem?.likesCount ?? 0}
+                </Button>
+              )}
+              <span className={cn("text-xs tabular-nums", t.muted)}>
+                {media.length > 0 ? `${lightboxIndex + 1} / ${media.length}` : "0 / 0"}
+              </span>
             </div>
 
             <Button
               type="button"
               variant="outline"
-              size="sm"
+              aria-label="Next"
+              className={cn("size-12 rounded-full border p-0", t.tileBtn)}
               disabled={lightboxIndex >= media.length - 1}
               onClick={() => setLightboxIndex((i) => i + 1)}
             >
-              Next
+              <CaretRightIcon weight="bold" className="size-5" />
             </Button>
           </div>
         </DialogContent>

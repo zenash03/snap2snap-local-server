@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowsClockwiseIcon, CameraIcon } from "@phosphor-icons/react";
+import { ArrowsClockwiseIcon, CameraIcon, XIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
+import { guestTheme } from "@/lib/guest-theme";
 import { cn } from "@/lib/utils";
 
 type FacingMode = "user" | "environment";
@@ -10,8 +11,15 @@ type FacingMode = "user" | "environment";
 type GuestCameraCaptureProps = {
   active: boolean;
   disabled?: boolean;
+  light?: boolean;
   onCapture: (file: File) => void;
 };
+
+/** Captured photos are scaled so the longest side is at most this many pixels. */
+const MAX_EDGE = 1600;
+const JPEG_QUALITY = 0.85;
+/** Ignore shutter taps that come faster than this (prevents accidental bursts). */
+const SHUTTER_COOLDOWN_MS = 700;
 
 function stopStream(stream: MediaStream | null) {
   stream?.getTracks().forEach((track) => track.stop());
@@ -20,15 +28,19 @@ function stopStream(stream: MediaStream | null) {
 export function GuestCameraCapture({
   active,
   disabled = false,
+  light = false,
   onCapture,
 }: GuestCameraCaptureProps) {
+  const t = guestTheme(light);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const fallbackRef = useRef<HTMLInputElement>(null);
   const activeRef = useRef(active);
   const requestId = useRef(0);
+  const lastShotRef = useRef(0);
   const [live, setLive] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [flash, setFlash] = useState(false);
   const [facing, setFacing] = useState<FacingMode>("environment");
   const [error, setError] = useState<string | null>(null);
 
@@ -44,19 +56,13 @@ export function GuestCameraCapture({
   };
 
   useEffect(() => {
-    if (!active) {
-      requestId.current += 1;
-      stopStream(streamRef.current);
-      streamRef.current = null;
-      if (videoRef.current) videoRef.current.srcObject = null;
-      setLive(false);
-      setStarting(false);
-    }
+    if (!active) release();
     return () => {
       requestId.current += 1;
       stopStream(streamRef.current);
       streamRef.current = null;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active]);
 
   const openDeviceCamera = () => {
@@ -108,7 +114,7 @@ export function GuestCameraCapture({
     } catch {
       if (id !== requestId.current) return;
       release();
-      setError("Camera permission was blocked. You can still open your device camera.");
+      setError("Camera access was blocked. You can still open your device camera.");
     } finally {
       if (id === requestId.current) setStarting(false);
     }
@@ -118,87 +124,117 @@ export function GuestCameraCapture({
     const video = videoRef.current;
     if (!video || !video.videoWidth || !video.videoHeight) return;
 
+    const now = Date.now();
+    if (now - lastShotRef.current < SHUTTER_COOLDOWN_MS) return;
+    lastShotRef.current = now;
+
+    const scale = Math.min(1, MAX_EDGE / Math.max(video.videoWidth, video.videoHeight));
     const canvas = document.createElement("canvas");
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
     const context = canvas.getContext("2d");
     if (!context) return;
     context.drawImage(video, 0, 0, canvas.width, canvas.height);
 
+    setFlash(true);
+    window.setTimeout(() => setFlash(false), 150);
+
     canvas.toBlob(
       (blob) => {
         if (!blob) return;
-        onCapture(new File([blob], `photo-${Date.now()}.jpg`, { type: "image/jpeg" }));
+        onCapture(new File([blob], `photo-${now}.jpg`, { type: "image/jpeg" }));
       },
       "image/jpeg",
-      0.92
+      JPEG_QUALITY
     );
   };
 
   return (
-    <div className="space-y-2">
+    <div>
       {!live && (
         <Button
           type="button"
-          variant="outline"
-          size="sm"
-          className="w-full rounded-full"
+          className="h-14 w-full rounded-2xl bg-primary text-base font-semibold text-primary-foreground hover:bg-primary/90"
           disabled={disabled || starting}
           onClick={() => start(facing)}
         >
-          <CameraIcon />
+          <CameraIcon weight="bold" className="size-5" />
           {starting ? "Opening camera…" : "Take a photo"}
         </Button>
       )}
 
-      <video
-        ref={videoRef}
-        autoPlay
-        playsInline
-        muted
-        aria-label="Camera preview"
-        className={cn(
-          "w-full rounded-lg bg-black object-cover",
-          live ? "aspect-[3/4] sm:aspect-video" : "pointer-events-none absolute h-px w-px opacity-0"
+      {/* The <video> stays mounted (visually hidden) so the stream can attach before it is shown. */}
+      <div className="relative">
+        <video
+          ref={videoRef}
+          autoPlay
+          playsInline
+          muted
+          aria-label="Camera preview"
+          className={cn(
+            "bg-black object-cover",
+            live
+              ? "aspect-[3/4] w-full rounded-3xl sm:aspect-video"
+              : "pointer-events-none absolute h-px w-px opacity-0",
+            live && facing === "user" && "-scale-x-100"
+          )}
+        />
+        {live && (
+          <div
+            aria-hidden
+            className={cn(
+              "pointer-events-none absolute inset-0 rounded-3xl bg-white transition-opacity duration-150",
+              flash ? "opacity-70" : "opacity-0"
+            )}
+          />
         )}
-      />
+      </div>
 
       {live && (
-        <div className="flex gap-2">
-          <Button
-            type="button"
-            size="sm"
-            className="flex-1 rounded-full"
-            disabled={disabled}
-            onClick={capture}
-          >
-            Capture
-          </Button>
+        <div className="mt-3 flex items-center justify-between">
           <Button
             type="button"
             variant="outline"
-            size="icon-sm"
-            className="rounded-full"
-            disabled={disabled || starting}
+            aria-label="Close camera"
+            className={cn("size-12 rounded-full border p-0", t.tileBtn)}
+            onClick={release}
+          >
+            <XIcon weight="bold" className="size-5" />
+          </Button>
+
+          <button
+            type="button"
+            aria-label="Take photo"
+            disabled={disabled}
+            onClick={capture}
+            className={cn(
+              "flex size-16 items-center justify-center rounded-full border-4 p-1 transition active:scale-95 disabled:opacity-40",
+              light ? "border-primary/50" : "border-white/80"
+            )}
+          >
+            <span className={cn("block size-full rounded-full", light ? "bg-primary" : "bg-[#c6f432]")} />
+          </button>
+
+          <Button
+            type="button"
+            variant="outline"
             aria-label="Flip camera"
+            className={cn("size-12 rounded-full border p-0", t.tileBtn)}
+            disabled={disabled || starting}
             onClick={() => start(facing === "environment" ? "user" : "environment")}
           >
-            <ArrowsClockwiseIcon />
-          </Button>
-          <Button type="button" variant="outline" size="sm" className="rounded-full" onClick={release}>
-            Close
+            <ArrowsClockwiseIcon weight="bold" className="size-5" />
           </Button>
         </div>
       )}
 
       {error && (
-        <div className="space-y-2">
-          <p className="text-xs text-muted-foreground">{error}</p>
+        <div className="mt-3 space-y-2">
+          <p className={cn("text-xs", t.muted)}>{error}</p>
           <Button
             type="button"
             variant="outline"
-            size="sm"
-            className="rounded-full"
+            className={cn("h-11 w-full rounded-2xl border", t.tileBtn)}
             disabled={disabled}
             onClick={openDeviceCamera}
           >

@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ImagesIcon } from "@phosphor-icons/react";
 import { apiFetch, reportApiError } from "@/lib/api";
 import { Button } from "@/components/ui/button";
+import { guestTheme } from "@/lib/guest-theme";
 import { cn } from "@/lib/utils";
 import {
   Dialog,
@@ -26,7 +28,6 @@ type GuestMyUploadsDialogProps = {
   guestId: string;
   refreshKey?: number;
   light?: boolean;
-  heroLight?: boolean;
 };
 
 const statusLabel = {
@@ -46,8 +47,8 @@ export function GuestMyUploadsDialog({
   guestId,
   refreshKey = 0,
   light = false,
-  heroLight = false,
 }: GuestMyUploadsDialogProps) {
+  const t = guestTheme(light);
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<GuestMediaItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -78,35 +79,36 @@ export function GuestMyUploadsDialog({
       <Button
         type="button"
         variant="outline"
-        size="sm"
-        className={cn(
-          "rounded-full",
-          heroLight
-            ? "border-border bg-card text-foreground hover:bg-muted"
-            : light
-              ? "border-border bg-background text-foreground hover:bg-muted"
-              : "border-white/30 bg-white/10 text-white hover:bg-white/20"
-        )}
+        aria-label="My uploads"
+        title="My uploads"
+        className={cn("size-14 shrink-0 rounded-2xl border p-0", t.tileBtn)}
         onClick={() => setOpen(true)}
       >
-        My uploads
+        <ImagesIcon weight="bold" className="size-6" />
       </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="flex max-h-[90vh] w-[min(96vw,720px)] max-w-[min(96vw,720px)] flex-col overflow-hidden sm:max-w-[min(96vw,720px)]">
-          <DialogHeader>
-            <DialogTitle className="text-base">My uploads</DialogTitle>
+        <DialogContent
+          className={cn(
+            "flex max-h-[88vh] w-[calc(100vw-2rem)] max-w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden rounded-3xl p-0 sm:max-w-lg",
+            t.dialog
+          )}
+        >
+          <DialogHeader className="px-5 pb-3 pt-5 text-left">
+            <DialogTitle className="pr-8 text-lg font-bold tracking-tight">
+              My uploads
+            </DialogTitle>
           </DialogHeader>
 
-          <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+          <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">
             {loading ? (
-              <div className="text-sm text-muted-foreground">Loading your uploads…</div>
+              <p className={cn("py-6 text-center text-sm", t.muted)}>Loading your uploads…</p>
             ) : items.length === 0 ? (
-              <div className="text-sm text-muted-foreground">
-                You have not uploaded anything yet.
-              </div>
+              <p className={cn("py-6 text-center text-sm", t.muted)}>
+                You haven&apos;t uploaded anything yet.
+              </p>
             ) : (
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                 {items.map((item) => {
                   const isPhoto =
                     item.type === "photo" || item.mimeType.startsWith("image/");
@@ -114,32 +116,33 @@ export function GuestMyUploadsDialog({
                   return (
                     <div
                       key={item.id}
-                      className="overflow-hidden rounded-lg border bg-muted"
+                      className={cn("overflow-hidden rounded-2xl border", t.soft)}
                     >
                       {isPhoto ? (
                         <img
                           src={item.url}
                           alt={item.caption ?? "Your upload"}
-                          className="h-32 w-full object-cover"
+                          className="aspect-square w-full object-cover"
                         />
                       ) : (
                         <video
                           src={item.url}
-                          className="h-32 w-full object-cover"
+                          className="aspect-square w-full object-cover"
                           muted
                           playsInline
                         />
                       )}
-                      <div className="space-y-1 p-2">
+                      <div className="space-y-1 p-2.5">
                         <span
-                          className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-medium ${statusClass[item.status]}`}
+                          className={cn(
+                            "inline-flex rounded-full px-2 py-0.5 text-[10px] font-medium",
+                            statusClass[item.status]
+                          )}
                         >
                           {statusLabel[item.status]}
                         </span>
                         {item.caption && (
-                          <p className="truncate text-[10px] text-muted-foreground sm:text-xs">
-                            {item.caption}
-                          </p>
+                          <p className={cn("truncate text-xs", t.muted)}>{item.caption}</p>
                         )}
                       </div>
                     </div>
@@ -149,8 +152,12 @@ export function GuestMyUploadsDialog({
             )}
           </div>
 
-          <DialogFooter className="border-t pt-3">
-            <Button type="button" variant="outline" size="sm" onClick={() => setOpen(false)}>
+          <DialogFooter className={cn("flex-row justify-end border-t px-5 py-4", t.line)}>
+            <Button
+              type="button"
+              className={cn("h-12 rounded-full px-8 text-sm font-bold", t.cta)}
+              onClick={() => setOpen(false)}
+            >
               Close
             </Button>
           </DialogFooter>
