@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { LegalPageLayout } from "@/components/legal/legal-page-layout";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy — Event Photo",
-  description: "How Event Photo collects, uses, and protects your data.",
+  title: "Privacy Policy — Snap2Snap",
+  description: "How Snap2Snap collects, uses, and protects your data.",
 };
 
 export default function PrivacyPolicyPage() {
@@ -12,7 +12,7 @@ export default function PrivacyPolicyPage() {
       title="Privacy Policy"
       effectiveDate="[Effective Date]"
       intro={[
-        "[Your Company Name] (“we,” “us,” or “our”) operates Event Photo. We are committed to protecting your privacy and explaining, in plain terms, how we collect, use, store, and share data when you use our services.",
+        "[Your Company Name] (“we,” “us,” or “our”) operates Snap2Snap. We are committed to protecting your privacy and explaining, in plain terms, how we collect, use, store, and share data when you use our services.",
         "Please read this Privacy Policy alongside our Terms of Use. If you have any questions or concerns, contact us at [support email]. If you do not agree with this Policy, please do not use our services.",
       ]}
       keyPoints={[
@@ -24,10 +24,10 @@ export default function PrivacyPolicyPage() {
         {
           heading: "Definitions",
           bullets: [
-            "“Services” means Event Photo's platform features, including event galleries, guest uploads, live slideshows, and related tools.",
+            "“Services” means Snap2Snap's platform features, including event galleries, guest uploads, live slideshows, and related tools.",
             "“Personal Data” means data that identifies you as a person (e.g. name, email, uploaded content).",
             "“Guest” means someone who uploads photos or videos to an event gallery without creating an account.",
-            "“Organizer” means someone who creates and manages an event on Event Photo.",
+            "“Organizer” means someone who creates and manages an event on Snap2Snap.",
             "“Processor” means a third party that processes data on our behalf.",
           ],
         },
@@ -58,7 +58,7 @@ export default function PrivacyPolicyPage() {
         {
           heading: "Subprocessors We Use",
           paragraphs: [
-            "We rely on a small number of trusted third parties to operate Event Photo. Each is bound by its own data protection terms.",
+            "We rely on a small number of trusted third parties to operate Snap2Snap. Each is bound by its own data protection terms.",
           ],
           bullets: [
             "Cloudflare R2 — used for storing uploaded photos and videos.",
@@ -71,7 +71,7 @@ export default function PrivacyPolicyPage() {
         {
           heading: "Children's Privacy",
           paragraphs: [
-            "Event Photo is intended for organizers who have reached the age of majority in their jurisdiction. We do not knowingly collect personal data directly from children. Guest uploads at family events may incidentally include photos of children shared by an adult organizer or guest, who is responsible for having appropriate permission to share them.",
+            "Snap2Snap is intended for organizers who have reached the age of majority in their jurisdiction. We do not knowingly collect personal data directly from children. Guest uploads at family events may incidentally include photos of children shared by an adult organizer or guest, who is responsible for having appropriate permission to share them.",
           ],
         },
         {

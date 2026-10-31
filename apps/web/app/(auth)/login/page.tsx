@@ -78,7 +78,7 @@ export default function LoginPage() {
       <div className="hidden md:flex flex-1 flex-col justify-center px-12 bg-muted border-r">
         <div className="max-w-md space-y-4">
           <h1 className="text-3xl font-bold tracking-tight text-foreground">
-            Event Photo Organizer
+            Snap2Snap Organizer
           </h1>
           <p className="text-sm text-muted-foreground">
             Collect all your guests&apos; photos and videos in one place. Create events, share a link or QR, and download everything from your dashboard.
@@ -173,7 +173,7 @@ export default function LoginPage() {
           </CardContent>
 
           <CardFooter className="flex justify-between text-xs text-muted-foreground">
-            <span>© {new Date().getFullYear()} Event Photo</span>
+            <span>© {new Date().getFullYear()} Snap2Snap</span>
             <Link href="/" className="hover:underline">
               Back to site
             </Link>

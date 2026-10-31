@@ -4,7 +4,7 @@ import { QrCodeLandingPage } from "@/components/qr-code-landing-page";
 import { allYouNeedFeatures, defaultTestimonials } from "@/lib/marketing-content";
 
 export const metadata: Metadata = {
-  title: "QR Code for Wedding Pictures — Event Photo",
+  title: "QR Code for Wedding Pictures — Snap2Snap",
   description:
     "Collect every wedding photo and video from your guests with a simple QR code — no apps needed.",
 };
@@ -190,9 +190,9 @@ export default function QrCodeForWeddingPicturesPage() {
         quote:
           "Only about 3% of the photos and videos taken at weddings actually make their way to the couple. Strange, right?",
         description:
-          "That's why Event Photo exists — to help couples collect every candid shot, not just the ones a guest happens to remember to send later. Guests get the link, and your favorite memories from the day actually reach you.",
+          "That's why Snap2Snap exists — to help couples collect every candid shot, not just the ones a guest happens to remember to send later. Guests get the link, and your favorite memories from the day actually reach you.",
         quoteName: "A host who's been there",
-        quoteRole: "Event Photo user",
+        quoteRole: "Snap2Snap user",
         cta: { label: "Get Your Wedding Album", href: "/dashboard" },
         mediaLabels: [
           "Photo: guest reviewing photos on their phone",

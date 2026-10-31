@@ -24,11 +24,11 @@ export async function generateMetadata({
   const guide = getGuideBySlug(slug);
 
   if (!guide) {
-    return { title: "Guide not found — Event Photo" };
+    return { title: "Guide not found — Snap2Snap" };
   }
 
   return {
-    title: `${guide.title} — Event Photo`,
+    title: `${guide.title} — Snap2Snap`,
     description: guide.excerpt,
   };
 }

@@ -132,7 +132,7 @@ export function SocialProofPan() {
       <img
         ref={imageRef}
         src={SRC}
-        alt="Brands and venues using Event Photo"
+        alt="Brands and venues using Snap2Snap"
         draggable={false}
         onLoad={() => moveTo(posRef.current.x, posRef.current.y)}
         className="pointer-events-none absolute left-1/2 top-1/2 w-[220%] max-w-none mix-blend-screen"

@@ -11,7 +11,7 @@ export function SwitchHero() {
           The easiest alternative to any other photo-sharing app.
         </h1>
         <p className="mt-6 max-w-xl text-base leading-7 text-muted-foreground sm:text-lg">
-          Switching from another guest photo-sharing tool? Event Photo gives
+          Switching from another guest photo-sharing tool? Snap2Snap gives
           you the same core idea — a QR code, guest uploads, and a live
           slideshow — with simpler, one-time pricing.
         </p>
@@ -40,7 +40,7 @@ export function SwitchHero() {
           <ArrowRightLeft className="h-5 w-5" />
         </div>
         <AssetPlaceholder
-          label="Photo/video: Event Photo's guest upload screen with real event photos"
+          label="Photo/video: Snap2Snap's guest upload screen with real event photos"
           className="min-h-[280px] flex-1"
         />
       </div>

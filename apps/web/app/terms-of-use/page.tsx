@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { LegalPageLayout } from "@/components/legal/legal-page-layout";
 
 export const metadata: Metadata = {
-  title: "Terms of Use — Event Photo",
-  description: "The terms that govern your use of Event Photo.",
+  title: "Terms of Use — Snap2Snap",
+  description: "The terms that govern your use of Snap2Snap.",
 };
 
 export default function TermsOfUsePage() {
@@ -12,8 +12,8 @@ export default function TermsOfUsePage() {
       title="Terms of Use"
       effectiveDate="[Effective Date]"
       intro={[
-        "Welcome to Event Photo, a platform operated by [Your Company Name] (“we,” “us,” or “Event Photo”) that lets organizers create shared event galleries and collect photos and videos from guests.",
-        "Please read these Terms carefully before using the Services. By accessing or using Event Photo, you agree to be bound by these Terms. If you do not agree, please do not use the Services.",
+        "Welcome to Snap2Snap, a platform operated by [Your Company Name] (“we,” “us,” or “Snap2Snap”) that lets organizers create shared event galleries and collect photos and videos from guests.",
+        "Please read these Terms carefully before using the Services. By accessing or using Snap2Snap, you agree to be bound by these Terms. If you do not agree, please do not use the Services.",
       ]}
       sections={[
         {
@@ -65,7 +65,7 @@ export default function TermsOfUsePage() {
         {
           heading: "Proprietary Rights",
           paragraphs: [
-            "Event Photo and its underlying technology, design, and branding are owned by [Your Company Name]. Nothing in these Terms transfers any of our intellectual property rights to you.",
+            "Snap2Snap and its underlying technology, design, and branding are owned by [Your Company Name]. Nothing in these Terms transfers any of our intellectual property rights to you.",
           ],
         },
         {

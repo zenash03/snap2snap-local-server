@@ -1,10 +1,10 @@
 import Link from "next/link";
 import Image from "next/image";
-import { Camera, MessageSquare, MonitorPlay, Play, Sparkles, Star } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Camera, MessageSquare, MonitorPlay, Sparkles, Star } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { PublicHeader } from "@/components/public-header";
 import { SiteFooter } from "@/components/site-footer";
-import { SocialProofPan } from "@/components/marketing/social-proof-pan";
 import { CountUp } from "@/components/marketing/count-up";
 import { ProcessStepsStrip } from "@/components/marketing/process-steps-strip";
 import { FeatureHighlight } from "@/components/marketing/feature-highlight";
@@ -65,44 +65,36 @@ const howItWorksSteps = [
   {
     title: "Create your event",
     description:
-      "Name your event, add a cover, and make the page feel like yours.",
+      "Name your event, add a cover, and make the page feel like yours. Done in under two minutes.",
+    badge: "Ready in 2 min",
     imageLabel: "Screenshot: event creation form (name, date, cover)",
     imageSrc: "/images/Create your event.webp",
   },
   {
-    title: "Share it with your guests",
+    title: "Share the QR code",
     description:
-      "Guests can easily join or send photos and videos to your digital gallery by scanning the unique QR code, or using the shared URL — before, during, and after your event.",
-    bullets: [
-      "Share a link through email, SMS, chat apps",
-      "Share a QR code on printed cards or signs",
-      "No app downloads, no registrations needed",
-    ],
+      "Put it on table cards, invitations, or a screen. Guests scan and upload — no app, no sign-up.",
     imageLabel: "Photo: printed table card + QR code",
     imageSrc: "/images/share with your guest.webp",
   },
   {
-    title: "Display it all on a live slideshow",
+    title: "Watch it go live",
     description:
-      "Bring the gallery to life on a screen at your event — new uploads appear automatically as guests add them.",
-    note: { label: "See real examples from other hosts", href: "/stories" },
+      "Every upload appears instantly on your live slideshow. Show it on a screen as the event happens.",
+    badge: "Live updates",
     imageLabel: "Photo/video: TV screen showing live photo wall at an event",
     imageSrc: "/images/Display it all on a live slideshow.webp",
   },
   {
-    title: "Enjoy all captured moments",
+    title: "Keep every moment",
     description:
-      "Every guest moment is captured in one shared album, organized and ready to relive.",
-    bullets: [
-      "Every moment is captured in one shared gallery",
-      "Download everything in a single click, in original quality",
-    ],
+      "One shared album, ready to download in original quality whenever you are.",
+    badge: "It's yours forever",
     cta: { label: "Create your event", href: "/dashboard" },
     imageLabel: "Screenshot: finished gallery with guest uploads",
     imageSrc: "/images/Enjoy all captured moments.webp",
   },
 ];
-
 
 const homeUseCases = useCases.filter((useCase) =>
   ["weddings", "parties", "birthdays", "conferences", "corporate", "business"].includes(
@@ -110,42 +102,47 @@ const homeUseCases = useCases.filter((useCase) =>
   )
 );
 
-export default function LandingPage() {
-  const marqueeItems = [
-    "Loved by 10,000+ hosts",
-    "No app downloads",
-    "Instant live slideshow",
-    "Original-quality downloads",
-    "Unlimited guests",
-    "Beautiful digital albums",
-    "Easy table QR codes",
-    "Captions & guest guestbook",
-  ];
+const marqueeItems = [
+  "Loved by 10,000+ hosts",
+  "No app downloads",
+  "Instant live slideshow",
+  "Original-quality downloads",
+  "Unlimited guests",
+  "Beautiful digital albums",
+  "Easy table QR codes",
+  "Captions & guest guestbook",
+];
 
+export default function LandingPage() {
   return (
     <div className="landing-shell min-h-screen overflow-hidden bg-background text-foreground">
       <PublicHeader />
 
-      <main className="space-y-16 py-6 sm:py-8 lg:py-12">
-        {/* Rounded Purple Hero Block */}
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <section className="landing-brand-block relative overflow-hidden rounded-[2.5rem] bg-gradient-to-br from-[#642AEE] via-[#5A23DB] to-[#481AB0] px-6 py-14 text-white sm:px-12 sm:py-20 lg:px-16 lg:py-24 grid gap-12 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
-            {/* Decorative background subtle glow */}
-            <div className="absolute -right-24 -top-24 h-96 w-96 rounded-full bg-[#C2F22C]/10 blur-3xl pointer-events-none" />
-            <div className="absolute -left-24 -bottom-24 h-96 w-96 rounded-full bg-black/20 blur-3xl pointer-events-none" />
+      <main>
+        {/* ─── HERO — full-bleed, dark/purple, editorial collage ─── */}
+        <section
+          className="landing-brand-block relative overflow-hidden bg-gradient-to-br from-[#642AEE] via-[#5A23DB] to-[#3D15A0] px-6 py-16 text-white sm:px-12 sm:py-20 lg:px-24 lg:py-28"
+          aria-label="Hero"
+        >
+          {/* Decorative glows */}
+          <div className="pointer-events-none absolute -right-32 -top-32 h-[600px] w-[600px] rounded-full bg-[#C2F22C]/8 blur-[120px]" />
+          <div className="pointer-events-none absolute -left-32 bottom-0 h-[500px] w-[500px] rounded-full bg-black/30 blur-[100px]" />
 
-            <div className="relative z-10">
-              <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/10 px-4 py-2 text-xs text-white/95">
+          <div className="relative z-10 mx-auto grid max-w-7xl gap-12 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
+            {/* Left: copy */}
+            <div>
+              <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/10 px-4 py-2 text-xs font-semibold text-white/90">
                 <span className="flex text-[var(--highlight)]">
-                  {Array.from({ length: 5 }).map((_, index) => (
-                    <Star key={index} className="h-3.5 w-3.5 fill-current" />
+                  {Array.from({ length: 5 }).map((_, i) => (
+                    <Star key={i} className="h-3.5 w-3.5 fill-current" />
                   ))}
                 </span>
                 Loved by hosts everywhere
               </div>
 
-              <h1 className="mt-6 max-w-2xl text-[clamp(2.75rem,6vw+1rem,5.5rem)] font-extrabold tracking-[-0.04em] leading-[0.95] text-white">
-                Easily collect photos from every guest at <span className="text-[var(--highlight)] font-black">your event.</span>
+              <h1 className="mt-6 text-[clamp(3rem,8vw+1rem,7rem)] font-black leading-[0.9] tracking-[-0.05em] text-white">
+                Easily collect photos from every guest at{" "}
+                <span className="text-[var(--highlight)]">your event.</span>
               </h1>
 
               <p className="mt-7 max-w-xl text-base leading-7 text-[var(--brand-surface-muted)] sm:text-lg">
@@ -155,230 +152,274 @@ export default function LandingPage() {
               </p>
 
               <div className="mt-8 flex flex-col gap-4 sm:flex-row sm:items-center">
-                <Link href="/dashboard" className="w-full sm:w-auto">
-                  <Button
-                    size="lg"
-                    className="w-full rounded-full bg-[var(--highlight)] text-[var(--highlight-foreground)] hover:bg-[var(--highlight-hover)] px-8 py-5 text-sm font-bold shadow-lg transition-transform hover:scale-105 active:scale-100 sm:w-auto"
-                  >
-                    Create your event
-                    <span className="ml-2">↗</span>
-                  </Button>
+                {/* Primary CTA — buttonVariants avoids the <Link><Button> nesting issue */}
+                <Link
+                  href="/dashboard"
+                  className={cn(
+                    buttonVariants({ size: "lg" }),
+                    "w-full rounded-full bg-[var(--highlight)] px-8 py-5 text-sm font-bold text-[var(--highlight-foreground)] shadow-lg transition-transform hover:scale-105 hover:bg-[var(--highlight-hover)] active:scale-100 sm:w-auto"
+                  )}
+                >
+                  Create your event
+                  <span className="ml-2">↗</span>
                 </Link>
 
+                {/* Secondary — plain text link, not a button */}
                 <a
                   href="#how-it-works"
-                  className="w-full sm:w-auto inline-flex items-center justify-center py-3 px-6 text-sm font-semibold text-white hover:text-[var(--highlight)] transition-colors"
+                  className="inline-flex items-center justify-center gap-2 py-3 text-sm font-semibold text-white/80 transition-colors hover:text-[var(--highlight)]"
                 >
-                  <Play className="mr-2 h-4 w-4 fill-current text-[var(--highlight)]" />
-                  Watch how it works
+                  How it works
+                  <span className="text-[var(--highlight)]">↓</span>
                 </a>
               </div>
 
-              <div className="mt-9 flex flex-wrap gap-x-6 gap-y-2 text-xs text-[var(--brand-surface-muted)] font-medium">
+              <div className="mt-9 flex flex-wrap gap-x-6 gap-y-2 text-xs font-medium text-[var(--brand-surface-muted)]">
                 <span className="flex items-center gap-1.5">
-                  <span className="text-[var(--highlight)] font-bold">✓</span> No guest app
+                  <span className="font-bold text-[var(--highlight)]">✓</span> No guest app
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <span className="text-[var(--highlight)] font-bold">✓</span> Original-quality files
+                  <span className="font-bold text-[var(--highlight)]">✓</span> Original-quality files
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <span className="text-[var(--highlight)] font-bold">✓</span> One-time event pricing
+                  <span className="font-bold text-[var(--highlight)]">✓</span> One-time event pricing
                 </span>
               </div>
             </div>
 
-            {/* Scattered visual thumbnails overlapping/floating */}
-            <div className="relative h-[420px] w-full flex items-center justify-center sm:h-[480px] lg:h-[520px]">
-              {/* Main Phone Mockup */}
-              <div className="relative w-[65%] max-w-[260px] z-10 rounded-[2.25rem] overflow-hidden shadow-2xl border-4 border-white/10 landing-float bg-[#101010]">
+            {/* Right: photo collage — steep angles, polaroid borders */}
+            <div className="relative h-[440px] w-full sm:h-[500px] lg:h-[560px]">
+              {/* Center phone — floats vertically */}
+              <div className="landing-float absolute left-1/2 top-1/2 z-10 w-[52%] max-w-[220px] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-[2rem] border-4 border-white shadow-2xl">
                 <Image
                   src="/images/Hero Sections.webp"
-                  alt="Phone showing guest photo upload app"
-                  width={520}
-                  height={1040}
+                  alt="Guest upload app on phone"
+                  width={440}
+                  height={880}
                   priority
-                  className="w-full h-auto object-cover"
+                  className="h-auto w-full object-cover"
                 />
               </div>
 
-              {/* Floating Thumbnail 1: Table cards / QR Code */}
-              <div className="absolute left-[5%] top-[12%] w-[42%] max-w-[160px] z-20 rounded-2xl overflow-hidden shadow-xl border border-white/10 -rotate-[8deg] landing-float landing-float-delay hover:rotate-0 hover:scale-105 transition-all duration-300">
+              {/* Top-left: QR card, steep left lean */}
+              <div className="landing-float landing-float-delay absolute left-[2%] top-[6%] z-20 w-[40%] max-w-[160px] -rotate-[18deg] overflow-hidden rounded-2xl border-4 border-white shadow-xl transition-transform duration-500 hover:rotate-0 hover:scale-105">
                 <Image
                   src="/images/share with your guest.webp"
-                  alt="Printed QR code card on table"
+                  alt="QR code table card"
                   width={320}
                   height={320}
-                  className="w-full h-auto object-cover aspect-square"
+                  className="aspect-square h-auto w-full object-cover"
                 />
               </div>
 
-              {/* Floating Thumbnail 2: Live slideshow */}
-              <div className="absolute right-[5%] bottom-[12%] w-[48%] max-w-[180px] z-20 rounded-2xl overflow-hidden shadow-xl border border-white/10 rotate-[6deg] landing-float hover:rotate-0 hover:scale-105 transition-all duration-300">
+              {/* Top-right: gallery view, steep right lean */}
+              <div className="absolute right-[2%] top-[4%] z-20 w-[40%] max-w-[150px] rotate-[22deg] overflow-hidden rounded-2xl border-4 border-white shadow-xl transition-transform duration-500 hover:rotate-0 hover:scale-105">
+                <Image
+                  src="/images/Enjoy all captured moments.webp"
+                  alt="Photo gallery view"
+                  width={300}
+                  height={300}
+                  className="aspect-square h-auto w-full object-cover"
+                />
+              </div>
+
+              {/* Bottom-right: slideshow, moderate right lean */}
+              <div className="landing-float absolute bottom-[6%] right-[0%] z-20 w-[48%] max-w-[190px] rotate-[14deg] overflow-hidden rounded-2xl border-4 border-white shadow-xl transition-transform duration-500 hover:rotate-0 hover:scale-105">
                 <Image
                   src="/images/Display it all on a live slideshow.webp"
-                  alt="TV screen showing live event photo wall"
-                  width={400}
-                  height={300}
-                  className="w-full h-auto object-cover aspect-[4/3]"
+                  alt="Live event slideshow on TV"
+                  width={380}
+                  height={285}
+                  className="aspect-[4/3] h-auto w-full object-cover"
+                />
+              </div>
+
+              {/* Bottom-left: creation form, steep left lean */}
+              <div className="absolute bottom-[8%] left-[3%] z-20 w-[38%] max-w-[145px] -rotate-[12deg] overflow-hidden rounded-2xl border-4 border-white/80 shadow-lg transition-transform duration-500 hover:rotate-0 hover:scale-105">
+                <Image
+                  src="/images/Create your event.webp"
+                  alt="Event creation form"
+                  width={290}
+                  height={290}
+                  className="aspect-square h-auto w-full object-cover"
                 />
               </div>
             </div>
-          </section>
-        </div>
+          </div>
+        </section>
 
-        {/* Slow horizontal marquee scrolling row */}
-        <div className="landing-marquee-mask overflow-hidden border-y border-border py-4 bg-card/30">
+        {/* ─── MARQUEE — dark bg, keeps existing token classes ─── */}
+        <div className="landing-marquee-mask overflow-hidden border-b border-white/10 bg-background py-5">
           <div className="flex w-max landing-marquee">
-            {/* First copy */}
-            <div className="flex shrink-0 items-center gap-12 px-6">
-              {marqueeItems.map((item, i) => (
-                <div
-                  key={`m1-${i}`}
-                  className="flex items-center gap-2.5 text-xs font-bold uppercase tracking-wider text-muted-foreground/85"
-                >
-                  <Star className="h-3 w-3 fill-primary text-primary" />
-                  <span>{item}</span>
-                </div>
-              ))}
-            </div>
-            {/* Second copy */}
-            <div className="flex shrink-0 items-center gap-12 px-6">
-              {marqueeItems.map((item, i) => (
-                <div
-                  key={`m2-${i}`}
-                  className="flex items-center gap-2.5 text-xs font-bold uppercase tracking-wider text-muted-foreground/85"
-                >
-                  <Star className="h-3 w-3 fill-primary text-primary" />
-                  <span>{item}</span>
-                </div>
-              ))}
-            </div>
+            {[1, 2].map((copy) => (
+              <div key={copy} className="flex shrink-0 items-center gap-12 px-6">
+                {marqueeItems.map((item, i) => (
+                  <div
+                    key={`m${copy}-${i}`}
+                    className="flex items-center gap-2.5 text-xs font-bold uppercase tracking-wider text-white/50"
+                  >
+                    <Star className="h-3 w-3 fill-[var(--highlight)] text-[var(--highlight)]" />
+                    <span>{item}</span>
+                  </div>
+                ))}
+              </div>
+            ))}
           </div>
         </div>
 
-        <ProcessStepsStrip steps={processSteps} />
+        {/* ─── PROCESS STEPS — light section ─── */}
+        <ProcessStepsStrip
+          steps={processSteps}
+          className="landing-section-light"
+        />
 
+        {/* ─── FEATURE HIGHLIGHT — light section ─── */}
         <FeatureHighlight
           heading="Event photo sharing made easy"
           subtext="Collect & share photos and videos with your guests in a breeze — setup is a breeze, and sharing is even easier."
           features={highlightFeatures}
           mockupLabel="Screenshot: shared gallery view with a grid of guest uploads"
           mockupSrc="/images/Event photo sharing made easy.webp"
+          className="landing-section-light"
         />
 
+        {/* ─── HOW IT WORKS — staggered card row, dark bg ─── */}
         <HowItWorksFlow
           heading="Hassle-free for you and your guests."
           subtext="From setup to the final download, here's the whole flow."
           steps={howItWorksSteps}
+          variant="cards"
         />
 
+        {/* ─── ALL YOU NEED — light section, bento grid ─── */}
         <AllYouNeedGrid
           heading="All you need for a perfect event"
           subtext="From digital albums to QR code templates — we've got it all covered."
           items={allYouNeedFeatures}
+          className="landing-section-light"
+          variant="bento"
         />
 
+        {/* ─── FOR ANY OCCASION — editorial rows, dark bg ─── */}
         <section className="landing-reveal mx-auto max-w-5xl px-4 py-20 sm:px-6 lg:px-8 lg:py-28">
           <div className="mx-auto max-w-2xl text-center">
-            <div className="text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground">
+            <div className="text-xs font-bold uppercase tracking-[0.2em] text-white/40">
               For any occasion
             </div>
-            <h2 className="mt-4 text-[clamp(2rem,4vw+1rem,3.75rem)] font-bold leading-[1.05] tracking-tight">
-              Event photo sharing for any occasion
+            <h2 className="mt-4 text-[clamp(2rem,4vw+1rem,3.75rem)] font-black leading-[1.05] tracking-tight text-white">
+              Weddings, parties, conferences.{" "}
+              <span className="text-[var(--highlight)]">Bring them on.</span>
             </h2>
-            <p className="mt-5 text-base leading-7 text-muted-foreground sm:text-lg">
-              From intimate weddings to grand conferences, we&apos;ve got
-              every moment covered.
-            </p>
           </div>
 
-          <div className="mt-14 divide-y divide-border border-y border-border">
-            {homeUseCases.map((useCase) => {
-              const Icon = useCase.icon;
+          <div className="mt-14 divide-y divide-white/10">
+            {homeUseCases.map((useCase) => (
+              <Link
+                key={useCase.slug}
+                href={`/for/${useCase.slug}`}
+                className="group relative block py-10 md:py-12"
+                aria-label={`Learn more about ${useCase.navLabel}`}
+              >
+                {/* Lime underline expands on hover */}
+                <span className="absolute bottom-0 left-0 h-[2px] w-0 bg-[var(--highlight)] transition-[width] duration-500 ease-out group-hover:w-full" />
 
-              return (
-                <Link
-                  key={useCase.slug}
-                  href={`/for/${useCase.slug}`}
-                  className="group block py-8 md:py-10 transition-colors hover:bg-card/30 relative"
-                >
-                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 px-4">
-                    <div className="flex items-center gap-5">
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary transition-transform duration-300 group-hover:scale-110">
-                        <Icon className="h-6 w-6" strokeWidth={1.5} />
-                      </div>
-                      <div>
-                        <h3 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-                          {useCase.navLabel}
-                        </h3>
-                        <p className="mt-1.5 text-base text-muted-foreground">
-                          {useCase.subheadline}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-3 self-end md:self-auto">
-                      <span className="text-sm font-bold tracking-tight text-primary opacity-0 -translate-x-2 transition-all duration-300 group-hover:opacity-100 group-hover:translate-x-0">
-                        Explore
-                      </span>
-                      <div className="flex h-12 w-12 items-center justify-center rounded-full border border-border bg-background transition-all duration-300 group-hover:bg-primary group-hover:text-primary-foreground group-hover:scale-105">
-                        <span className="text-xl transition-transform duration-300 group-hover:translate-x-0.5">
-                          →
-                        </span>
-                      </div>
-                    </div>
+                <div className="flex items-end justify-between gap-6">
+                  <div>
+                    <h3 className="text-[clamp(2.5rem,5vw+0.5rem,5rem)] font-black leading-none tracking-[-0.04em] text-white transition-colors duration-300 group-hover:text-[var(--highlight)]">
+                      {useCase.navLabel}
+                    </h3>
+                    <p className="mt-2 text-base text-white/50 transition-colors duration-300 group-hover:text-white/70">
+                      {useCase.subheadline}
+                    </p>
                   </div>
-                </Link>
-              );
-            })}
+
+                  <div className="shrink-0 translate-x-[-8px] opacity-0 transition-all duration-300 group-hover:translate-x-0 group-hover:opacity-100">
+                    <span className="text-3xl font-black text-[var(--highlight)]">→</span>
+                  </div>
+                </div>
+              </Link>
+            ))}
           </div>
         </section>
 
-        <section className="landing-reveal px-4 py-20 sm:px-6 lg:px-8 lg:py-28">
-          <div className="landing-brand-block mx-auto max-w-5xl rounded-[2.5rem] bg-brand-surface px-6 py-16 text-center text-white sm:px-10 sm:py-20 relative overflow-hidden">
-            <h2 className="text-[clamp(2rem,4vw+1rem,3.75rem)] font-extrabold leading-tight tracking-tight">
-              <CountUp value={42006007} /> moments snapped &amp; shared by{" "}
-              <CountUp value={1444522} /> unforgettable events
-            </h2>
-            <p className="mx-auto mt-4 max-w-lg text-sm leading-7 text-[var(--brand-surface-muted)]">
-              From tiny backyard parties to intimate weddings — every moment,
-              captured.
-            </p>
+        {/* ─── STATS / CTA BANNER — full-bleed purple, no SocialProofPan ─── */}
+        <section
+          className="landing-reveal landing-brand-block bg-brand-surface px-6 py-20 text-white sm:px-12 sm:py-28 lg:px-24 lg:py-32"
+          aria-label="Stats and CTA"
+        >
+          <div className="mx-auto max-w-5xl">
+            {/* Big headline */}
+            <div className="text-center">
+              <h2 className="text-[clamp(2rem,5vw+0.5rem,4.5rem)] font-black leading-[0.95] tracking-[-0.04em] text-white">
+                Every moment,{" "}
+                <span className="text-[var(--highlight)]">captured.</span>
+              </h2>
+              <p className="mx-auto mt-5 max-w-lg text-base leading-7 text-[var(--brand-surface-muted)]">
+                From tiny backyard parties to grand celebrations — Snap2Snap
+                collects every photo your guests take.
+              </p>
+            </div>
 
-            <SocialProofPan />
-
-            <div className="mt-8 flex flex-col items-center gap-4 sm:flex-row sm:justify-center">
-              <Link href="/dashboard">
-                <Button
-                  size="lg"
-                  className="rounded-full bg-[var(--highlight)] text-[var(--highlight-foreground)] hover:bg-[var(--highlight-hover)] px-7 py-5 text-sm font-bold shadow-lg transition-transform hover:scale-105"
+            {/* Three stat tiles */}
+            <div className="mt-14 grid gap-6 sm:grid-cols-3">
+              {[
+                { value: 42006007, label: "moments snapped" },
+                { value: 1444522, label: "events created" },
+                { value: 10000, label: "happy hosts" },
+              ].map(({ value, label }) => (
+                <div
+                  key={label}
+                  className="rounded-[2rem] border border-white/10 bg-white/5 px-6 py-8 text-center backdrop-blur-sm"
                 >
-                  Create your event
-                  <span className="ml-2">↗</span>
-                </Button>
+                  <div className="text-[clamp(2.25rem,4vw,3.5rem)] font-black leading-none text-white">
+                    <CountUp value={value} />
+                    <span className="text-[var(--highlight)]">+</span>
+                  </div>
+                  <div className="mt-3 text-sm font-medium text-[var(--brand-surface-muted)]">
+                    {label}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* CTAs */}
+            <div className="mt-12 flex flex-col items-center gap-4 sm:flex-row sm:justify-center">
+              <Link
+                href="/dashboard"
+                className={cn(
+                  buttonVariants({ size: "lg" }),
+                  "rounded-full bg-[var(--highlight)] px-8 py-5 text-sm font-bold text-[var(--highlight-foreground)] shadow-lg transition-transform hover:scale-105 hover:bg-[var(--highlight-hover)]"
+                )}
+              >
+                Create your event
+                <span className="ml-2">↗</span>
               </Link>
               <Link
                 href="/pricing"
-                className="text-sm font-semibold text-[var(--brand-surface-muted)] hover:text-white transition-colors py-2 px-4"
+                className="py-3 px-4 text-sm font-semibold text-[var(--brand-surface-muted)] transition-colors hover:text-white"
               >
-                More photos &amp; pricing →
+                See pricing →
               </Link>
             </div>
           </div>
         </section>
 
+        {/* ─── TESTIMONIALS — light section ─── */}
         <TestimonialsRow
           heading="Don't just take our word for it"
           subtext="Trusted by thousands of hosts worldwide"
           testimonials={defaultTestimonials}
+          className="landing-section-light"
         />
 
+        {/* ─── COMPARISON — dark bg ─── */}
         <ComparisonList
           heading="We take event photo sharing"
           emphasis="seriously"
           subtext="Don't settle for less — ensure a seamless and easy photo experience for you and your guests."
           collageLabel="Photo collage: mix of guest-uploaded event photos"
           collageSrc="/images/We take event photo sharing seriously.webp"
+          oursLabel="Snap2Snap"
           oursPoints={[
             "Effortless and smooth experience",
             "Beautifully designed digital albums",
@@ -398,6 +439,7 @@ export default function LandingPage() {
           cta={{ label: "Create your event", href: "/dashboard" }}
         />
 
+        {/* ─── FAQ — dark bg ─── */}
         <FaqSplit
           heading="Questions?"
           note="Everything you need to know about the product. Can't find the answer you're looking for? Reach out through the chat bubble in the corner."

@@ -230,7 +230,7 @@ export function ReviewModal({
                 </Button>
               </div>
               <p className="mt-2 text-xs leading-5 text-muted-foreground">
-                Share a photo of Event Photo in action during your event.
+                Share a photo of Snap2Snap in action during your event.
                 Identifying information will be censored.
               </p>
             </div>

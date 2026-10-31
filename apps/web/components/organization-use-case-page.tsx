@@ -132,7 +132,7 @@ export function OrganizationUseCasePage({ useCase }: { useCase: UseCase }) {
 
         <FeatureImageGrid
           heading={`Why run your ${labelLower} on`}
-          emphasis="Event Photo?"
+          emphasis="Snap2Snap?"
           subtext="That's your chance to create a unique experience for your attendees and get more value out of every session."
           items={whyFeatures}
         />

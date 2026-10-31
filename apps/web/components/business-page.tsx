@@ -205,7 +205,7 @@ export function BusinessPage() {
       <main>
         <section className="mx-auto max-w-3xl px-4 pb-14 pt-16 text-center sm:px-6 sm:pt-24 lg:px-8">
           <h1 className="text-5xl leading-tight sm:text-6xl">
-            Event Photo for Businesses
+            Snap2Snap for Businesses
           </h1>
           <p className="mx-auto mt-5 max-w-xl text-base leading-7 text-muted-foreground sm:text-lg">
             For professionals and businesses who run events on a regular

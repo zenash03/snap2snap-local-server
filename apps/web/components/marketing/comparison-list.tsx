@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Check, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { AssetPlaceholder } from "./asset-placeholder";
 
 export function ComparisonList({
@@ -9,6 +10,7 @@ export function ComparisonList({
   subtext,
   collageLabel,
   collageSrc,
+  oursLabel = "Snap2Snap",
   oursPoints,
   othersPoints,
   cta,
@@ -18,6 +20,7 @@ export function ComparisonList({
   subtext: string;
   collageLabel: string;
   collageSrc?: string;
+  oursLabel?: string;
   oursPoints: string[];
   othersPoints: string[];
   cta: { label: string; href: string };
@@ -45,7 +48,7 @@ export function ComparisonList({
         <div className="mt-10 grid gap-5 sm:grid-cols-2">
           <div className="rounded-[2rem] border border-primary/30 bg-primary/10 p-8">
             <div className="text-sm font-bold uppercase tracking-[0.1em] text-primary">
-              Event Photo
+              {oursLabel}
             </div>
             <ul className="mt-5 space-y-3.5">
               {oursPoints.map((point) => (
@@ -73,10 +76,14 @@ export function ComparisonList({
         </div>
 
         <div className="mt-10 text-center">
-          <Link href={cta.href}>
-            <Button size="lg" className="rounded-full bg-primary px-7 py-5 text-sm font-bold text-primary-foreground hover:bg-[var(--primary-hover)]">
-              {cta.label}
-            </Button>
+          <Link
+            href={cta.href}
+            className={cn(
+              buttonVariants({ size: "lg" }),
+              "rounded-full bg-primary px-7 py-5 text-sm font-bold text-primary-foreground hover:bg-[var(--primary-hover)]"
+            )}
+          >
+            {cta.label}
           </Link>
         </div>
       </div>

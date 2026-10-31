@@ -18,7 +18,7 @@ import { QrCodeLandingPage } from "@/components/qr-code-landing-page";
 import { allYouNeedFeatures, defaultTestimonials } from "@/lib/marketing-content";
 
 export const metadata: Metadata = {
-  title: "QR Code for Photo Sharing — Event Photo",
+  title: "QR Code for Photo Sharing — Snap2Snap",
   description:
     "Gather every photo and video your guests capture into a stunning digital album using a QR code.",
 };
@@ -136,7 +136,7 @@ export default function QrCodeForPhotoSharingPage() {
         },
       ]}
       whyChooseImageLabel="Photo collage: QR code table card, phone mockup, and guest reactions"
-      whyChooseCta={{ label: "Get Your Event Photos Now", href: "/dashboard" }}
+      whyChooseCta={{ label: "Get Your Snap2Snaps Now", href: "/dashboard" }}
       comparisonHeading="We take event photo sharing"
       comparisonEmphasis="seriously"
       comparisonSubtext="Don't settle for average. Pick a solution that's easy and seamless to use, so you get more photos of your event."
@@ -157,7 +157,7 @@ export default function QrCodeForPhotoSharingPage() {
         "Limited or no customization",
         "Locked into a monthly plan",
       ]}
-      comparisonCta={{ label: "Collect Your Event Photos", href: "/dashboard" }}
+      comparisonCta={{ label: "Collect Your Snap2Snaps", href: "/dashboard" }}
       testimonialsHeading="Don't just take our word for it"
       testimonialsSubtext="Trusted by thousands of hosts worldwide."
       testimonials={defaultTestimonials}

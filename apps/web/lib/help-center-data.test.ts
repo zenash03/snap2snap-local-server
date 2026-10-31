@@ -22,17 +22,17 @@ describe("help center data", () => {
   });
 
   it("finds an article by category and slug", () => {
-    const result = findHelpArticle("general", "what-is-event-photo");
-    expect(result?.article.title).toBe("What is Event Photo?");
+    const result = findHelpArticle("general", "what-is-snap2snap");
+    expect(result?.article.title).toBe("What is Snap2Snap?");
     expect(findHelpArticle("general", "missing")).toBeNull();
-    expect(findHelpArticle("missing", "what-is-event-photo")).toBeNull();
+    expect(findHelpArticle("missing", "what-is-snap2snap")).toBeNull();
   });
 
   it("returns related articles excluding the current one", () => {
     const category = helpCategories[0];
-    const related = relatedArticles(category, "what-is-event-photo", 2);
+    const related = relatedArticles(category, "what-is-snap2snap", 2);
     expect(related).toHaveLength(2);
-    expect(related.every((article) => article.slug !== "what-is-event-photo")).toBe(
+    expect(related.every((article) => article.slug !== "what-is-snap2snap")).toBe(
       true
     );
   });
