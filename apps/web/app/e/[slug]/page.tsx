@@ -93,12 +93,14 @@ const GALLERY_FILTERS: { value: GalleryFilter; label: string }[] = [
 function MediaTile({
   item,
   light,
+  likesEnabled,
   canLike,
   onOpen,
   onLike,
 }: {
   item: MediaItem;
   light: boolean;
+  likesEnabled: boolean;
   canLike: boolean;
   onOpen: () => void;
   onLike: () => void;
@@ -160,19 +162,21 @@ function MediaTile({
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={onLike}
-          disabled={!canLike || item.liked}
-          aria-label={item.liked ? "Liked" : "Like"}
-          className="pointer-events-auto flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-black/45 px-2.5 text-white backdrop-blur transition hover:bg-black/60 disabled:opacity-100"
-        >
-          <HeartIcon
-            weight={item.liked ? "fill" : "regular"}
-            className={cn("size-4", item.liked ? "text-red-500" : "text-white/80")}
-          />
-          <span className="text-xs font-medium">{item.likesCount}</span>
-        </button>
+        {likesEnabled && (
+          <button
+            type="button"
+            onClick={onLike}
+            disabled={!canLike || item.liked}
+            aria-label={item.liked ? "Liked" : "Like"}
+            className="pointer-events-auto flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-black/45 px-2.5 text-white backdrop-blur transition hover:bg-black/60 disabled:opacity-100"
+          >
+            <HeartIcon
+              weight={item.liked ? "fill" : "regular"}
+              className={cn("size-4", item.liked ? "text-red-500" : "text-white/80")}
+            />
+            <span className="text-xs font-medium">{item.likesCount}</span>
+          </button>
+        )}
       </div>
     </div>
   );
@@ -251,6 +255,12 @@ export default function GuestEventPage() {
       loadEvent();
     }
   }, [slug]);
+
+  useEffect(() => {
+    if (event && !event.likesEnabled && galleryFilter === "liked") {
+      setGalleryFilter("all");
+    }
+  }, [event, galleryFilter]);
 
   useEffect(() => {
     if (!slug || !event || !galleryUnlocked) return;
@@ -341,7 +351,7 @@ export default function GuestEventPage() {
   };
 
   const handleLike = async (item: MediaItem) => {
-    if (!guestId || item.liked) return;
+    if (!event?.likesEnabled || !guestId || item.liked) return;
 
     try {
       const res = await apiFetch(`/e/${slug}/media/${item.id}/like`, {
@@ -392,6 +402,10 @@ export default function GuestEventPage() {
   const hasCover = Boolean(event.coverImageUrl);
   const galleryLocked = event.protected && !galleryUnlocked;
   const povLimited = event.povEnabled && event.povMaxPerGuest > 0;
+  const likesEnabled = Boolean(event.likesEnabled);
+  const galleryFilters = GALLERY_FILTERS.filter(
+    (option) => option.value !== "liked" || likesEnabled
+  );
 
   const coverShade =
     event.coverOverlay === "gradient"
@@ -598,7 +612,7 @@ export default function GuestEventPage() {
                 <FunnelSimpleIcon weight="bold" className="size-6" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="min-w-44 rounded-xl p-1">
-                {GALLERY_FILTERS.map((option) => (
+                {galleryFilters.map((option) => (
                   <DropdownMenuItem
                     key={option.value}
                     onClick={() => setGalleryFilter(option.value)}
@@ -688,6 +702,7 @@ export default function GuestEventPage() {
                   key={item.id}
                   item={item}
                   light={isLightAlbum}
+                  likesEnabled={likesEnabled}
                   canLike={Boolean(guestId)}
                   onOpen={() => openLightbox(idx)}
                   onLike={() => handleLike(item)}
@@ -784,22 +799,24 @@ export default function GuestEventPage() {
             </Button>
 
             <div className="flex items-center gap-3">
-              <Button
-                type="button"
-                variant="outline"
-                className={cn("h-12 gap-2 rounded-full border px-5", t.tileBtn)}
-                disabled={!currentLightboxItem || !guestId || currentLightboxItem.liked}
-                onClick={() => currentLightboxItem && handleLike(currentLightboxItem)}
-              >
-                <HeartIcon
-                  weight={currentLightboxItem?.liked ? "fill" : "regular"}
-                  className={cn(
-                    "size-5",
-                    currentLightboxItem?.liked ? "text-red-500" : "opacity-70"
-                  )}
-                />
-                {currentLightboxItem?.likesCount ?? 0}
-              </Button>
+              {likesEnabled && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className={cn("h-12 gap-2 rounded-full border px-5", t.tileBtn)}
+                  disabled={!currentLightboxItem || !guestId || currentLightboxItem.liked}
+                  onClick={() => currentLightboxItem && handleLike(currentLightboxItem)}
+                >
+                  <HeartIcon
+                    weight={currentLightboxItem?.liked ? "fill" : "regular"}
+                    className={cn(
+                      "size-5",
+                      currentLightboxItem?.liked ? "text-red-500" : "opacity-70"
+                    )}
+                  />
+                  {currentLightboxItem?.likesCount ?? 0}
+                </Button>
+              )}
               <span className={cn("text-xs tabular-nums", t.muted)}>
                 {media.length > 0 ? `${lightboxIndex + 1} / ${media.length}` : "0 / 0"}
               </span>
