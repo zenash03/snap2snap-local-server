@@ -478,7 +478,7 @@ export default function GuestEventPage() {
   return (
     <div className={cn("min-h-screen pb-12", t.page)}>
       <header className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 pb-3 pt-4 sm:px-6">
-        <img src="/logo.svg" alt="Snap2Snap" className="h-8 w-auto" />
+        <img src="/snap2snap-logo.svg" alt="Snap2Snap" className="h-8 w-auto" />
         {guestName && (
           <span className={cn("max-w-[55%] truncate text-xs", t.muted)}>Hi, {guestName}</span>
         )}
