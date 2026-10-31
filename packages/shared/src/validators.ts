@@ -133,9 +133,33 @@ export const testimonialPhotoUploadSchema = z.object({
   fileSize: z.number().int().positive().max(8 * 1024 * 1024),
 });
 
-export const adminStatsQuerySchema = z.object({
-  range: z.enum(["7d", "30d", "365d"]).default("30d"),
-});
+const adminStatsIsoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
+
+export const adminStatsQuerySchema = z
+  .object({
+    range: z.enum(["7d", "30d", "365d"]).optional(),
+    from: adminStatsIsoDate.optional(),
+    to: adminStatsIsoDate.optional(),
+  })
+  .superRefine((query, ctx) => {
+    const hasFrom = Boolean(query.from);
+    const hasTo = Boolean(query.to);
+    if (hasFrom !== hasTo) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Custom stats need both from and to dates.",
+      });
+      return;
+    }
+    if (query.from && query.to && query.from > query.to) {
+      ctx.addIssue({
+        code: "custom",
+        message: "from must be on or before to.",
+      });
+    }
+  });
 
 export const adminOrganizersQuerySchema = z.object({
   q: z.string().trim().max(120).optional(),

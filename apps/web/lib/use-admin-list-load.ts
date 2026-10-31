@@ -70,17 +70,28 @@ export function useAdminDetailLoad<T>({
   deps,
   onSuccess,
   errorMessage,
+  enabled = true,
+  onError,
 }: {
   path: string;
   deps: readonly unknown[];
   onSuccess: (data: T) => void;
   errorMessage: string;
+  enabled?: boolean;
+  onError?: () => void;
 }) {
   const [loading, setLoading] = useState(true);
   const onSuccessRef = useRef(onSuccess);
+  const onErrorRef = useRef(onError);
   onSuccessRef.current = onSuccess;
+  onErrorRef.current = onError;
 
   useEffect(() => {
+    if (!enabled || !path) {
+      setLoading(false);
+      return;
+    }
+
     let cancelled = false;
 
     const load = async () => {
@@ -93,6 +104,7 @@ export function useAdminDetailLoad<T>({
       } catch (err) {
         if (!cancelled) {
           reportApiError(err, errorMessage);
+          onErrorRef.current?.();
         }
       } finally {
         if (!cancelled) {
@@ -105,7 +117,7 @@ export function useAdminDetailLoad<T>({
     return () => {
       cancelled = true;
     };
-  }, [path, ...deps]);
+  }, [enabled, path, ...deps]);
 
-  return loading;
+  return enabled ? loading : false;
 }

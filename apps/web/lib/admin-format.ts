@@ -38,6 +38,24 @@ export function formatBucket(bucket: string) {
   });
 }
 
+export function formatIsoDate(value: string) {
+  const [year, month, day] = value.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+export function formatAdminStatsRange(from: string, to: string) {
+  return `${formatIsoDate(from)} – ${formatIsoDate(to)}`;
+}
+
+export function utcDateInputValue(date: Date) {
+  return date.toISOString().slice(0, 10);
+}
+
 export function organizerLabel(name: string | null | undefined, email: string) {
   const trimmed = name?.trim();
   return trimmed || email;

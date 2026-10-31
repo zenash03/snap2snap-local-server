@@ -2,7 +2,8 @@
 
 import { FormEvent, ReactNode, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { apiFetch, reportApiError, showErrorAlert, showSuccessToast } from "@/lib/api";
+import { adminApiFetch } from "@/lib/admin-api";
+import { reportApiError, showErrorAlert, showSuccessToast, apiFetch } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -54,7 +55,7 @@ export function PlanForm({ planId }: { planId?: string }) {
 
     const load = async () => {
       try {
-        const result = await apiFetch<{ plan: PlanRecord }>(`/admin/plans/${planId}`);
+        const result = await adminApiFetch<{ plan: PlanRecord }>(`/admin/plans/${planId}`);
         if (cancelled) return;
         const plan = result.plan;
         setKey(plan.key);

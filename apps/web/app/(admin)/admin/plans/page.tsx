@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import Link from "next/link";
-import { apiFetch, reportApiError } from "@/lib/api";
 import { formatCents, formatWhen } from "@/lib/admin-format";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { LoadingIndicator } from "@/components/loading-indicator";
+import { useAdminDetailLoad } from "@/lib/use-admin-list-load";
 import {
   Table,
   TableBody,
@@ -28,27 +28,17 @@ type PlanRow = {
 
 export default function AdminPlansPage() {
   const [plans, setPlans] = useState<PlanRow[]>([]);
-  const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    let cancelled = false;
-
-    const load = async () => {
-      try {
-        const result = await apiFetch<{ plans: PlanRow[] }>("/admin/plans");
-        if (!cancelled) setPlans(result.plans);
-      } catch (err) {
-        reportApiError(err, "Failed to load plans.");
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    };
-
-    void load();
-    return () => {
-      cancelled = true;
-    };
+  const onSuccess = useCallback((result: { plans: PlanRow[] }) => {
+    setPlans(result.plans);
   }, []);
+
+  const loading = useAdminDetailLoad({
+    path: "/admin/plans",
+    deps: [],
+    onSuccess,
+    errorMessage: "Failed to load plans.",
+  });
 
   return (
     <div className="space-y-4">

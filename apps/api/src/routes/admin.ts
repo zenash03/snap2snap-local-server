@@ -3,7 +3,7 @@ import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { zValidator } from "@hono/zod-validator";
 import { jwt } from "hono/jwt";
-import { and, count, desc, eq, gte, ilike, or, sql, type SQLWrapper } from "drizzle-orm";
+import { and, count, desc, eq, gte, ilike, lte, or, sql, type SQLWrapper } from "drizzle-orm";
 import { db } from "@app/shared/db";
 import {
   events,
@@ -38,6 +38,16 @@ const FALLBACK_PRICE_CENTS: Record<string, number> = {
 };
 
 type AdminRange = "7d" | "30d" | "365d";
+type StatsBucket = "day" | "month";
+
+type StatsWindow = {
+  start: Date;
+  end: Date;
+  bucket: StatsBucket;
+  preset: AdminRange | null;
+  from: string;
+  to: string;
+};
 
 function adminEmails() {
   return (process.env.ADMIN_EMAILS ?? "")
@@ -93,6 +103,21 @@ async function requireAdmin(c: Context) {
   return { ok: true as const, admin: organizer };
 }
 
+function utcDateString(date: Date) {
+  return date.toISOString().slice(0, 10);
+}
+
+function parseUtcDate(value: string) {
+  const [year, month, day] = value.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day));
+}
+
+function endOfUtcDay(date: Date) {
+  const end = new Date(date);
+  end.setUTCHours(23, 59, 59, 999);
+  return end;
+}
+
 function rangeStart(range: AdminRange) {
   const start = new Date();
   start.setUTCHours(0, 0, 0, 0);
@@ -101,13 +126,48 @@ function rangeStart(range: AdminRange) {
   return start;
 }
 
-function seriesKeys(range: AdminRange, start: Date) {
-  if (range === "365d") {
+function resolveStatsWindow(query: {
+  range?: AdminRange;
+  from?: string;
+  to?: string;
+}): StatsWindow {
+  if (query.from && query.to) {
+    const start = parseUtcDate(query.from);
+    const end = endOfUtcDay(parseUtcDate(query.to));
+    const dayCount =
+      Math.floor((end.getTime() - start.getTime()) / 86_400_000) + 1;
+    const bucket: StatsBucket = dayCount > 31 ? "month" : "day";
+    return {
+      start,
+      end,
+      bucket,
+      preset: null,
+      from: query.from,
+      to: query.to,
+    };
+  }
+
+  const preset = query.range ?? "30d";
+  const start = rangeStart(preset);
+  const end = endOfUtcDay(new Date());
+  return {
+    start,
+    end,
+    bucket: preset === "365d" ? "month" : "day",
+    preset,
+    from: utcDateString(start),
+    to: utcDateString(end),
+  };
+}
+
+function seriesKeys(window: StatsWindow) {
+  if (window.bucket === "month") {
     const keys: string[] = [];
-    const cursor = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1));
-    const end = new Date();
-    const endKey = `${end.getUTCFullYear()}-${String(end.getUTCMonth() + 1).padStart(2, "0")}`;
-    while (keys.length < 14) {
+    const cursor = new Date(
+      Date.UTC(window.start.getUTCFullYear(), window.start.getUTCMonth(), 1)
+    );
+    const endKey = `${window.end.getUTCFullYear()}-${String(window.end.getUTCMonth() + 1).padStart(2, "0")}`;
+    while (keys.length < 24) {
       const key = `${cursor.getUTCFullYear()}-${String(cursor.getUTCMonth() + 1).padStart(2, "0")}`;
       keys.push(key);
       if (key === endKey) break;
@@ -116,25 +176,34 @@ function seriesKeys(range: AdminRange, start: Date) {
     return keys;
   }
 
-  const days = range === "7d" ? 7 : 30;
-  return Array.from({ length: days }, (_, index) => {
-    const date = new Date(start);
-    date.setUTCDate(start.getUTCDate() + index);
-    return date.toISOString().slice(0, 10);
-  });
+  const keys: string[] = [];
+  const cursor = new Date(window.start);
+  cursor.setUTCHours(0, 0, 0, 0);
+  while (cursor <= window.end && keys.length < 366) {
+    keys.push(utcDateString(cursor));
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+  return keys;
 }
 
-function bucketSql(column: SQLWrapper, range: AdminRange) {
-  const format = range === "365d" ? "YYYY-MM" : "YYYY-MM-DD";
+function bucketSql(column: SQLWrapper, bucket: StatsBucket) {
+  const format = bucket === "month" ? "YYYY-MM" : "YYYY-MM-DD";
   return sql<string>`to_char(timezone('UTC', ${column}), ${sql.raw(`'${format}'`)})`;
+}
+
+function createdInWindow(column: SQLWrapper, window: StatsWindow) {
+  return and(
+    gte(column, window.start),
+    lte(column, window.end)
+  );
 }
 
 function paidMoment() {
   return sql`coalesce(${events.paidAt}, ${events.createdAt})`;
 }
 
-function paidSince(start: Date) {
-  return sql`coalesce(${events.paidAt}, ${events.createdAt}) >= ${start.toISOString()}`;
+function paidInWindow(window: StatsWindow) {
+  return sql`coalesce(${events.paidAt}, ${events.createdAt}) >= ${window.start.toISOString()} and coalesce(${events.paidAt}, ${events.createdAt}) <= ${window.end.toISOString()}`;
 }
 
 async function priceCentsByPlan() {
@@ -232,19 +301,21 @@ export const adminRoutes = new Hono()
     const auth = await requireAdmin(c);
     if (!auth.ok) return auth.error;
 
-    const { range } = c.req.valid("query");
-    const start = rangeStart(range);
+    const query = c.req.valid("query");
+    const window = resolveStatsWindow(query);
     const prices = await priceCentsByPlan();
+    const organizerWindow = createdInWindow(organizers.createdAt, window);
+    const eventWindow = createdInWindow(events.createdAt, window);
 
     const [organizerCountRow] = await db
       .select({ count: count() })
       .from(organizers)
-      .where(gte(organizers.createdAt, start));
+      .where(organizerWindow);
 
     const [eventCountRow] = await db
       .select({ count: count() })
       .from(events)
-      .where(gte(events.createdAt, start));
+      .where(eventWindow);
 
     const planRows = await db
       .select({
@@ -252,7 +323,7 @@ export const adminRoutes = new Hono()
         total: count(),
       })
       .from(events)
-      .where(gte(events.createdAt, start))
+      .where(eventWindow)
       .groupBy(events.plan);
 
     const plans = emptyPlanCounts();
@@ -268,7 +339,7 @@ export const adminRoutes = new Hono()
         total: count(),
       })
       .from(events)
-      .where(and(eq(events.paymentStatus, "paid"), paidSince(start)))
+      .where(and(eq(events.paymentStatus, "paid"), paidInWindow(window)))
       .groupBy(events.plan);
 
     let paidPlanCount = 0;
@@ -279,17 +350,17 @@ export const adminRoutes = new Hono()
       revenueCents += (prices.get(row.plan) ?? 0) * total;
     }
 
-    const organizerBucket = bucketSql(organizers.createdAt, range);
+    const organizerBucket = bucketSql(organizers.createdAt, window.bucket);
     const organizerSeriesRows = await db
       .select({
         bucket: organizerBucket,
         total: count(),
       })
       .from(organizers)
-      .where(gte(organizers.createdAt, start))
+      .where(organizerWindow)
       .groupBy(organizerBucket);
 
-    const paidBucket = bucketSql(paidMoment(), range);
+    const paidBucket = bucketSql(paidMoment(), window.bucket);
     const paidSeriesRows = await db
       .select({
         bucket: paidBucket,
@@ -297,17 +368,17 @@ export const adminRoutes = new Hono()
         total: count(),
       })
       .from(events)
-      .where(and(eq(events.paymentStatus, "paid"), paidSince(start)))
+      .where(and(eq(events.paymentStatus, "paid"), paidInWindow(window)))
       .groupBy(paidBucket, events.plan);
 
-    const eventBucket = bucketSql(events.createdAt, range);
+    const eventBucket = bucketSql(events.createdAt, window.bucket);
     const eventSeriesRows = await db
       .select({
         bucket: eventBucket,
         total: count(),
       })
       .from(events)
-      .where(gte(events.createdAt, start))
+      .where(eventWindow)
       .groupBy(eventBucket);
 
     const organizersByBucket = new Map(
@@ -325,7 +396,7 @@ export const adminRoutes = new Hono()
       );
     }
 
-    const series = seriesKeys(range, start).map((bucket) => ({
+    const series = seriesKeys(window).map((bucket) => ({
       bucket,
       organizers: organizersByBucket.get(bucket) ?? 0,
       events: eventsByBucket.get(bucket) ?? 0,
@@ -350,7 +421,9 @@ export const adminRoutes = new Hono()
       .limit(10);
 
     return c.json({
-      range,
+      range: window.preset,
+      from: window.from,
+      to: window.to,
       summary: {
         organizerCount: asNumber(organizerCountRow?.count),
         eventCount: asNumber(eventCountRow?.count),

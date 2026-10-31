@@ -1,11 +1,12 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useCallback, useState } from "react";
 import { apiFetch, reportApiError, showSuccessToast } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LoadingIndicator } from "@/components/loading-indicator";
+import { useAdminDetailLoad } from "@/lib/use-admin-list-load";
 
 type Settings = {
   siteName: string;
@@ -17,24 +18,22 @@ export default function AdminSettingsPage() {
   const [failed, setFailed] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
-
-    const load = async () => {
-      try {
-        const result = await apiFetch<{ settings: Settings }>("/admin/settings");
-        if (!cancelled) setSettings(result.settings);
-      } catch (err) {
-        if (!cancelled) setFailed(true);
-        reportApiError(err, "Failed to load settings.");
-      }
-    };
-
-    void load();
-    return () => {
-      cancelled = true;
-    };
+  const onSuccess = useCallback((result: { settings: Settings }) => {
+    setSettings(result.settings);
+    setFailed(false);
   }, []);
+
+  const onError = useCallback(() => {
+    setFailed(true);
+  }, []);
+
+  const loading = useAdminDetailLoad({
+    path: "/admin/settings",
+    deps: [],
+    onSuccess,
+    onError,
+    errorMessage: "Failed to load settings.",
+  });
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -58,7 +57,7 @@ export default function AdminSettingsPage() {
     return <p className="text-sm text-muted-foreground">Settings could not be loaded.</p>;
   }
 
-  if (!settings) {
+  if (loading || !settings) {
     return <LoadingIndicator label="Loading settings…" className="py-16" />;
   }
 
