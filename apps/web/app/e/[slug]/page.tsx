@@ -27,6 +27,7 @@ import {
   PlusIcon,
 } from "@phosphor-icons/react";
 import { EventSlideshowOverlay } from "@/components/event-slideshow-overlay";
+import { GuestUploadDialog } from "@/components/guest-upload-dialog";
 import { GuestMyUploadsDialog } from "@/components/guest-my-uploads";
 import { getGuestSession, saveGuestSession } from "@/lib/guest-session";
 import { guestTheme } from "@/lib/guest-theme";
@@ -71,98 +72,6 @@ type MediaResponse = {
   nextCursor: string | null;
   revealAt?: string | null;
 };
-
-type GuestUploadDialogProps = {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  slug: string;
-  guestId: string;
-  guestName: string;
-  uploadsEnabled: boolean;
-  povEnabled: boolean;
-  povMaxPerGuest: number;
-  moderationEnabled: boolean;
-  light: boolean;
-  onUploaded: () => void;
-};
-
-function GuestUploadDialog({
-  open,
-  onOpenChange,
-  slug,
-  guestId,
-  guestName,
-  uploadsEnabled,
-  povEnabled,
-  povMaxPerGuest,
-  moderationEnabled,
-  light,
-  onUploaded,
-}: GuestUploadDialogProps) {
-  const [file, setFile] = useState<File | null>(null);
-  const [caption, setCaption] = useState("");
-  const [uploading, setUploading] = useState(false);
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!file || !slug || !guestId || uploading) return;
-
-    setUploading(true);
-    try {
-      const body = new FormData();
-      body.append("file", file);
-      body.append("guestId", guestId);
-      body.append("guestName", guestName);
-      if (caption.trim()) body.append("caption", caption.trim());
-
-      await apiFetch(`/e/${slug}/media`, { method: "POST", body });
-      setFile(null);
-      setCaption("");
-      onOpenChange(false);
-      onUploaded();
-    } catch (err) {
-      reportApiError(err, "Failed to upload your moment.");
-    } finally {
-      setUploading(false);
-    }
-  };
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={cn("rounded-3xl", light ? "bg-white" : "bg-zinc-950 text-white")}>
-        <DialogHeader>
-          <DialogTitle>Add a photo or video</DialogTitle>
-        </DialogHeader>
-        <form className="space-y-4" onSubmit={submit}>
-          <input
-            type="file"
-            accept="image/*,video/*"
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-            required
-            className="block w-full text-sm"
-          />
-          <input
-            value={caption}
-            onChange={(e) => setCaption(e.target.value)}
-            placeholder="Caption (optional)"
-            className="h-11 w-full rounded-xl border bg-transparent px-3 text-sm outline-none"
-          />
-          {(povEnabled || moderationEnabled) && (
-            <p className="text-xs opacity-70">
-              {povEnabled && povMaxPerGuest > 0
-                ? `You can upload up to ${povMaxPerGuest} moment${povMaxPerGuest === 1 ? "" : "s"}. `
-                : ""}
-              {moderationEnabled ? "Uploads may be reviewed before appearing." : ""}
-            </p>
-          )}
-          <Button type="submit" className="h-12 w-full rounded-full" disabled={!uploadsEnabled || !file || uploading}>
-            {uploading ? "Uploading…" : "Upload"}
-          </Button>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
 
 function MediaTile({
   item,
