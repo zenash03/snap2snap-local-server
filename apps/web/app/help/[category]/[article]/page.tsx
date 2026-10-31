@@ -33,7 +33,7 @@ export async function generateMetadata({
   if (!result) return {};
 
   return {
-    title: `${result.article.title} — Event Photo Help Center`,
+    title: `${result.article.title} — Snap2Snap Help Center`,
     description: result.article.subtitle,
   };
 }

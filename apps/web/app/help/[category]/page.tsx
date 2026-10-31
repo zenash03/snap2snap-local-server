@@ -22,7 +22,7 @@ export async function generateMetadata({
   if (!category) return {};
 
   return {
-    title: `${category.title} — Event Photo Help Center`,
+    title: `${category.title} — Snap2Snap Help Center`,
     description: category.description,
   };
 }

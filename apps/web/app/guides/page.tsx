@@ -5,7 +5,7 @@ import { GuidesGrid } from "@/components/guides-grid";
 import { guides } from "@/lib/guides-data";
 
 export const metadata: Metadata = {
-  title: "Guides — Event Photo",
+  title: "Guides — Snap2Snap",
   description:
     "Practical guides for setting up moderation, QR cards, POV mode, privacy, and upload timelines.",
 };

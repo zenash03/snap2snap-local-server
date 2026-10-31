@@ -11,9 +11,9 @@ import { FaqSplit } from "@/components/marketing/faq-split";
 import { defaultTestimonials, organizationFeatures } from "@/lib/marketing-content";
 
 export const metadata: Metadata = {
-  title: "Switch to Event Photo — Event Photo",
+  title: "Switch to Snap2Snap — Snap2Snap",
   description:
-    "Moving from another guest photo-sharing app? See how easy it is to switch to Event Photo.",
+    "Moving from another guest photo-sharing app? See how easy it is to switch to Snap2Snap.",
 };
 
 const switchSteps = [
@@ -48,17 +48,17 @@ const switchSteps = [
 
 const switchFaqs = [
   {
-    question: "Why switch to Event Photo?",
+    question: "Why switch to Snap2Snap?",
     answer:
-      "If your current app is shutting down, raising its prices, or just feels more complicated than it needs to be, Event Photo covers the same core idea — QR code, guest uploads, live slideshow — with one-time pricing instead of a subscription.",
+      "If your current app is shutting down, raising its prices, or just feels more complicated than it needs to be, Snap2Snap covers the same core idea — QR code, guest uploads, live slideshow — with one-time pricing instead of a subscription.",
   },
   {
-    question: "Does Event Photo offer the same functionality?",
+    question: "Does Snap2Snap offer the same functionality?",
     answer:
       "Yes — guest uploads with no app required, a shared digital album, a live slideshow, captions, and moderation are all included, matching what most guest photo-sharing apps offer.",
   },
   {
-    question: "Is Event Photo free?",
+    question: "Is Snap2Snap free?",
     answer:
       "Yes, there's a free plan with a smaller media limit. Premium and Pro unlock more storage and features for a one-time fee per event.",
   },
@@ -75,7 +75,7 @@ const switchFaqs = [
   {
     question: "What if my old app shuts down before I finish my event?",
     answer:
-      "Create your Event Photo gallery ahead of time and start sharing the new QR code or link with guests — the switch takes a couple of minutes.",
+      "Create your Snap2Snap gallery ahead of time and start sharing the new QR code or link with guests — the switch takes a couple of minutes.",
   },
 ];
 
@@ -94,7 +94,7 @@ export default function SwitchPage() {
         />
 
         <HowItWorksFlow
-          heading="How Event Photo works"
+          heading="How Snap2Snap works"
           subtext="From setup to the final download, here's the whole flow."
           steps={switchSteps}
         />

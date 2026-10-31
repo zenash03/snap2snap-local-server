@@ -194,7 +194,7 @@ export function Sidebar() {
           </div>
           <div className="min-w-0">
             <div className="truncate font-heading text-base font-semibold tracking-tight text-sidebar-foreground">
-              Event Photo
+              Snap2Snap
             </div>
             <div className="text-xs text-sidebar-foreground/60">Organizer workspace</div>
           </div>

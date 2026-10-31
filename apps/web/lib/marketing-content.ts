@@ -7,6 +7,7 @@ import {
   Palette,
   QrCode,
   ShieldCheck,
+  TabletSmartphone,
   type LucideIcon,
 } from "lucide-react";
 import type { AllYouNeedItem } from "@/components/marketing/all-you-need-grid";
@@ -16,7 +17,7 @@ import type { Faq } from "@/components/marketing/faq-split";
 export const allYouNeedFeatures: AllYouNeedItem[] = [
   { icon: ImageIcon, title: "Digital album", text: "One shared gallery for every photo and video." },
   { icon: Download, title: "One-click download", text: "Premium and Pro can grab the full gallery as a ZIP. Free can download items one at a time." },
-  { icon: QrCode, title: "No app required", text: "Guests upload straight from their phone browser." },
+  { icon: TabletSmartphone, title: "No app required", text: "Guests upload straight from their phone browser." },
   { icon: QrCode, title: "QR code templates", text: "Print-ready templates for cards, signs, and screens." },
   { icon: MonitorPlay, title: "Live photo wall", text: "Show uploads on a screen as they arrive." },
   { icon: Palette, title: "Customizations", text: "Match the cover and colors to your event." },

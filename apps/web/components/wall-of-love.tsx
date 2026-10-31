@@ -54,7 +54,7 @@ export function WallOfLove() {
         <h1 className="text-4xl leading-tight sm:text-5xl">Our Stories</h1>
         <p className="max-w-xl text-sm leading-6 text-muted-foreground sm:text-base">
           People from all over the world sprinkle some magic at their events
-          using Event Photo 💗
+          using Snap2Snap 💗
         </p>
         <ReviewModal onSubmitted={loadTestimonials} />
       </section>

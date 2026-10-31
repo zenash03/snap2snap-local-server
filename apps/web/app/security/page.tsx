@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { LegalPageLayout } from "@/components/legal/legal-page-layout";
 
 export const metadata: Metadata = {
-  title: "Security — Event Photo",
-  description: "How Event Photo protects your data and your guests' uploads.",
+  title: "Security — Snap2Snap",
+  description: "How Snap2Snap protects your data and your guests' uploads.",
 };
 
 export default function SecurityPage() {
@@ -33,7 +33,7 @@ export default function SecurityPage() {
         {
           heading: "End to End Encryption",
           paragraphs: [
-            "Event Photo encrypts data in transit using TLS. Data at rest is encrypted using industry-standard encryption provided by [Your Hosting Provider]. You can read more in [your hosting provider's encryption documentation].",
+            "Snap2Snap encrypts data in transit using TLS. Data at rest is encrypted using industry-standard encryption provided by [Your Hosting Provider]. You can read more in [your hosting provider's encryption documentation].",
           ],
         },
         {
@@ -54,7 +54,7 @@ export default function SecurityPage() {
             {
               heading: "Data Center",
               paragraphs: [
-                "Event Photo is hosted on [Your Hosting Provider / Region]. You can read more about their security practices in [your provider's security overview].",
+                "Snap2Snap is hosted on [Your Hosting Provider / Region]. You can read more about their security practices in [your provider's security overview].",
               ],
             },
             {

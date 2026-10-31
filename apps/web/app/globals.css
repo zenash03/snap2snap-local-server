@@ -400,53 +400,91 @@
     linear-gradient(180deg, #0f172a 0%, #151032 42%, #0f172a 100%);
 }
 
-/* Landing palette — scoped like .guest-welcome-shell so app screens keep their theme. */
+/* Landing palette — dark-first, scoped so app screens keep their own theme.
+   The base is near-black; light sections opt in via .landing-section-light. */
 .landing-shell {
-  --background: var(--brand-paper);
-  --foreground: var(--brand-black-2);
-  --card: #FFFFFF;
-  --card-foreground: var(--brand-black-2);
+  --background: #0D0D0D;
+  --foreground: #FFFFFF;
+  --card: #1A1A1A;
+  --card-foreground: #FFFFFF;
+  --popover: #1A1A1A;
+  --popover-foreground: #FFFFFF;
+  --primary: var(--brand-purple);
+  --primary-hover: var(--brand-purple-strong);
+  --primary-foreground: #FFFFFF;
+  --secondary: #222222;
+  --secondary-foreground: #FFFFFF;
+  --muted: #222222;
+  --muted-foreground: #A3A3A3;
+  --accent: #222222;
+  --accent-foreground: #FFFFFF;
+  --border: color-mix(in oklch, #FFFFFF 10%, transparent);
+  --input: #555555;
+  --ring: var(--brand-purple);
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+/* White escape hatch — used for light sections (ProcessSteps, Features, Grid, Testimonials).
+   Components use bg-background / bg-card tokens so they flip automatically. */
+.landing-section-light {
+  --background: #FFFFFF;
+  --foreground: #101010;
+  --card: #F7F5F0;
+  --card-foreground: #101010;
   --popover: #FFFFFF;
-  --popover-foreground: var(--brand-black-2);
+  --popover-foreground: #101010;
   --primary: var(--brand-purple);
   --primary-hover: var(--brand-purple-strong);
   --primary-foreground: #FFFFFF;
   --secondary: #EFEBFF;
-  --secondary-foreground: var(--brand-black-2);
+  --secondary-foreground: #101010;
   --muted: #EFEBFF;
   --muted-foreground: #5A5A5A;
   --accent: #EFEBFF;
-  --accent-foreground: var(--brand-black-2);
-  --border: color-mix(in oklch, var(--brand-black-2) 12%, transparent);
+  --accent-foreground: #101010;
+  --border: color-mix(in oklch, #101010 12%, transparent);
   --input: #8A8A8A;
   --ring: var(--brand-purple);
   background-color: var(--background);
   color: var(--foreground);
 }
 
-/* Dark: purple fails as text on #101010 (2.82:1), so lime takes the primary role. */
+/* Dark theme: landing-shell already looks good (white on near-black).
+   Light sections in dark mode flip back to dark cards for consistency. */
 .dark .landing-shell {
-  --background: var(--brand-black-2);
+  --background: #0D0D0D;
   --foreground: #FFFFFF;
-  --card: var(--brand-black-1);
+  --card: #1A1A1A;
   --card-foreground: #FFFFFF;
-  --popover: var(--brand-black-1);
-  --popover-foreground: #FFFFFF;
   --primary: var(--brand-lime);
   --primary-hover: var(--brand-lime-strong);
   --primary-foreground: var(--brand-black-2);
-  --secondary: var(--brand-black-1);
-  --secondary-foreground: #FFFFFF;
-  --muted: var(--brand-black-1);
   --muted-foreground: #A3A3A3;
-  --accent: var(--brand-black-1);
-  --accent-foreground: #FFFFFF;
-  --border: color-mix(in oklch, #FFFFFF 12%, transparent);
-  --input: #8C8C8C;
+  --border: color-mix(in oklch, #FFFFFF 10%, transparent);
   --ring: var(--brand-lime);
 }
 
+.dark .landing-section-light {
+  --background: #1A1A1A;
+  --foreground: #FFFFFF;
+  --card: #222222;
+  --card-foreground: #FFFFFF;
+  --border: color-mix(in oklch, #FFFFFF 10%, transparent);
+  --muted-foreground: #A3A3A3;
+  --primary: var(--brand-lime);
+  --primary-hover: var(--brand-lime-strong);
+  --primary-foreground: var(--brand-black-2);
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
 .landing-shell :focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+
+.landing-section-light :focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 3px;
 }

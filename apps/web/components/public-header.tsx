@@ -68,18 +68,25 @@ export function PublicHeader() {
           href="/"
           onClick={closeMobileMenu}
           className="group flex min-w-0 flex-1 items-center gap-2.5 md:flex-none"
-          aria-label="Event Photo home"
+          aria-label="Snap2Snap home"
         >
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-brand-surface text-xl text-brand-surface-foreground shadow-sm transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105">
-            e
+          {/* Logo mark — inline SVG so it scales cleanly at any size */}
+          <div className="shrink-0 transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105">
+            <img
+              src="/snap2snap-logo.svg"
+              alt="Snap2Snap logo"
+              width={40}
+              height={40}
+              className="h-10 w-10 rounded-2xl"
+            />
           </div>
 
           <div className="min-w-0 leading-tight">
             <div className="truncate text-base font-bold tracking-tight text-foreground">
-              Event Photo
+              Snap2Snap
             </div>
             <div className="hidden truncate text-[10px] text-muted-foreground sm:block">
-              Every moment, together
+              Every snap, shared
             </div>
           </div>
         </Link>

@@ -37,8 +37,8 @@ const cormorantGaramond = Cormorant_Garamond({
 });
 
 export const metadata: Metadata = {
-  title: "Event Photo",
-  description: "Collect event photos from guests with one private link",
+  title: "Snap2Snap",
+  description: "Collect photos & videos from every guest — one link, one album, zero hassle.",
 };
 
 export default function RootLayout({

@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { LegalPageLayout } from "@/components/legal/legal-page-layout";
 
 export const metadata: Metadata = {
-  title: "Data Processing Agreement — Event Photo",
+  title: "Data Processing Agreement — Snap2Snap",
   description:
-    "How Event Photo processes personal data on behalf of organizers.",
+    "How Snap2Snap processes personal data on behalf of organizers.",
 };
 
 export default function DataProcessingAgreementPage() {
@@ -13,7 +13,7 @@ export default function DataProcessingAgreementPage() {
       title="Data Processing Agreement"
       effectiveDate="[Effective Date]"
       intro={[
-        "This Data Processing Agreement (“DPA”) forms part of the agreement between [Your Company Name] (“Processor,” “we,” “us”) and the organizer using Event Photo to run an event (“Controller,” “you”).",
+        "This Data Processing Agreement (“DPA”) forms part of the agreement between [Your Company Name] (“Processor,” “we,” “us”) and the organizer using Snap2Snap to run an event (“Controller,” “you”).",
         "It describes how we process personal data on your behalf when your guests upload photos, videos, and messages to your event gallery.",
       ]}
       sections={[

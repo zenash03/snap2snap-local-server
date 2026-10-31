@@ -17,9 +17,9 @@ const forCardImages = [
 ] as const;
 
 export const metadata: Metadata = {
-  title: "Use cases — Event Photo",
+  title: "Use cases — Snap2Snap",
   description:
-    "See how Event Photo fits weddings, parties, birthdays, and corporate events.",
+    "See how Snap2Snap fits weddings, parties, birthdays, and corporate events.",
 };
 
 export default function UseCasesIndexPage() {

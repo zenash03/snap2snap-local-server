@@ -4,7 +4,7 @@ import { UseCasePage } from "@/components/use-case-page";
 import type { UseCase } from "@/lib/use-cases-data";
 
 export const metadata: Metadata = {
-  title: "Digital Wedding Guestbook — Event Photo",
+  title: "Digital Wedding Guestbook — Snap2Snap",
   description:
     "Collect photos, videos, and wishes from your wedding guests in one shared digital guestbook.",
 };

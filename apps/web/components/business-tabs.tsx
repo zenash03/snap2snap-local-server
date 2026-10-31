@@ -24,7 +24,7 @@ export function BusinessTabs({ tabs }: { tabs: BusinessTab[] }) {
           What&apos;s your business?
         </h2>
         <p className="mt-4 text-sm leading-7 text-muted-foreground sm:text-base">
-          See how Event Photo fits the way you already work.
+          See how Snap2Snap fits the way you already work.
         </p>
       </div>
 

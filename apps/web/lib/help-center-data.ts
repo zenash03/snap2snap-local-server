@@ -25,48 +25,48 @@ export const helpCategories: HelpCategory[] = [
   {
     slug: "general",
     title: "General",
-    description: "Common questions about Event Photo",
+    description: "Common questions about Snap2Snap",
     icon: Folder,
     groups: [
       {
         articles: [
           {
-            slug: "what-is-event-photo",
-            title: "What is Event Photo?",
+            slug: "what-is-snap2snap",
+            title: "What is Snap2Snap?",
             subtitle: "A quick overview of what the product does.",
             date: "2026-05-05",
             body: [
-              "Event Photo is a shared digital album for your event. You create a gallery, share a QR code or link with your guests, and every photo or video they take lands in one place automatically.",
+              "Snap2Snap is a shared digital album for your event. You create a gallery, share a QR code or link with your guests, and every photo or video they take lands in one place automatically.",
               "There's nothing for guests to download — they open a link in their phone's browser, upload, and that's it. You can browse, download, or display the gallery on a screen at any point during or after the event.",
             ],
           },
           {
             slug: "what-events-are-suitable",
-            title: "What events are suitable for Event Photo?",
-            subtitle: "Learn how you can use Event Photo for your events.",
+            title: "What events are suitable for Snap2Snap?",
+            subtitle: "Learn how you can use Snap2Snap for your events.",
             date: "2026-05-19",
             body: [
-              "Event Photo works for any event where guests are taking photos and you want to collect them all in one place. It's commonly used for weddings, birthday parties, corporate events, family reunions, graduations, and conferences.",
-              "Whether it's a single-day event or something that runs for a whole weekend, Event Photo helps you gather everyone's photos into one shared gallery. If people are taking pictures, it makes it easy to bring those moments together.",
+              "Snap2Snap works for any event where guests are taking photos and you want to collect them all in one place. It's commonly used for weddings, birthday parties, corporate events, family reunions, graduations, and conferences.",
+              "Whether it's a single-day event or something that runs for a whole weekend, Snap2Snap helps you gather everyone's photos into one shared gallery. If people are taking pictures, it makes it easy to bring those moments together.",
             ],
           },
           {
             slug: "how-does-it-compare",
-            title: "How does Event Photo compare to other apps?",
+            title: "How does Snap2Snap compare to other apps?",
             subtitle: "What makes it different from a shared folder or another app.",
             date: "2026-05-21",
             body: [
-              "Unlike a shared cloud folder, Event Photo is built specifically for events: guests don't need an account, uploads are organized automatically by event, and you get a live slideshow mode built in.",
+              "Unlike a shared cloud folder, Snap2Snap is built specifically for events: guests don't need an account, uploads are organized automatically by event, and you get a live slideshow mode built in.",
               "Compared to other dedicated event apps, the main differences usually come down to pricing model (one-time per event, not a subscription) and how simple the guest upload flow is.",
             ],
           },
           {
             slug: "already-have-a-photographer",
             title: "We already have a photographer. Should we still use it?",
-            subtitle: "Why a professional photographer and Event Photo work well together.",
+            subtitle: "Why a professional photographer and Snap2Snap work well together.",
             date: "2026-05-22",
             body: [
-              "Yes — most hosts use both. Your photographer captures the posed, high-quality shots, while Event Photo collects the casual, candid moments from everyone else's phone that a single photographer could never be in two places to catch.",
+              "Yes — most hosts use both. Your photographer captures the posed, high-quality shots, while Snap2Snap collects the casual, candid moments from everyone else's phone that a single photographer could never be in two places to catch.",
             ],
           },
           {
@@ -95,7 +95,7 @@ export const helpCategories: HelpCategory[] = [
   {
     slug: "guides",
     title: "Guides & Common Questions",
-    description: "Walkthrough guides for using Event Photo at your event.",
+    description: "Walkthrough guides for using Snap2Snap at your event.",
     icon: BookOpen,
     groups: [
       {

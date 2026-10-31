@@ -30,7 +30,7 @@ const footerGroups: FooterGroup[] = [
   {
     title: "Resources",
     links: [
-      { label: "Switch to Event Photo", href: "/switch" },
+      { label: "Switch to Snap2Snap", href: "/switch" },
       { label: "Digital wedding guestbook", href: "/digital-wedding-guestbook" },
       { label: "QR code for wedding pictures", href: "/qr-code-for-wedding-pictures" },
       { label: "QR code for photo sharing", href: "/qr-code-for-photo-sharing" },
@@ -81,15 +81,19 @@ export function SiteFooter() {
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-6">
           <div className="lg:col-span-1">
             <Link href="/" className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-brand-surface text-xl text-brand-surface-foreground">
-                e
-              </div>
+              <img
+                src="/snap2snap-logo.svg"
+                alt="Snap2Snap logo"
+                width={40}
+                height={40}
+                className="h-10 w-10 rounded-2xl"
+              />
               <div className="text-base font-bold tracking-tight text-foreground">
-                Event Photo
+                Snap2Snap
               </div>
             </Link>
             <p className="mt-4 max-w-xs text-sm leading-6 text-muted-foreground">
-              Every moment, together. Collect photos and videos from your
+              Every snap, shared. Collect photos and videos from your
               guests with one link.
             </p>
           </div>
@@ -116,8 +120,8 @@ export function SiteFooter() {
         </div>
 
         <div className="mt-10 flex flex-col gap-3 border-t border-border pt-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-          <span>© {new Date().getFullYear()} Event Photo</span>
-          <span>Made for the moments you don&apos;t want to miss.</span>
+          <span>© {new Date().getFullYear()} Snap2Snap</span>
+          <span>Every snap, shared.</span>
         </div>
       </div>
     </footer>

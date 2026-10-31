@@ -4,9 +4,9 @@ import { SiteFooter } from "@/components/site-footer";
 import { WallOfLove } from "@/components/wall-of-love";
 
 export const metadata: Metadata = {
-  title: "Wall of Love — Event Photo",
+  title: "Wall of Love — Snap2Snap",
   description:
-    "Real reviews from hosts who used Event Photo to collect guest photos and videos at their events.",
+    "Real reviews from hosts who used Snap2Snap to collect guest photos and videos at their events.",
 };
 
 export default function StoriesPage() {

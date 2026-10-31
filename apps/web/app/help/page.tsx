@@ -5,8 +5,8 @@ import { HelpFooter } from "@/components/help/help-footer";
 import { helpCategories, countArticles } from "@/lib/help-center-data";
 
 export const metadata: Metadata = {
-  title: "Help Center — Event Photo",
-  description: "Guides, tutorials, and answers for using Event Photo.",
+  title: "Help Center — Snap2Snap",
+  description: "Guides, tutorials, and answers for using Snap2Snap.",
 };
 
 export default function HelpCenterPage() {
