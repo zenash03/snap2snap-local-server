@@ -212,7 +212,7 @@ export default function QrCodeForPhotoSharingPage() {
         {
           question: "What if an inappropriate photo is shared?",
           answer:
-            "Premium and Pro plans include moderation, so uploads wait for your approval before appearing in the gallery.",
+            "Uploads appear in the gallery as soon as they finish. You can delete any photo or video afterward from Photos & Videos.",
         },
       ]}
     />

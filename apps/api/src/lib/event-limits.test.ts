@@ -92,13 +92,13 @@ describe("getMaxMediaCount", () => {
 });
 
 describe("getInitialMediaStatus", () => {
-  it("approves uploads when moderation is off", () => {
+  it("approves uploads immediately", () => {
     expect(getInitialMediaStatus(event())).toBe("approved");
-  });
-
-  it("holds uploads as pending when moderation is on", () => {
     expect(
       getInitialMediaStatus(event({ plan: "premium", paymentStatus: "paid" }))
-    ).toBe("pending");
+    ).toBe("approved");
+    expect(
+      getInitialMediaStatus(event({ plan: "pro", paymentStatus: "paid" }))
+    ).toBe("approved");
   });
 });

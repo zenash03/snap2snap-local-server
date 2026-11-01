@@ -186,12 +186,12 @@ export const useCases: UseCase[] = [
     subheadline:
       "Company parties, launches, and offsites — captured by everyone who's there.",
     description:
-      "Display the QR code on screens or badges and let attendees contribute throughout the event, with optional moderation before anything goes public.",
+      "Display the QR code on screens or badges and let attendees contribute throughout the event. New uploads appear in the gallery right away.",
     accent: "#e3d9ff",
     features: [
       {
-        title: "Moderation built in",
-        text: "Review uploads before they appear in the shared gallery.",
+        title: "Live as they upload",
+        text: "New photos and videos appear in the shared gallery as soon as they finish uploading.",
       },
       {
         title: "Branded gallery",
@@ -215,8 +215,8 @@ export const useCases: UseCase[] = [
       },
       {
         icon: ShieldCheck,
-        title: "Review uploads before they're public",
-        text: "Turn on moderation so nothing appears without your approval.",
+        title: "Photos go live immediately",
+        text: "New uploads are approved automatically. Delete anything that should not stay in the album.",
       },
       {
         icon: Download,

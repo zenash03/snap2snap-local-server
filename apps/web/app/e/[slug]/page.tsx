@@ -57,7 +57,6 @@ type PublicEvent = {
 
   coverLayout: "banner" | "card";
   coverOverlay: "none" | "gradient";
-  moderationEnabled?: boolean;
   likesEnabled?: boolean;
 };
 
@@ -736,7 +735,6 @@ export default function GuestEventPage() {
         uploadsEnabled={event.uploadsEnabled}
         povEnabled={event.povEnabled}
         povMaxPerGuest={event.povMaxPerGuest}
-        moderationEnabled={Boolean(event.moderationEnabled)}
         light={isLightAlbum}
         onUploaded={() => {
           setMyUploadsRefreshKey((key) => key + 1);

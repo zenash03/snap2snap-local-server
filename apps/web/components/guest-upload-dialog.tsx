@@ -45,7 +45,6 @@ type GuestUploadDialogProps = {
   uploadsEnabled: boolean;
   povEnabled: boolean;
   povMaxPerGuest: number;
-  moderationEnabled: boolean;
   light: boolean;
   /** Called after at least one file finished uploading. */
   onUploaded: () => void;
@@ -87,7 +86,6 @@ export function GuestUploadDialog({
   uploadsEnabled,
   povEnabled,
   povMaxPerGuest,
-  moderationEnabled,
   light,
   onUploaded,
 }: GuestUploadDialogProps) {
@@ -276,11 +274,7 @@ export function GuestUploadDialog({
     }
 
     if (failed === 0) {
-      setSuccess(
-        moderationEnabled
-          ? "Uploaded. Your files will appear once the organizer approves them."
-          : "Uploaded. Your files are now in the album."
-      );
+      setSuccess("Uploaded. Your files are now in the album.");
     } else {
       setNotice(
         doneIds.size > 0

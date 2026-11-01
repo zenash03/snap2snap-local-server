@@ -77,6 +77,6 @@ export function getMaxMediaCount(event: EventRow) {
   return getEventPlan(event).maxMediaCount;
 }
 
-export function getInitialMediaStatus(event: EventRow): "pending" | "approved" {
-  return canUseFeature(event, "moderation") ? "pending" : "approved";
+export function getInitialMediaStatus(_event: EventRow): "approved" {
+  return "approved";
 }

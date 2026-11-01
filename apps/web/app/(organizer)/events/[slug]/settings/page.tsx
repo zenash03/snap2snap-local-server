@@ -775,9 +775,10 @@ export default function EventSettingsPage() {
           </CardHeader>
           <CardContent className="space-y-4 text-sm text-muted-foreground">
             <p>
-              Premium and Pro hold guest uploads for review. Open Photos & Videos
-              to approve or reject the queue. After a refund, leftover pending
-              items stay hidden from guests until you approve or reject them.
+              Guest uploads appear in the gallery right away. You can still
+              delete anything that should not be there from Photos & Videos.
+              Older items already waiting for review stay hidden until you
+              approve or reject them.
             </p>
             <Link
               href={`/events/${slug}/media`}

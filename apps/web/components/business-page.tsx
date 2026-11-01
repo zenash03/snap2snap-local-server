@@ -33,7 +33,7 @@ const businessTabs: BusinessTab[] = [
     label: "Corporate",
     heading: "For corporate teams",
     description:
-      "Set up a branded gallery for every offsite, launch, or company party. Turn on moderation so nothing goes live without approval, then hand the finished album to your internal comms team.",
+      "Set up a branded gallery for every offsite, launch, or company party. Uploads appear as soon as guests share them, and you can remove anything that should not stay before you hand the album to your internal comms team.",
     quote:
       "We use it for every company event now — it's the easiest way to collect photos from a room of 300 people.",
     quoteName: "Internal events lead",

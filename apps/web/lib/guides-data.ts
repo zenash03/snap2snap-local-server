@@ -19,35 +19,35 @@ export const guides: Guide[] = [
     title: "Setting up moderation for a wedding gallery",
     category: "Moderation",
     excerpt:
-      "How to turn on review-before-publish so every upload gets a quick check before it appears for guests.",
+      "New guest uploads appear in the gallery immediately. You can still remove anything that should not stay.",
     readTime: "4 min read",
     sections: [
       {
         id: "how-it-works",
-        title: "How moderation works",
+        title: "How uploads appear",
         paragraphs: [
-          "Moderation holds every guest upload in a review queue until you approve it, instead of publishing straight to the gallery. It is available on Premium and Pro events.",
+          "New photos and videos are approved as soon as the upload finishes and show up in the shared gallery. There is no review queue for new uploads.",
         ],
       },
       {
         id: "turning-it-on",
-        title: "Turning it on",
+        title: "Removing an upload",
         paragraphs: [
-          "Premium and Pro include moderation automatically. Open Photos & Videos to review the pending queue. After a refund, leftover pending items stay hidden from guests until you approve or reject them.",
+          "Open Photos & Videos and delete any item that should not stay in the album. Older items already waiting for review stay hidden until you approve or reject them.",
         ],
       },
       {
         id: "reviewing-uploads",
-        title: "Reviewing uploads",
+        title: "Rejected uploads",
         paragraphs: [
-          "Each pending item shows the guest name (if provided) and lets you approve or reject it individually. Rejected uploads never appear in the public gallery or slideshow.",
+          "Rejected uploads never appear in the public gallery or slideshow.",
         ],
       },
       {
         id: "wedding-tips",
         title: "Tips for weddings",
         paragraphs: [
-          "For a wedding, a good habit is checking the queue once in the morning and once in the evening rather than constantly — guests can keep uploading either way, they just will not see new items appear until you review them if moderation is on.",
+          "Guests see new photos as soon as they upload. Check the album when you can and delete anything that should not be shared.",
         ],
       },
     ],

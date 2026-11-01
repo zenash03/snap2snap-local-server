@@ -72,11 +72,10 @@ export const helpCategories: HelpCategory[] = [
           {
             slug: "inappropriate-photo",
             title: "What if an inappropriate photo is shared?",
-            subtitle: "How moderation works if you need it.",
+            subtitle: "Removing a photo that should not be there.",
             date: "2026-05-24",
             body: [
-              "Premium and Pro plans include moderation: every upload is held for your approval before it appears in the shared gallery, so you can decline anything that shouldn't be there.",
-              "On the Free plan, you can remove any individual photo or video from the gallery at any time after it's uploaded.",
+              "Guest uploads appear in the shared gallery right away. You can remove any individual photo or video from Photos & Videos at any time after it is uploaded.",
             ],
           },
           {
@@ -188,11 +187,11 @@ export const helpCategories: HelpCategory[] = [
           },
           {
             slug: "approve-uploads",
-            title: "How do I approve guest uploads before they appear in the album?",
-            subtitle: "Turning on moderation.",
+            title: "Do guest uploads need approval before they appear?",
+            subtitle: "Uploads go live immediately.",
             date: "2026-04-18",
             body: [
-              "Premium and Pro events hold every upload in a review queue. Open Photos & Videos to approve or decline items. After a refund, leftover pending items stay hidden from guests until you review them.",
+              "No. New photos and videos are approved as soon as they finish uploading and show up in the album. You can still delete an item from Photos & Videos if it should not stay in the gallery. Older items already waiting for review stay hidden until you approve or reject them.",
             ],
           },
         ],
