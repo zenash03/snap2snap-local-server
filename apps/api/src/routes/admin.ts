@@ -12,6 +12,7 @@ import {
   platformSettings,
   pricingPlanFeatures,
   pricingPlans,
+  systemLogs,
 } from "@app/shared/schema";
 import { EVENT_LIMITS, type EventPlan } from "../lib/event-limits.js";
 import { getSignedReadUrl } from "../lib/r2.js";
@@ -20,6 +21,7 @@ import {
   adminEventsQuerySchema,
   adminOrganizersQuerySchema,
   adminStatsQuerySchema,
+  adminSystemLogsQuerySchema,
   createPricingPlanSchema,
   updateAdminEventPlanSchema,
   updatePlatformSettingsSchema,
@@ -898,4 +900,39 @@ export const adminRoutes = new Hono()
 
       return c.json({ settings });
     }
-  );
+  )
+  .get("/system-logs", zValidator("query", adminSystemLogsQuerySchema), async (c) => {
+    const auth = await requireAdmin(c);
+    if (!auth.ok) return auth.error;
+
+    const { limit, offset, level, category } = c.req.valid("query");
+    const filters = [
+      level ? eq(systemLogs.level, level) : undefined,
+      category ? eq(systemLogs.category, category) : undefined,
+    ].filter((item) => item !== undefined);
+    const where = filters.length > 0 ? and(...filters) : sql`true`;
+
+    const [totalRow] = await db.select({ count: count() }).from(systemLogs).where(where);
+
+    const rows = await db
+      .select()
+      .from(systemLogs)
+      .where(where)
+      .orderBy(desc(systemLogs.createdAt))
+      .limit(limit)
+      .offset(offset);
+
+    return c.json({
+      total: asNumber(totalRow?.count),
+      logs: rows.map((row) => ({
+        id: row.id,
+        level: row.level,
+        category: row.category,
+        message: row.message,
+        metadata: row.metadata,
+        eventSlug: row.eventSlug,
+        clientIp: row.clientIp,
+        createdAt: row.createdAt?.toISOString(),
+      })),
+    });
+  });

@@ -251,3 +251,24 @@ export const guideComments = pgTable("guide_comments", {
     .defaultNow()
     .notNull(),
 });
+
+export const systemLogLevelEnum = pgEnum("system_log_level", [
+  "error",
+  "warn",
+  "info",
+]);
+
+export type SystemLogLevel = (typeof systemLogLevelEnum.enumValues)[number];
+
+export const systemLogs = pgTable("system_logs", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  level: systemLogLevelEnum("level").notNull(),
+  category: text("category").notNull(),
+  message: text("message").notNull(),
+  metadata: text("metadata"),
+  eventSlug: text("event_slug"),
+  clientIp: text("client_ip"),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});

@@ -8,6 +8,7 @@ import {
   CreditCard,
   LayoutDashboard,
   LogOut,
+  ScrollText,
   Settings,
   Users,
 } from "lucide-react";
@@ -23,6 +24,7 @@ const links = [
   { href: "/admin/organizers", label: "Organizers", icon: Users },
   { href: "/admin/events", label: "Events", icon: CalendarDays },
   { href: "/admin/plans", label: "Plans", icon: CreditCard },
+  { href: "/admin/logs", label: "System logs", icon: ScrollText },
   { href: "/admin/settings", label: "Settings", icon: Settings },
 ];
 

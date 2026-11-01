@@ -7,7 +7,8 @@ import {
   VideoCameraIcon,
   XIcon,
 } from "@phosphor-icons/react";
-import { apiFetch, showErrorAlert } from "@/lib/api";
+import { showErrorAlert, ApiError } from "@/lib/api";
+import { apiFetchWithRetry, reportClientLog } from "@/lib/api-fetch-retry";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -177,27 +178,61 @@ export function GuestUploadDialog({
     const { file } = item;
     const contentType = file.type || "application/octet-stream";
 
-    const presign = await apiFetch(`/e/${slug}/upload-url`, {
-      method: "POST",
-      body: JSON.stringify({ contentType, fileSize: file.size }),
-    });
-    const { uploadUrl, key } = presign as { uploadUrl: string; key: string };
+    let presign: { uploadUrl: string; key: string };
+    try {
+      presign = await apiFetchWithRetry(`/e/${slug}/upload-url`, {
+        method: "POST",
+        body: JSON.stringify({ contentType, fileSize: file.size }),
+      });
+    } catch (err) {
+      reportClientLog({
+        category: "guest_upload",
+        eventSlug: slug,
+        step: "presign",
+        statusCode: err instanceof ApiError ? err.status : undefined,
+        message: err instanceof Error ? err.message : "Presign failed",
+      });
+      throw err;
+    }
 
-    await putWithProgress(uploadUrl, file, contentType, (progress) =>
-      patch(item.id, { progress, status: "uploading" })
-    );
+    const { uploadUrl, key } = presign;
 
-    await apiFetch(`/e/${slug}/media`, {
-      method: "POST",
-      body: JSON.stringify({
-        key,
-        contentType,
-        fileSize: file.size,
-        guestName: guestName || undefined,
-        guestId: guestId || undefined,
-        caption: item.caption || undefined,
-      }),
-    });
+    try {
+      await putWithProgress(uploadUrl, file, contentType, (progress) =>
+        patch(item.id, { progress, status: "uploading" })
+      );
+    } catch (err) {
+      reportClientLog({
+        category: "guest_upload",
+        eventSlug: slug,
+        step: "storage",
+        message: err instanceof Error ? err.message : "Storage upload failed",
+      });
+      throw err;
+    }
+
+    try {
+      await apiFetchWithRetry(`/e/${slug}/media`, {
+        method: "POST",
+        body: JSON.stringify({
+          key,
+          contentType,
+          fileSize: file.size,
+          guestName: guestName || undefined,
+          guestId: guestId || undefined,
+          caption: item.caption || undefined,
+        }),
+      });
+    } catch (err) {
+      reportClientLog({
+        category: "guest_upload",
+        eventSlug: slug,
+        step: "register",
+        statusCode: err instanceof ApiError ? err.status : undefined,
+        message: err instanceof Error ? err.message : "Register media failed",
+      });
+      throw err;
+    }
   };
 
   const handleUpload = async () => {

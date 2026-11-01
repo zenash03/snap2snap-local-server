@@ -219,3 +219,18 @@ export const createTestimonialSchema = z.object({
   quote: z.string().trim().min(1).max(2000),
   photoKey: z.string().min(1).max(300).optional(),
 });
+
+export const clientLogSchema = z.object({
+  category: z.enum(["guest_upload"]),
+  message: z.string().trim().min(1).max(500),
+  eventSlug: z.string().trim().min(1).max(120).optional(),
+  statusCode: z.number().int().min(400).max(599).optional(),
+  step: z.enum(["presign", "storage", "register"]).optional(),
+});
+
+export const adminSystemLogsQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  offset: z.coerce.number().int().min(0).default(0),
+  level: z.enum(["error", "warn", "info"]).optional(),
+  category: z.string().trim().min(1).max(80).optional(),
+});

@@ -1,5 +1,4 @@
 import { Hono } from "hono";
-import type { Context } from "hono";
 import { GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { count, desc, eq } from "drizzle-orm";
@@ -18,24 +17,26 @@ import {
 import {
   createGuideCommentSchema,
   createTestimonialSchema,
+  clientLogSchema,
   guideSlugParamSchema,
   testimonialPhotoUploadSchema,
 } from "@app/shared/validators";
 import { r2, R2_BUCKET, getSignedUploadUrl } from "../lib/r2.js";
-
-function clientIp(c: Context) {
-  const forwarded = c.req.header("x-forwarded-for");
-  if (forwarded) {
-    return forwarded.split(",")[0]?.trim() ?? "unknown";
-  }
-  return c.req.header("x-real-ip") ?? "unknown";
-}
+import { clientIp } from "../lib/client-ip.js";
+import { recordSystemLog } from "../lib/system-log.js";
 
 const commentRateLimiter = rateLimiter({
   windowMs: 60 * 1000,
   limit: 5,
   standardHeaders: "draft-6",
   keyGenerator: clientIp,
+});
+
+const clientLogRateLimiter = rateLimiter({
+  windowMs: 60 * 1000,
+  limit: 20,
+  standardHeaders: "draft-6",
+  keyGenerator: (c) => `client-log:${clientIp(c)}`,
 });
 
 const reviewRateLimiter = rateLimiter({
@@ -118,6 +119,29 @@ export const publicRoutes = new Hono()
     );
 
     return c.json({ testimonials: items });
+  })
+
+  .post("/client-logs", clientLogRateLimiter, async (c) => {
+    const body = await c.req.json().catch(() => null);
+    const parsed = clientLogSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json({ error: "Invalid log payload" }, 400);
+    }
+
+    const ip = clientIp(c);
+    const { category, message, eventSlug, statusCode, step } = parsed.data;
+
+    recordSystemLog({
+      level: "error",
+      category,
+      message,
+      eventSlug,
+      clientIp: ip,
+      metadata: { statusCode, step, source: "client" },
+    });
+    console.error("[client_log]", { ip, eventSlug, message, statusCode, step });
+
+    return c.json({ ok: true }, 201);
   })
 
   .post("/testimonials/upload-url", reviewRateLimiter, async (c) => {

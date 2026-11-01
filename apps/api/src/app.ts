@@ -1,6 +1,5 @@
 import "./load-env.js";
 import { Hono } from "hono";
-import type { Context } from "hono";
 import { cors } from "hono/cors";
 import { authRoutes } from "./routes/auth.js";
 import {
@@ -16,21 +15,38 @@ import { whopWebhookRoutes } from "./routes/whop-webhook.js";
 import { dashboardRoutes } from "./routes/dashboard.js";
 import { publicRoutes } from "./routes/public.js";
 import { adminRoutes } from "./routes/admin.js";
+import { clientIp } from "./lib/client-ip.js";
+import { recordSystemLog } from "./lib/system-log.js";
 
-function clientIp(c: Context) {
-  const forwarded = c.req.header("x-forwarded-for");
-  if (forwarded) {
-    return forwarded.split(",")[0]?.trim() ?? "unknown";
-  }
-  return c.req.header("x-real-ip") ?? "unknown";
-}
+/** Two POSTs per file (presign + register). 60/min ≈ 30 files/min per client IP. */
+const GUEST_UPLOAD_POSTS_PER_MINUTE = 60;
 
 const uploadRateLimiter = rateLimiter({
   windowMs: 60 * 1000,
-  limit: 20,
+  limit: GUEST_UPLOAD_POSTS_PER_MINUTE,
   standardHeaders: "draft-6",
-  keyGenerator: clientIp,
+  keyGenerator: (c) => `guest-upload:${clientIp(c)}`,
   skip: (c) => c.req.method !== "POST",
+  handler: (c) => {
+    const ip = clientIp(c);
+    const slug = c.req.param("slug");
+    const path = c.req.path;
+
+    recordSystemLog({
+      level: "warn",
+      category: "upload_rate_limit",
+      message: "Guest upload API rate limit exceeded",
+      clientIp: ip,
+      eventSlug: slug,
+      metadata: { path, limitPerMinute: GUEST_UPLOAD_POSTS_PER_MINUTE },
+    });
+    console.warn("[upload_rate_limit]", { ip, slug, path });
+
+    return c.json(
+      { error: "Too many upload requests. Please wait a moment and try again." },
+      429
+    );
+  },
 });
 
 function corsOrigin() {
@@ -51,6 +67,13 @@ app.use(
 
 app.onError((err, c) => {
   console.error(err);
+  recordSystemLog({
+    level: "error",
+    category: "api_unhandled",
+    message: err instanceof Error ? err.message : "Internal server error",
+    clientIp: clientIp(c),
+    metadata: { path: c.req.path, method: c.req.method },
+  });
   return c.json(
     { error: err instanceof Error ? err.message : "Internal server error" },
     500
