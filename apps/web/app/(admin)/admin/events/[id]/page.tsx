@@ -12,8 +12,14 @@ import {
   reportApiError,
   showSuccessToast,
 } from "@/lib/api";
-import { formatGib, formatWhen, organizerLabel } from "@/lib/admin-format";
+import { formatStorageSize, formatWhen, organizerLabel } from "@/lib/admin-format";
 import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { LoadingIndicator } from "@/components/loading-indicator";
 import { useAdminDetailLoad } from "@/lib/use-admin-list-load";
@@ -72,6 +78,7 @@ export default function AdminEventDetailPage() {
   const [qrDialogOpen, setQrDialogOpen] = useState(false);
   const [downloadingQr, setDownloadingQr] = useState(false);
   const [copied, setCopied] = useState<"album" | "show" | null>(null);
+  const [preview, setPreview] = useState<MediaItem | null>(null);
   const baseWebUrl = useBaseWebUrl();
 
   const onSuccess = useCallback((result: EventDetail) => {
@@ -195,7 +202,7 @@ export default function AdminEventDetailPage() {
           <Info label="Organizer" value={organizerLabel(event.organizerName, event.organizerEmail)} />
           <Info label="Uploads" value={`${usage.mediaCount} / ${event.maxMediaCount}`} />
           <Info label="Guests uploading" value={String(usage.contributorCount)} />
-          <Info label="Storage" value={formatGib(usage.bytes)} />
+          <Info label="Storage" value={formatStorageSize(usage.bytes)} />
           <Info label="Photos" value={String(usage.photoCount)} />
           <Info label="Videos" value={String(usage.videoCount)} />
           <Info label="Payment" value={event.paymentStatus[0].toUpperCase() + event.paymentStatus.slice(1)} />
@@ -316,9 +323,23 @@ export default function AdminEventDetailPage() {
             {detail.media.map((item) => (
               <li key={item.id} className="overflow-hidden rounded-lg border">
                 {item.url && item.type === "photo" ? (
-                  <img src={item.url} alt={item.caption || item.guestName || "Upload"} className="aspect-square w-full object-cover" />
+                  <button
+                    type="button"
+                    className="block w-full cursor-zoom-in"
+                    aria-label={`View photo from ${item.guestName || "guest"}`}
+                    onClick={() => setPreview(item)}
+                  >
+                    <img src={item.url} alt={item.caption || item.guestName || "Upload"} className="aspect-square w-full object-cover" />
+                  </button>
                 ) : item.url ? (
-                  <video src={item.url} className="aspect-square w-full object-cover" controls />
+                  <button
+                    type="button"
+                    className="block w-full cursor-zoom-in"
+                    aria-label={`View video from ${item.guestName || "guest"}`}
+                    onClick={() => setPreview(item)}
+                  >
+                    <video src={item.url} className="pointer-events-none aspect-square w-full object-cover" muted />
+                  </button>
                 ) : (
                   <div className="flex aspect-square items-center justify-center text-xs text-muted-foreground">
                     No preview
@@ -327,7 +348,7 @@ export default function AdminEventDetailPage() {
                 <div className="space-y-0.5 px-2 py-2 text-xs">
                   <p className="truncate font-medium">{item.guestName || "Guest"}</p>
                   <p className="text-muted-foreground">
-                    {item.type} · {formatGib(item.fileSize)} · {item.status}
+                    {item.type} · {formatStorageSize(item.fileSize)} · {item.status}
                   </p>
                 </div>
               </li>
@@ -355,6 +376,35 @@ export default function AdminEventDetailPage() {
           </div>
         ) : null}
       </section>
+
+      <Dialog open={Boolean(preview)} onOpenChange={(open) => !open && setPreview(null)}>
+        <DialogContent className="max-h-[92vh] w-[min(96vw,960px)] max-w-[min(96vw,960px)] gap-3 overflow-y-auto sm:max-w-[min(96vw,960px)]">
+          <DialogHeader>
+            <DialogTitle>{preview?.guestName || "Upload"}</DialogTitle>
+          </DialogHeader>
+          {preview?.url ? (
+            <div className="flex max-h-[72vh] items-center justify-center overflow-hidden rounded-lg bg-black">
+              {preview.type === "photo" ? (
+                <img
+                  src={preview.url}
+                  alt={preview.caption || preview.guestName || "Upload"}
+                  className="max-h-[72vh] max-w-full object-contain"
+                />
+              ) : (
+                <video src={preview.url} controls className="max-h-[72vh] max-w-full" />
+              )}
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">No preview available.</p>
+          )}
+          {preview ? (
+            <p className="text-sm text-muted-foreground">
+              {preview.type} · {formatStorageSize(preview.fileSize)} · {preview.status}
+              {preview.caption ? ` · ${preview.caption}` : ""}
+            </p>
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -374,11 +374,11 @@ export function GuestUploadDialog({
                 <Button
                   type="button"
                   variant="outline"
-                  className={cn("h-14 w-full rounded-2xl border text-base font-semibold", t.tileBtn)}
+                  className={cn("h-12 w-full rounded-2xl border text-sm font-semibold sm:h-14 sm:text-base", t.tileBtn)}
                   disabled={uploading || queueFull}
                   onClick={() => inputRef.current?.click()}
                 >
-                  <ImagesIcon weight="bold" className="size-5" />
+                  <ImagesIcon weight="bold" className="size-4 sm:size-5" />
                   Choose from library
                 </Button>
                 <input

@@ -5,11 +5,23 @@ export function formatCents(cents: number) {
   }).format(cents / 100);
 }
 
-export function formatGib(bytes: number) {
-  const gib = bytes / 1024 ** 3;
-  if (gib === 0) return "0 GiB";
-  const digits = gib >= 10 ? 1 : gib >= 0.01 ? 2 : 4;
-  return `${gib.toFixed(digits)} GiB`;
+function trimAmount(value: string) {
+  return value.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
+}
+
+export function formatStorageSize(bytes: number) {
+  const value = Number(bytes);
+  if (!Number.isFinite(value) || value <= 0) return "0 MB";
+
+  const mb = value / (1024 * 1024);
+  if (mb > 1024) {
+    const gb = mb / 1024;
+    const digits = gb >= 10 ? 1 : 2;
+    return `${trimAmount(gb.toFixed(digits))} GB`;
+  }
+
+  const digits = mb >= 100 ? 0 : mb >= 10 ? 1 : mb >= 0.01 ? 2 : 3;
+  return `${trimAmount(mb.toFixed(digits))} MB`;
 }
 
 export function formatWhen(value: string) {

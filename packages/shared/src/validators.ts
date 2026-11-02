@@ -137,11 +137,17 @@ const adminStatsIsoDate = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
 
+const adminStatsTime = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:mm");
+
 export const adminStatsQuerySchema = z
   .object({
     range: z.enum(["7d", "30d", "365d"]).optional(),
     from: adminStatsIsoDate.optional(),
     to: adminStatsIsoDate.optional(),
+    fromTime: adminStatsTime.optional(),
+    toTime: adminStatsTime.optional(),
   })
   .superRefine((query, ctx) => {
     const hasFrom = Boolean(query.from);
@@ -157,6 +163,19 @@ export const adminStatsQuerySchema = z
       ctx.addIssue({
         code: "custom",
         message: "from must be on or before to.",
+      });
+    }
+    if (
+      query.from &&
+      query.to &&
+      query.from === query.to &&
+      query.fromTime &&
+      query.toTime &&
+      query.fromTime > query.toTime
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Start time must be before end time.",
       });
     }
   });

@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
-import { formatGib, formatWhen, organizerLabel } from "@/lib/admin-format";
+import { formatStorageSize, formatWhen, organizerLabel } from "@/lib/admin-format";
 import {
   AdminDataTable,
   paymentClass,
@@ -115,8 +115,8 @@ export default function AdminEventsPage() {
       header: "Storage",
       hideOnMobile: true,
       sortValue: (row) => row.bytes,
-      exportValue: (row) => formatGib(row.bytes),
-      cell: (row) => formatGib(row.bytes),
+      exportValue: (row) => formatStorageSize(row.bytes),
+      cell: (row) => formatStorageSize(row.bytes),
     },
     {
       key: "guests",

@@ -81,10 +81,10 @@ export function GuestMyUploadsDialog({
         variant="outline"
         aria-label="My uploads"
         title="My uploads"
-        className={cn("size-14 shrink-0 rounded-2xl border p-0", t.tileBtn)}
+        className={cn("size-12 shrink-0 rounded-2xl border p-0 sm:size-14", t.tileBtn)}
         onClick={() => setOpen(true)}
       >
-        <ImagesIcon weight="bold" className="size-6" />
+        <ImagesIcon weight="bold" className="size-5 sm:size-6" />
       </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>

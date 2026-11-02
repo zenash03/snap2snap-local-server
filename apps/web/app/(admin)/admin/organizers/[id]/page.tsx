@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useAdminDetailLoad } from "@/lib/use-admin-list-load";
-import { formatGib, formatWhen, organizerLabel } from "@/lib/admin-format";
+import { formatStorageSize, formatWhen, organizerLabel } from "@/lib/admin-format";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
@@ -124,8 +124,8 @@ export default function AdminOrganizerDetailPage() {
       key: "storage",
       header: "Storage",
       sortValue: (row) => row.bytes,
-      exportValue: (row) => formatGib(row.bytes),
-      cell: (row) => formatGib(row.bytes),
+      exportValue: (row) => formatStorageSize(row.bytes),
+      cell: (row) => formatStorageSize(row.bytes),
     },
     {
       key: "guests",
@@ -154,7 +154,7 @@ export default function AdminOrganizerDetailPage() {
         title={detail ? organizerLabel(detail.organizer.name, detail.organizer.email) : "Organizer"}
         description={
           detail
-            ? `${detail.organizer.email} · ${detail.usage.eventCount} events · ${mediaTotal} uploads · ${formatGib(detail.usage.bytes)} used`
+            ? `${detail.organizer.email} · ${detail.usage.eventCount} events · ${mediaTotal} uploads · ${formatStorageSize(detail.usage.bytes)} used`
             : "Events created by this organizer."
         }
         search={query}

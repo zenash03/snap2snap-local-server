@@ -128,14 +128,32 @@ function rangeStart(range: AdminRange) {
   return start;
 }
 
+function clockOn(date: Date, time: string | undefined, edge: "start" | "end") {
+  const next = new Date(date);
+  const match = time?.match(/^(\d{2}):(\d{2})$/);
+  if (!match) {
+    if (edge === "start") next.setUTCHours(0, 0, 0, 0);
+    else next.setUTCHours(23, 59, 59, 999);
+    return next;
+  }
+
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (edge === "start") next.setUTCHours(hours, minutes, 0, 0);
+  else next.setUTCHours(hours, minutes, 59, 999);
+  return next;
+}
+
 function resolveStatsWindow(query: {
   range?: AdminRange;
   from?: string;
   to?: string;
+  fromTime?: string;
+  toTime?: string;
 }): StatsWindow {
   if (query.from && query.to) {
-    const start = parseUtcDate(query.from);
-    const end = endOfUtcDay(parseUtcDate(query.to));
+    const start = clockOn(parseUtcDate(query.from), query.fromTime, "start");
+    const end = clockOn(parseUtcDate(query.to), query.toTime, "end");
     const dayCount =
       Math.floor((end.getTime() - start.getTime()) / 86_400_000) + 1;
     const bucket: StatsBucket = dayCount > 31 ? "month" : "day";

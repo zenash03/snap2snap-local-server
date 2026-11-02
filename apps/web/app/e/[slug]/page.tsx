@@ -551,11 +551,11 @@ export default function GuestEventPage() {
         <div className="flex items-center gap-2">
           <Button
             type="button"
-            className={cn("h-14 flex-1 rounded-2xl text-base font-bold", t.cta)}
+            className={cn("h-12 flex-1 rounded-2xl text-sm font-bold sm:h-14 sm:text-base", t.cta)}
             onClick={() => setUploadPanelOpen(true)}
             disabled={!event.uploadsEnabled}
           >
-            <PlusIcon weight="bold" className="size-5" />
+            <PlusIcon weight="bold" className="size-4 sm:size-5" />
             Add photos
           </Button>
 
@@ -565,10 +565,10 @@ export default function GuestEventPage() {
               variant="outline"
               aria-label="Slideshow"
               title="Slideshow"
-              className={cn("size-14 shrink-0 rounded-2xl border p-0", t.tileBtn)}
+              className={cn("size-12 shrink-0 rounded-2xl border p-0 sm:size-14", t.tileBtn)}
               onClick={() => openSlideshow()}
             >
-              <PlayIcon weight="fill" className="size-6" />
+              <PlayIcon weight="fill" className="size-5 sm:size-6" />
             </Button>
           )}
 
@@ -587,13 +587,13 @@ export default function GuestEventPage() {
               variant="outline"
               aria-label="Refresh"
               title="Refresh"
-              className={cn("size-14 shrink-0 rounded-2xl border p-0", t.tileBtn)}
+              className={cn("size-12 shrink-0 rounded-2xl border p-0 sm:size-14", t.tileBtn)}
               onClick={() => loadMedia(true)}
               disabled={loadingMedia}
             >
               <ArrowsClockwiseIcon
                 weight="bold"
-                className={cn("size-6", loadingMedia && "animate-spin")}
+                className={cn("size-5 sm:size-6", loadingMedia && "animate-spin")}
               />
             </Button>
           )}
@@ -604,11 +604,11 @@ export default function GuestEventPage() {
                 aria-label="Filter"
                 title="Filter"
                 className={cn(
-                  "inline-flex size-14 shrink-0 items-center justify-center rounded-2xl border p-0 outline-none",
+                  "inline-flex size-12 shrink-0 items-center justify-center rounded-2xl border p-0 outline-none sm:size-14",
                   t.tileBtn
                 )}
               >
-                <FunnelSimpleIcon weight="bold" className="size-6" />
+                <FunnelSimpleIcon weight="bold" className="size-5 sm:size-6" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="min-w-44 rounded-xl p-1">
                 {galleryFilters.map((option) => (

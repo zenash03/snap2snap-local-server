@@ -154,11 +154,11 @@ export function GuestCameraCapture({
       {!live && (
         <Button
           type="button"
-          className="h-14 w-full rounded-2xl bg-primary text-base font-semibold text-primary-foreground hover:bg-primary/90"
+          className="h-12 w-full rounded-2xl bg-primary text-sm font-semibold text-primary-foreground hover:bg-primary/90 sm:h-14 sm:text-base"
           disabled={disabled || starting}
           onClick={() => start(facing)}
         >
-          <CameraIcon weight="bold" className="size-5" />
+          <CameraIcon weight="bold" className="size-4 sm:size-5" />
           {starting ? "Opening camera…" : "Take a photo"}
         </Button>
       )}

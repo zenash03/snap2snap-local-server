@@ -1,9 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import {
+  CaretLeftIcon,
+  CaretRightIcon,
+  PauseIcon,
+  PlayIcon,
+  XIcon,
+} from "@phosphor-icons/react";
 import { apiFetch, reportApiError } from "@/lib/api";
-import { Button } from "@/components/ui/button";
 
 export type SlideshowMedia = {
   id: string;
@@ -70,6 +76,7 @@ export function EventSlideshowOverlay({
   const [loading, setLoading] = useState(true);
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const [paused, setPaused] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
 
   const loadMedia = useCallback(async () => {
     if (!mediaPath) return;
@@ -108,6 +115,13 @@ export function EventSlideshowOverlay({
   }, [open, paused, media, currentIndex]);
 
   useEffect(() => {
+    const video = videoRef.current;
+    if (!open || !video) return;
+    if (paused) video.pause();
+    else void video.play().catch(() => undefined);
+  }, [open, paused, currentIndex]);
+
+  useEffect(() => {
     if (!open) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -131,84 +145,96 @@ export function EventSlideshowOverlay({
     current &&
     (current.type === "photo" || current.mimeType.startsWith("image/"));
 
+  const showPrevious = () =>
+    setCurrentIndex((i) => (media.length ? (i - 1 + media.length) % media.length : 0));
+  const showNext = () =>
+    setCurrentIndex((i) => (media.length ? (i + 1) % media.length : 0));
+
   const overlay = (
     <div className="fixed inset-0 z-[100] flex flex-col bg-black text-white">
-      <header className="flex flex-wrap items-center justify-between gap-2 bg-black/60 px-3 py-2 text-xs sm:text-sm">
-        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-          <Button
-            variant="outline"
-            size="sm"
-            className="border-gray-500 bg-black/40 text-gray-200 hover:bg-black/60"
-            onClick={onClose}
-          >
-            Close
-          </Button>
-          <span className="truncate font-semibold">
-            {eventName ? `${eventName} slideshow` : "Slideshow"}
+      <header className="flex items-center gap-3 px-3 py-3 text-sm">
+        <button
+          type="button"
+          aria-label="Close slideshow"
+          onClick={onClose}
+          className="inline-flex size-12 shrink-0 items-center justify-center rounded-full text-white hover:bg-white/15 sm:size-14"
+        >
+          <XIcon weight="bold" className="size-7 sm:size-8" />
+        </button>
+        <span className="truncate font-semibold">
+          {eventName ? `${eventName} slideshow` : "Slideshow"}
+        </span>
+        {media.length > 0 && (
+          <span className="text-gray-400">
+            {currentIndex + 1} / {media.length}
           </span>
-          {media.length > 0 && (
-            <span className="text-gray-400">
-              {currentIndex + 1} / {media.length}
-            </span>
-          )}
-        </div>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            className="border-gray-500 bg-black/40 text-gray-200 hover:bg-black/60"
-            onClick={() => setCurrentIndex((i) => (media.length ? (i - 1 + media.length) % media.length : 0))}
-            disabled={media.length === 0}
-          >
-            Prev
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="border-gray-500 bg-black/40 text-gray-200 hover:bg-black/60"
-            onClick={() => setPaused((p) => !p)}
-            disabled={media.length === 0}
-          >
-            {paused ? "Play" : "Pause"}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="border-gray-500 bg-black/40 text-gray-200 hover:bg-black/60"
-            onClick={() => setCurrentIndex((i) => (media.length ? (i + 1) % media.length : 0))}
-            disabled={media.length === 0}
-          >
-            Next
-          </Button>
-        </div>
+        )}
       </header>
 
-      <main className="flex flex-1 items-center justify-center overflow-hidden px-3 py-3 sm:px-6 sm:py-4">
-        {loading ? (
-          <div className="text-sm text-gray-400">Loading slideshow…</div>
-        ) : !current ? (
-          <div className="text-center text-sm text-gray-400">
-            No media yet. Upload photos to start the slideshow.
-          </div>
-        ) : isPhoto ? (
-          <img
-            key={current.id}
-            src={current.url}
-            alt={current.guestName ?? current.caption ?? "Slideshow image"}
-            className="max-h-full max-w-full object-contain"
-          />
-        ) : (
-          <video
-            key={current.id}
-            src={current.url}
-            className="max-h-full max-w-full object-contain"
-            autoPlay={!paused}
-            muted
-            loop
-            playsInline
-            controls={paused}
-          />
+      <main className="relative flex flex-1 items-center justify-center overflow-hidden">
+        {media.length > 0 && (
+          <button
+            type="button"
+            aria-label="Previous"
+            onClick={showPrevious}
+            className="absolute top-1/2 left-2 z-20 inline-flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white hover:bg-black/70 sm:left-4 sm:size-12"
+          >
+            <CaretLeftIcon weight="bold" className="size-6" />
+          </button>
         )}
+        {media.length > 0 && (
+          <button
+            type="button"
+            aria-label="Next"
+            onClick={showNext}
+            className="absolute top-1/2 right-2 z-20 inline-flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white hover:bg-black/70 sm:right-4 sm:size-12"
+          >
+            <CaretRightIcon weight="bold" className="size-6" />
+          </button>
+        )}
+
+        <div className="flex h-full w-full items-center justify-center px-14 sm:px-20">
+          {loading ? (
+            <div className="text-sm text-gray-400">Loading slideshow…</div>
+          ) : !current ? (
+            <div className="text-center text-sm text-gray-400">
+              No media yet. Upload photos to start the slideshow.
+            </div>
+          ) : (
+            <div className="relative flex max-h-full max-w-full items-center justify-center">
+              {isPhoto ? (
+                <img
+                  key={current.id}
+                  src={current.url}
+                  alt={current.guestName ?? current.caption ?? "Slideshow image"}
+                  className="max-h-[calc(100vh-9rem)] max-w-full object-contain"
+                />
+              ) : (
+                <video
+                  key={current.id}
+                  ref={videoRef}
+                  src={current.url}
+                  className="max-h-[calc(100vh-9rem)] max-w-full object-contain"
+                  muted
+                  loop
+                  playsInline
+                />
+              )}
+              <button
+                type="button"
+                aria-label={paused ? "Play" : "Pause"}
+                onClick={() => setPaused((value) => !value)}
+                className="absolute top-1/2 left-1/2 z-20 inline-flex size-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-sm hover:bg-black/70"
+              >
+                {paused ? (
+                  <PlayIcon weight="fill" className="size-7" />
+                ) : (
+                  <PauseIcon weight="fill" className="size-7" />
+                )}
+              </button>
+            </div>
+          )}
+        </div>
       </main>
 
       <footer className="flex flex-wrap items-center justify-between gap-2 bg-black/60 px-3 py-2 text-xs sm:text-sm">
