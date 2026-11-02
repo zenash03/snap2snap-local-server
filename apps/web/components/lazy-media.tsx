@@ -33,18 +33,25 @@ function useNearViewport<T extends Element>() {
 
 function useFallbackSrc(candidates: (string | undefined | null)[]) {
   const sources = candidates.filter((value): value is string => Boolean(value));
+  const sourceKey = sources.join("|");
   const [index, setIndex] = useState(0);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     setIndex(0);
-  }, [sources.join("|")]);
+    setFailed(false);
+  }, [sourceKey]);
 
   const src = sources[index] ?? "";
   const onError = () => {
-    setIndex((current) => (current < sources.length - 1 ? current + 1 : current));
+    if (index < sources.length - 1) {
+      setIndex(index + 1);
+      return;
+    }
+    setFailed(true);
   };
 
-  return { src, onError, exhausted: index >= sources.length - 1 };
+  return { src, onError, failed };
 }
 
 export function LazyImage({
@@ -87,11 +94,11 @@ export function LazyGalleryPhoto({
   const { ref, near } = useNearViewport<HTMLImageElement>();
   const candidates =
     variant === "view" ? [previewUrl, fullUrl] : [thumbnailUrl, previewUrl, fullUrl];
-  const { src, onError, exhausted } = useFallbackSrc(near ? candidates : []);
+  const { src, onError, failed } = useFallbackSrc(near ? candidates : []);
 
   useEffect(() => {
-    if (exhausted && !src) onExhausted?.();
-  }, [exhausted, onExhausted, src]);
+    if (near && failed) onExhausted?.();
+  }, [failed, near, onExhausted]);
 
   return (
     <img
