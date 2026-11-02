@@ -35,6 +35,7 @@ import {
   PlusIcon,
 } from "@phosphor-icons/react";
 import { EventSlideshowOverlay } from "@/components/event-slideshow-overlay";
+import { LazyImage, LazyVideo } from "@/components/lazy-media";
 import { GuestUploadDialog } from "@/components/guest-upload-dialog";
 import { GuestMyUploadsDialog } from "@/components/guest-my-uploads";
 import { getGuestSession, saveGuestSession } from "@/lib/guest-session";
@@ -132,20 +133,16 @@ function MediaTile({
             Preview unavailable
           </span>
         ) : isPhoto ? (
-          <img
+          <LazyImage
             src={item.url}
             alt={label}
-            loading="lazy"
             onError={() => setBroken(true)}
             className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
           />
         ) : (
-          <video
+          <LazyVideo
             src={item.url}
             className="size-full object-cover"
-            muted
-            playsInline
-            preload="metadata"
             onError={() => setBroken(true)}
           />
         )}
@@ -506,7 +503,7 @@ export default function GuestEventPage() {
 
   // ── Step 2: Album ──────────────────────────────────────────────────
   return (
-    <div className={cn("min-h-screen pb-12", t.page)}>
+    <div className={cn("min-h-screen pb-28 sm:pb-12", t.page)}>
       <header className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 pb-3 pt-4 sm:px-6">
         <img src="/snap2snap-logo.svg" alt="Snap2Snap" className="h-8 w-auto" />
         {guestName && (
@@ -551,11 +548,11 @@ export default function GuestEventPage() {
         <div className="flex items-center gap-2">
           <Button
             type="button"
-            className={cn("h-12 flex-1 rounded-2xl text-sm font-bold sm:h-14 sm:text-base", t.cta)}
+            className={cn("hidden h-14 flex-1 rounded-2xl text-base font-bold sm:inline-flex", t.cta)}
             onClick={() => setUploadPanelOpen(true)}
             disabled={!event.uploadsEnabled}
           >
-            <PlusIcon weight="bold" className="size-4 sm:size-5" />
+            <PlusIcon weight="bold" className="size-5" />
             Add photos
           </Button>
 
@@ -725,6 +722,23 @@ export default function GuestEventPage() {
           </>
         )}
       </section>
+
+      <div
+        className={cn(
+          "fixed inset-x-0 bottom-0 z-40 px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md sm:hidden",
+          isLightAlbum ? "border-t border-border bg-background/95" : "border-t border-white/10 bg-[#0b0913]/95"
+        )}
+      >
+        <Button
+          type="button"
+          className={cn("h-12 w-full rounded-2xl text-sm font-bold", t.cta)}
+          onClick={() => setUploadPanelOpen(true)}
+          disabled={!event.uploadsEnabled}
+        >
+          <PlusIcon weight="bold" className="size-4" />
+          Add photos
+        </Button>
+      </div>
 
       <GuestUploadDialog
         open={uploadPanelOpen}

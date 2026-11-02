@@ -13,6 +13,7 @@ import {
   showSuccessToast,
 } from "@/lib/api";
 import { formatStorageSize, formatWhen, organizerLabel } from "@/lib/admin-format";
+import { LazyImage, LazyVideo } from "@/components/lazy-media";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
@@ -329,7 +330,7 @@ export default function AdminEventDetailPage() {
                     aria-label={`View photo from ${item.guestName || "guest"}`}
                     onClick={() => setPreview(item)}
                   >
-                    <img src={item.url} alt={item.caption || item.guestName || "Upload"} className="aspect-square w-full object-cover" />
+                    <LazyImage src={item.url} alt={item.caption || item.guestName || "Upload"} className="aspect-square w-full object-cover" />
                   </button>
                 ) : item.url ? (
                   <button
@@ -338,7 +339,7 @@ export default function AdminEventDetailPage() {
                     aria-label={`View video from ${item.guestName || "guest"}`}
                     onClick={() => setPreview(item)}
                   >
-                    <video src={item.url} className="pointer-events-none aspect-square w-full object-cover" muted />
+                    <LazyVideo src={item.url} className="pointer-events-none aspect-square w-full object-cover" />
                   </button>
                 ) : (
                   <div className="flex aspect-square items-center justify-center text-xs text-muted-foreground">

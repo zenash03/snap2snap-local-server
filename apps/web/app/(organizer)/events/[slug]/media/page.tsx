@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { EventSlideshowOverlay } from "@/components/event-slideshow-overlay";
+import { LazyImage, LazyVideo } from "@/components/lazy-media";
 import { eventHasPaidPlan, type EventPlan, type PaymentStatus } from "@/lib/plans";
 
 type EventRecord = {
@@ -388,17 +389,15 @@ export default function EventMediaPage() {
                   className="block w-full overflow-hidden"
                 >
                   {isPhoto ? (
-                    <img
+                    <LazyImage
                       src={item.url}
                       alt={item.guestName ?? "Media"}
                       className="aspect-square w-full object-cover transition-transform group-hover:scale-105"
                     />
                   ) : (
-                    <video
+                    <LazyVideo
                       src={item.url}
                       className="aspect-square w-full object-cover"
-                      muted
-                      playsInline
                     />
                   )}
                 </button>
