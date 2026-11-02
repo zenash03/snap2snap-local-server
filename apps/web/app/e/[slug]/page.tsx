@@ -35,7 +35,7 @@ import {
   PlusIcon,
 } from "@phosphor-icons/react";
 import { EventSlideshowOverlay } from "@/components/event-slideshow-overlay";
-import { LazyImage, LazyVideo } from "@/components/lazy-media";
+import { LazyGalleryPhoto, GalleryViewPhoto, LazyVideo } from "@/components/lazy-media";
 import { GuestUploadDialog } from "@/components/guest-upload-dialog";
 import { GuestMyUploadsDialog } from "@/components/guest-my-uploads";
 import { getGuestSession, saveGuestSession } from "@/lib/guest-session";
@@ -71,6 +71,8 @@ type MediaItem = {
   caption: string | null;
   createdAt: string;
   url: string;
+  thumbnailUrl?: string;
+  previewUrl?: string;
   likesCount: number;
   liked?: boolean;
 };
@@ -78,6 +80,7 @@ type MediaItem = {
 type MediaResponse = {
   items: MediaItem[];
   nextCursor: string | null;
+  totalCount: number;
   revealAt?: string | null;
 };
 
@@ -133,10 +136,12 @@ function MediaTile({
             Preview unavailable
           </span>
         ) : isPhoto ? (
-          <LazyImage
-            src={item.url}
+          <LazyGalleryPhoto
+            thumbnailUrl={item.thumbnailUrl}
+            previewUrl={item.previewUrl}
+            fullUrl={item.url}
             alt={label}
-            onError={() => setBroken(true)}
+            onExhausted={() => setBroken(true)}
             className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
           />
         ) : (
@@ -212,6 +217,7 @@ export default function GuestEventPage() {
   const [loadingMedia, setLoadingMedia] = useState(false);
   const [mediaCursor, setMediaCursor] = useState<string | null>(null);
   const [mediaHasMore, setMediaHasMore] = useState(false);
+  const [mediaTotalCount, setMediaTotalCount] = useState<number | null>(null);
   const [revealAt, setRevealAt] = useState<string | null>(null);
   const [galleryFilter, setGalleryFilter] = useState<GalleryFilter>("all");
 
@@ -284,10 +290,11 @@ export default function GuestEventPage() {
         query.toString() ? `/e/${slug}/media?${query.toString()}` : `/e/${slug}/media`
       );
 
-      const { items, nextCursor, revealAt: revealAtFromApi } = res as MediaResponse;
+      const { items, nextCursor, totalCount, revealAt: revealAtFromApi } = res as MediaResponse;
 
       if (initial) {
         setMedia(items);
+        setMediaTotalCount(totalCount);
       } else {
         setMedia((prev) => [...prev, ...items]);
       }
@@ -301,6 +308,7 @@ export default function GuestEventPage() {
         clearGalleryUnlockToken(slug);
         setGalleryUnlocked(false);
         setMedia([]);
+        setMediaTotalCount(null);
       }
     } finally {
       setLoadingMedia(false);
@@ -411,7 +419,13 @@ export default function GuestEventPage() {
   const stats = [
     {
       label: "Moments",
-      value: galleryLocked ? "—" : `${media.length}${mediaHasMore ? "+" : ""}`,
+      value: galleryLocked
+        ? "—"
+        : mediaTotalCount !== null
+          ? String(mediaTotalCount)
+          : loadingMedia
+            ? "…"
+            : String(media.length),
     },
     { label: "Uploads", value: event.uploadsEnabled ? "Open" : "Closed" },
     ...(povLimited ? [{ label: "Shots each", value: String(event.povMaxPerGuest) }] : []),
@@ -775,8 +789,9 @@ export default function GuestEventPage() {
             {currentLightboxItem ? (
               currentLightboxItem.type === "photo" ||
               currentLightboxItem.mimeType.startsWith("image/") ? (
-                <img
-                  src={currentLightboxItem.url}
+                <GalleryViewPhoto
+                  previewUrl={currentLightboxItem.previewUrl}
+                  fullUrl={currentLightboxItem.url}
                   alt={currentLightboxItem.guestName ?? "Media"}
                   className="max-h-full max-w-full object-contain"
                 />

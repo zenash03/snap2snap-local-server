@@ -30,7 +30,7 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { EventSlideshowOverlay } from "@/components/event-slideshow-overlay";
-import { LazyImage, LazyVideo } from "@/components/lazy-media";
+import { LazyGalleryPhoto, GalleryViewPhoto, LazyVideo } from "@/components/lazy-media";
 import { eventHasPaidPlan, type EventPlan, type PaymentStatus } from "@/lib/plans";
 
 type EventRecord = {
@@ -52,6 +52,8 @@ type Media = {
   caption: string | null;
   createdAt: string;
   url: string;
+  thumbnailUrl?: string;
+  previewUrl?: string;
   status?: "pending" | "approved" | "rejected";
 };
 
@@ -389,8 +391,10 @@ export default function EventMediaPage() {
                   className="block w-full overflow-hidden"
                 >
                   {isPhoto ? (
-                    <LazyImage
-                      src={item.url}
+                    <LazyGalleryPhoto
+                      thumbnailUrl={item.thumbnailUrl}
+                      previewUrl={item.previewUrl}
+                      fullUrl={item.url}
                       alt={item.guestName ?? "Media"}
                       className="aspect-square w-full object-cover transition-transform group-hover:scale-105"
                     />
@@ -458,8 +462,9 @@ export default function EventMediaPage() {
             {filteredMedia[lightboxIndex] &&
               (filteredMedia[lightboxIndex].type === "photo" ||
               (filteredMedia[lightboxIndex].mimeType ?? "").startsWith("image/") ? (
-                <img
-                  src={filteredMedia[lightboxIndex].url}
+                <GalleryViewPhoto
+                  previewUrl={filteredMedia[lightboxIndex].previewUrl}
+                  fullUrl={filteredMedia[lightboxIndex].url}
                   alt=""
                   className="max-h-[65vh] max-w-full rounded-lg object-contain"
                 />

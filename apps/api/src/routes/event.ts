@@ -17,13 +17,15 @@ import {
 } from "@app/shared/validators";
 import { count, desc, eq, lt, and, sql, or, ilike, inArray, type SQLWrapper } from "drizzle-orm";
 import { R2_BUCKET, getSignedReadUrl, getSignedUploadUrl, r2 } from "../lib/r2.js";
+import { presentGalleryMedia, presentGuestMedia } from "../lib/media-present.js";
+import { generatePhotoVariants, isPhotoMime } from "../lib/media-thumbnail.js";
+import { deleteMediaObjects } from "../lib/media-storage.js";
 import { hashPassword, verifyPassword } from "../lib/password.js";
 import {
   DeleteObjectCommand,
   GetObjectCommand,
   PutObjectCommand,
 } from "@aws-sdk/client-s3";
-import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import crypto from "node:crypto";
 import {
   canUseFeature,
@@ -502,30 +504,12 @@ export const eventRoutes = new Hono()
       .orderBy(media.createdAt);
 
     const items = await Promise.all(
-      rows.map(async (m) => {
-        const url = await getSignedUrl(
-          r2,
-          new GetObjectCommand({
-            Bucket: R2_BUCKET,
-            Key: m.storageKey,
-          }),
-          { expiresIn: 60 * 10 }
-        );
-
-        return {
-          id: m.id,
-          storageKey: m.storageKey,
-          type: m.type,
-          mimeType: m.mimeType,
-          fileSize: m.fileSize,
-          guestName: m.guestName,
-          caption: m.caption,
-          createdAt: m.createdAt.toISOString(),
-          url,
+      rows.map((m) =>
+        presentGalleryMedia(m, {
           status: m.status,
           likesCount: m.likesCount ?? 0,
-        };
-      })
+        })
+      )
     );
 
     return c.json(items);
@@ -553,18 +537,9 @@ export const eventRoutes = new Hono()
       }
 
       try {
-        await r2.send(
-          new DeleteObjectCommand({
-            Bucket: R2_BUCKET,
-            Key: item.storageKey,
-          })
-        );
-      } catch (err) {
-        console.error("Failed to delete object from R2", err);
-        return c.json(
-          { error: "Failed to delete file from storage" },
-          500
-        );
+        await deleteMediaObjects(item);
+      } catch {
+        return c.json({ error: "Failed to delete file from storage" }, 500);
       }
 
       await db.delete(media).where(eq(media.id, id));
@@ -593,29 +568,7 @@ export const eventRoutes = new Hono()
         .orderBy(desc(media.createdAt));
 
       const items = await Promise.all(
-        rows.map(async (m) => {
-          const url = await getSignedUrl(
-            r2,
-            new GetObjectCommand({
-              Bucket: R2_BUCKET,
-              Key: m.storageKey,
-            }),
-            { expiresIn: 60 * 10 }
-          );
-
-          return {
-            id: m.id,
-            storageKey: m.storageKey,
-            type: m.type,
-            mimeType: m.mimeType,
-            fileSize: m.fileSize,
-            guestName: m.guestName,
-            caption: m.caption,
-            createdAt: m.createdAt.toISOString(),
-            url,
-            status: m.status,
-          };
-        })
+        rows.map((m) => presentGalleryMedia(m, { status: m.status }))
       );
 
       return c.json(items);
@@ -779,6 +732,23 @@ export const publicEventRoutes = new Hono()
       })
       .returning();
 
+    if (type === "photo" && isPhotoMime(contentType)) {
+      const variants = await generatePhotoVariants(key);
+      if (variants.thumbnailKey || variants.previewKey) {
+        const [updated] = await db
+          .update(media)
+          .set({
+            thumbnailKey: variants.thumbnailKey,
+            previewKey: variants.previewKey,
+          })
+          .where(eq(media.id, record.id))
+          .returning();
+        if (updated) {
+          return c.json(updated, 201);
+        }
+      }
+    }
+
     return c.json(record, 201);
   })
   .get("/:slug/my-media", zValidator("query", guestMediaQuerySchema), async (c) => {
@@ -794,29 +764,7 @@ export const publicEventRoutes = new Hono()
       .where(and(eq(media.eventId, event.id), eq(media.guestId, guestId)))
       .orderBy(desc(media.createdAt));
 
-    const withUrls = await Promise.all(
-      items.map(async (m) => {
-        const url = await getSignedUrl(
-          r2,
-          new GetObjectCommand({
-            Bucket: R2_BUCKET,
-            Key: m.storageKey,
-          }),
-          { expiresIn: 60 * 10 }
-        );
-
-        return {
-          id: m.id,
-          type: m.type,
-          mimeType: m.mimeType,
-          guestName: m.guestName,
-          caption: m.caption,
-          createdAt: m.createdAt?.toISOString(),
-          url,
-          status: m.status,
-        };
-      })
-    );
+    const withUrls = await Promise.all(items.map((m) => presentGuestMedia(m)));
 
     return c.json({ items: withUrls });
   })
@@ -839,21 +787,30 @@ export const publicEventRoutes = new Hono()
     const now = new Date();
     const revealAt = event.povRevealAt;
 
-    const conditions: SQLWrapper[] = [
+    const baseConditions: SQLWrapper[] = [
       eq(media.eventId, event.id),
       eq(media.status, "approved"),
     ];
     if (typeFilter) {
-      conditions.push(eq(media.type, typeFilter));
+      baseConditions.push(eq(media.type, typeFilter));
     }
+
+    const [totalRow] = await db
+      .select({ count: count() })
+      .from(media)
+      .where(and(...baseConditions));
+    const totalCount = totalRow?.count ?? 0;
 
     if (event.povEnabled && revealAt && now < revealAt) {
       return c.json({
         items: [],
         nextCursor: null,
         revealAt: revealAt.toISOString(),
+        totalCount,
       });
     }
+
+    const conditions: SQLWrapper[] = [...baseConditions];
 
     if (cursor) {
       if (sortByLikes) {
@@ -907,30 +864,12 @@ export const publicEventRoutes = new Hono()
     }
 
     const withUrls = await Promise.all(
-      items.map(async (m) => {
-        const url = await getSignedUrl(
-          r2,
-          new GetObjectCommand({
-            Bucket: R2_BUCKET,
-            Key: m.storageKey,
-          }),
-          { expiresIn: 60 * 10 }
-        );
-
-        return {
-          id: m.id,
-          storageKey: m.storageKey,
-          type: m.type,
-          mimeType: m.mimeType,
-          fileSize: m.fileSize,
-          guestName: m.guestName,
-          caption: m.caption,
-          createdAt: m.createdAt?.toISOString(),
-          url,
+      items.map((m) =>
+        presentGalleryMedia(m, {
           likesCount: m.likesCount ?? 0,
           liked: guestId ? likedIds.has(m.id) : false,
-        };
-      })
+        })
+      )
     );
 
     const last = items[items.length - 1];
@@ -941,7 +880,7 @@ export const publicEventRoutes = new Hono()
           : last.createdAt.toISOString()
         : null;
 
-    return c.json({ items: withUrls, nextCursor });
+    return c.json({ items: withUrls, nextCursor, totalCount });
   })
   .post("/:slug/media/:id/like", zValidator("json", likeMediaSchema), async (c) => {
     const slug = c.req.param("slug");

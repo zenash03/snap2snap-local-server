@@ -120,6 +120,8 @@ export const media = pgTable("media", {
     .notNull(),
 
   storageKey: text("storage_key").notNull().unique(),
+  thumbnailKey: text("thumbnail_key"),
+  previewKey: text("preview_key"),
   type: mediaTypeEnum("type").notNull(),
   mimeType: text("mime_type").notNull(),
   fileSize: integer("file_size").notNull(),

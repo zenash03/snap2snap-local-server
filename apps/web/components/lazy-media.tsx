@@ -31,6 +31,22 @@ function useNearViewport<T extends Element>() {
   return { ref, near };
 }
 
+function useFallbackSrc(candidates: (string | undefined | null)[]) {
+  const sources = candidates.filter((value): value is string => Boolean(value));
+  const [index, setIndex] = useState(0);
+
+  useEffect(() => {
+    setIndex(0);
+  }, [sources.join("|")]);
+
+  const src = sources[index] ?? "";
+  const onError = () => {
+    setIndex((current) => (current < sources.length - 1 ? current + 1 : current));
+  };
+
+  return { src, onError, exhausted: index >= sources.length - 1 };
+}
+
 export function LazyImage({
   src,
   alt = "",
@@ -48,6 +64,62 @@ export function LazyImage({
       decoding="async"
     />
   );
+}
+
+/** Grid: thumb → preview → full. Lightbox: preview → full. */
+export function LazyGalleryPhoto({
+  thumbnailUrl,
+  previewUrl,
+  fullUrl,
+  variant = "grid",
+  alt = "",
+  className,
+  onExhausted,
+}: {
+  thumbnailUrl?: string | null;
+  previewUrl?: string | null;
+  fullUrl: string;
+  variant?: "grid" | "view";
+  alt?: string;
+  className?: string;
+  onExhausted?: () => void;
+}) {
+  const { ref, near } = useNearViewport<HTMLImageElement>();
+  const candidates =
+    variant === "view" ? [previewUrl, fullUrl] : [thumbnailUrl, previewUrl, fullUrl];
+  const { src, onError, exhausted } = useFallbackSrc(near ? candidates : []);
+
+  useEffect(() => {
+    if (exhausted && !src) onExhausted?.();
+  }, [exhausted, onExhausted, src]);
+
+  return (
+    <img
+      ref={ref}
+      alt={alt}
+      className={className}
+      src={src || undefined}
+      loading="lazy"
+      decoding="async"
+      onError={onError}
+    />
+  );
+}
+
+export function GalleryViewPhoto({
+  previewUrl,
+  fullUrl,
+  alt = "",
+  className,
+}: {
+  previewUrl?: string | null;
+  fullUrl: string;
+  alt?: string;
+  className?: string;
+}) {
+  const { src, onError } = useFallbackSrc([previewUrl, fullUrl]);
+
+  return <img alt={alt} className={className} src={src || undefined} onError={onError} />;
 }
 
 export function LazyVideo({

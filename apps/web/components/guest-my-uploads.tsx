@@ -5,7 +5,7 @@ import { ImagesIcon } from "@phosphor-icons/react";
 import { apiFetch, reportApiError } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { guestTheme } from "@/lib/guest-theme";
-import { LazyImage, LazyVideo } from "@/components/lazy-media";
+import { LazyGalleryPhoto, LazyVideo } from "@/components/lazy-media";
 import { cn } from "@/lib/utils";
 import {
   Dialog,
@@ -21,6 +21,8 @@ type GuestMediaItem = {
   mimeType: string;
   caption: string | null;
   url: string;
+  thumbnailUrl?: string;
+  previewUrl?: string;
   status: "pending" | "approved" | "rejected";
 };
 
@@ -120,8 +122,10 @@ export function GuestMyUploadsDialog({
                       className={cn("overflow-hidden rounded-2xl border", t.soft)}
                     >
                       {isPhoto ? (
-                        <LazyImage
-                          src={item.url}
+                        <LazyGalleryPhoto
+                          thumbnailUrl={item.thumbnailUrl}
+                          previewUrl={item.previewUrl}
+                          fullUrl={item.url}
                           alt={item.caption ?? "Your upload"}
                           className="aspect-square w-full object-cover"
                         />

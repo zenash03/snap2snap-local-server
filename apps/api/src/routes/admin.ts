@@ -16,6 +16,7 @@ import {
 } from "@app/shared/schema";
 import { EVENT_LIMITS, type EventPlan } from "../lib/event-limits.js";
 import { getSignedReadUrl } from "../lib/r2.js";
+import { presentAdminMedia } from "../lib/media-present.js";
 import {
   adminEventMediaQuerySchema,
   adminEventsQuerySchema,
@@ -693,6 +694,8 @@ export const adminRoutes = new Hono()
         status: media.status,
         createdAt: media.createdAt,
         storageKey: media.storageKey,
+        thumbnailKey: media.thumbnailKey,
+        previewKey: media.previewKey,
       })
       .from(media)
       .where(eq(media.eventId, id))
@@ -700,19 +703,7 @@ export const adminRoutes = new Hono()
       .limit(limit)
       .offset(offset);
 
-    const items = await Promise.all(
-      mediaRows.map(async (item) => ({
-        id: item.id,
-        type: item.type,
-        mimeType: item.mimeType,
-        fileSize: item.fileSize,
-        guestName: item.guestName,
-        caption: item.caption,
-        status: item.status,
-        createdAt: item.createdAt,
-        url: await getSignedReadUrl(item.storageKey),
-      }))
-    );
+    const items = await Promise.all(mediaRows.map((item) => presentAdminMedia(item)));
 
     return c.json({
       event,

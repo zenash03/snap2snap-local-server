@@ -10,7 +10,7 @@
     "dev:web": "pnpm --filter @app/web dev",
     "dev:api": "pnpm --filter @app/api dev",
     "build": "pnpm -r build",
-    "db:push": "pnpm --filter @app/shared db:push",
+    "db:push": "node scripts/db-push.mjs",
     "test": "pnpm test:api && pnpm test:web",
     "test:api": "pnpm --filter @app/api test",
     "test:web": "pnpm --filter @app/web test"

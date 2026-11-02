@@ -9,6 +9,7 @@ import {
   PlayIcon,
   XIcon,
 } from "@phosphor-icons/react";
+import { GalleryViewPhoto } from "@/components/lazy-media";
 import { apiFetch, reportApiError } from "@/lib/api";
 
 export type SlideshowMedia = {
@@ -21,6 +22,8 @@ export type SlideshowMedia = {
   caption: string | null;
   createdAt: string;
   url: string;
+  previewUrl?: string;
+  thumbnailUrl?: string;
   likesCount?: number;
 };
 
@@ -203,9 +206,9 @@ export function EventSlideshowOverlay({
           ) : (
             <div className="relative flex max-h-full max-w-full items-center justify-center">
               {isPhoto ? (
-                <img
-                  key={current.id}
-                  src={current.url}
+                <GalleryViewPhoto
+                  previewUrl={current.previewUrl}
+                  fullUrl={current.url}
                   alt={current.guestName ?? current.caption ?? "Slideshow image"}
                   className="max-h-[calc(100vh-9rem)] max-w-full object-contain"
                 />

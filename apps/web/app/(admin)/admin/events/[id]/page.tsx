@@ -13,7 +13,7 @@ import {
   showSuccessToast,
 } from "@/lib/api";
 import { formatStorageSize, formatWhen, organizerLabel } from "@/lib/admin-format";
-import { LazyImage, LazyVideo } from "@/components/lazy-media";
+import { LazyGalleryPhoto, GalleryViewPhoto, LazyVideo } from "@/components/lazy-media";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
@@ -40,6 +40,8 @@ type MediaItem = {
   status: string;
   createdAt: string;
   url: string | null;
+  thumbnailUrl?: string | null;
+  previewUrl?: string | null;
 };
 
 type EventDetail = {
@@ -330,7 +332,13 @@ export default function AdminEventDetailPage() {
                     aria-label={`View photo from ${item.guestName || "guest"}`}
                     onClick={() => setPreview(item)}
                   >
-                    <LazyImage src={item.url} alt={item.caption || item.guestName || "Upload"} className="aspect-square w-full object-cover" />
+                    <LazyGalleryPhoto
+                      thumbnailUrl={item.thumbnailUrl}
+                      previewUrl={item.previewUrl}
+                      fullUrl={item.url ?? ""}
+                      alt={item.caption || item.guestName || "Upload"}
+                      className="aspect-square w-full object-cover"
+                    />
                   </button>
                 ) : item.url ? (
                   <button
@@ -386,8 +394,9 @@ export default function AdminEventDetailPage() {
           {preview?.url ? (
             <div className="flex max-h-[72vh] items-center justify-center overflow-hidden rounded-lg bg-black">
               {preview.type === "photo" ? (
-                <img
-                  src={preview.url}
+                <GalleryViewPhoto
+                  previewUrl={preview.previewUrl}
+                  fullUrl={preview.url}
                   alt={preview.caption || preview.guestName || "Upload"}
                   className="max-h-[72vh] max-w-full object-contain"
                 />
