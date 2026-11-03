@@ -14,7 +14,8 @@ import {
   pricingPlans,
   systemLogs,
 } from "@app/shared/schema";
-import { EVENT_LIMITS, type EventPlan } from "../lib/event-limits.js";
+import { getMaxMediaCount, limitsFromStoredPlan, storedCapabilityColumns } from "../lib/event-limits.js";
+import { refreshPlanCatalog } from "../lib/plan-catalog.js";
 import { getSignedReadUrl } from "../lib/r2.js";
 import { presentAdminMedia } from "../lib/media-present.js";
 import {
@@ -272,6 +273,7 @@ async function loadPlan(id: string) {
     sortOrder: plan.sortOrder,
     active: plan.active,
     features: features.map((feature) => feature.label),
+    capabilities: limitsFromStoredPlan(plan.key, plan),
     createdAt: plan.createdAt,
     updatedAt: plan.updatedAt,
   };
@@ -673,6 +675,8 @@ export const adminRoutes = new Hono()
 
     if (!event) return c.json({ error: "Event not found" }, 404);
 
+    await refreshPlanCatalog();
+
     const [usage] = await db
       .select(usageColumns)
       .from(media)
@@ -706,7 +710,10 @@ export const adminRoutes = new Hono()
     const items = await Promise.all(mediaRows.map((item) => presentAdminMedia(item)));
 
     return c.json({
-      event,
+      event: {
+        ...event,
+        maxMediaCount: getMaxMediaCount(event),
+      },
       usage: {
         bytes: asNumber(usage?.bytes),
         photoCount: asNumber(usage?.photoCount),
@@ -725,6 +732,7 @@ export const adminRoutes = new Hono()
     if (!isUuid(id)) return c.json({ error: "Invalid event id" }, 400);
 
     const { plan } = c.req.valid("json");
+    await refreshPlanCatalog();
     const [existing] = await db
       .select({ id: events.id, paidAt: events.paidAt })
       .from(events)
@@ -735,7 +743,10 @@ export const adminRoutes = new Hono()
       .update(events)
       .set({
         plan,
-        maxMediaCount: EVENT_LIMITS[plan as EventPlan].maxMediaCount,
+        maxMediaCount: getMaxMediaCount({
+          plan,
+          paymentStatus: plan === "free" ? "free" : "paid",
+        }),
         paymentStatus: plan === "free" ? "free" : "paid",
         paidAt: plan === "free" ? null : existing.paidAt ?? new Date(),
       })
@@ -783,6 +794,7 @@ export const adminRoutes = new Hono()
         sortOrder: plan.sortOrder,
         active: plan.active,
         features: featuresByPlan.get(plan.id) ?? [],
+        capabilities: limitsFromStoredPlan(plan.key, plan),
         updatedAt: plan.updatedAt,
       })),
     });
@@ -806,6 +818,7 @@ export const adminRoutes = new Hono()
             badge: body.badge || null,
             sortOrder: body.sortOrder,
             active: body.active,
+            ...storedCapabilityColumns(body.capabilities),
           })
           .returning({ id: pricingPlans.id });
 
@@ -813,6 +826,7 @@ export const adminRoutes = new Hono()
         return created;
       });
 
+      await refreshPlanCatalog();
       return c.json({ plan: await loadPlan(plan.id) }, 201);
     } catch (error) {
       if (isUniqueViolation(error)) {
@@ -856,11 +870,13 @@ export const adminRoutes = new Hono()
           sortOrder: body.sortOrder,
           active: body.active,
           updatedAt: new Date(),
+          ...storedCapabilityColumns(body.capabilities),
         })
         .where(eq(pricingPlans.id, id));
       await replacePlanFeatures(id, body.features, tx);
     });
 
+    await refreshPlanCatalog();
     return c.json({ plan: await loadPlan(id) });
   })
   .get("/settings", async (c) => {

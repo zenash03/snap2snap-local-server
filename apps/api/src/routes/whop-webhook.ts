@@ -3,7 +3,8 @@ import { and, eq, ne } from "drizzle-orm";
 
 import { db } from "@app/shared/db";
 import { events } from "@app/shared/schema";
-import { EVENT_LIMITS } from "../lib/event-limits.js";
+import { getMaxMediaCount } from "../lib/event-limits.js";
+import { refreshPlanCatalog } from "../lib/plan-catalog.js";
 import { unwrapWhopWebhook } from "../lib/whop-webhook.js";
 import {
   asRecord,
@@ -138,12 +139,16 @@ export const whopWebhookRoutes = new Hono().post("/whop", async (c) => {
           asString(payment?.id) ?? asString(data?.payment_id);
 
         if (paymentId) {
+          await refreshPlanCatalog();
           await db
             .update(events)
             .set({
               plan: "free",
               paymentStatus: "refunded",
-              maxMediaCount: EVENT_LIMITS.free.maxMediaCount,
+              maxMediaCount: getMaxMediaCount({
+                plan: "free",
+                paymentStatus: "refunded",
+              }),
               paidAt: null,
               whopPaymentId: null,
               protected: false,

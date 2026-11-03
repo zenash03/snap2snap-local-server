@@ -9,6 +9,38 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LoadingIndicator } from "@/components/loading-indicator";
 
+type PlanCapabilities = {
+  maxMediaCount: number;
+  moderation: boolean;
+  passwordProtection: boolean;
+  customization: boolean;
+  zipDownload: boolean;
+  guestLikes: boolean;
+  pov: boolean;
+  revealDate: boolean;
+};
+
+const EMPTY_CAPABILITIES: PlanCapabilities = {
+  maxMediaCount: 100,
+  moderation: false,
+  passwordProtection: false,
+  customization: false,
+  zipDownload: false,
+  guestLikes: false,
+  pov: false,
+  revealDate: false,
+};
+
+const CAPABILITY_FIELDS: { key: keyof Omit<PlanCapabilities, "maxMediaCount">; label: string }[] = [
+  { key: "moderation", label: "Content moderation" },
+  { key: "passwordProtection", label: "Password-protected gallery" },
+  { key: "customization", label: "Custom cover and colors" },
+  { key: "zipDownload", label: "ZIP download" },
+  { key: "guestLikes", label: "Guest likes" },
+  { key: "pov", label: "POV disposable-camera mode" },
+  { key: "revealDate", label: "Scheduled gallery reveal" },
+];
+
 type PlanRecord = {
   id: string;
   key: string;
@@ -21,6 +53,7 @@ type PlanRecord = {
   sortOrder: number;
   active: boolean;
   features: string[];
+  capabilities: PlanCapabilities;
 };
 
 function dollarsFromCents(cents: number | null) {
@@ -48,6 +81,7 @@ export function PlanForm({ planId }: { planId?: string }) {
   const [sortOrder, setSortOrder] = useState("0");
   const [active, setActive] = useState(true);
   const [features, setFeatures] = useState("");
+  const [capabilities, setCapabilities] = useState<PlanCapabilities>(EMPTY_CAPABILITIES);
 
   useEffect(() => {
     if (!planId) return;
@@ -68,6 +102,7 @@ export function PlanForm({ planId }: { planId?: string }) {
         setSortOrder(String(plan.sortOrder));
         setActive(plan.active);
         setFeatures(plan.features.join("\n"));
+        setCapabilities(plan.capabilities ?? EMPTY_CAPABILITIES);
       } catch (err) {
         reportApiError(err, "Failed to load this plan.");
       } finally {
@@ -99,6 +134,11 @@ export function PlanForm({ planId }: { planId?: string }) {
       return;
     }
 
+    if (!Number.isInteger(capabilities.maxMediaCount) || capabilities.maxMediaCount < 1) {
+      showErrorAlert("Upload limit must be a whole number of at least 1.");
+      return;
+    }
+
     const body = {
       name: name.trim(),
       priceCents,
@@ -112,6 +152,10 @@ export function PlanForm({ planId }: { planId?: string }) {
         .split("\n")
         .map((line) => line.trim())
         .filter(Boolean),
+      capabilities: {
+        ...capabilities,
+        maxMediaCount: Number(capabilities.maxMediaCount),
+      },
     };
 
     setSaving(true);
@@ -208,7 +252,42 @@ export function PlanForm({ planId }: { planId?: string }) {
           />
         </Field>
       </div>
-      <Field label="Features">
+      <Field label="Upload limit">
+        <Input
+          inputMode="numeric"
+          value={String(capabilities.maxMediaCount)}
+          onChange={(event) =>
+            setCapabilities((current) => ({
+              ...current,
+              maxMediaCount: Number(event.target.value),
+            }))
+          }
+          required
+        />
+      </Field>
+      <fieldset className="grid gap-2">
+        <legend className="text-sm font-medium">Event access</legend>
+        <p className="text-xs text-muted-foreground">
+          These switches apply to events whose plan is this key. Use free, premium, or pro.
+          The list below is only the pricing-page copy.
+        </p>
+        {CAPABILITY_FIELDS.map((field) => (
+          <label key={field.key} className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={capabilities[field.key]}
+              onChange={(event) =>
+                setCapabilities((current) => ({
+                  ...current,
+                  [field.key]: event.target.checked,
+                }))
+              }
+            />
+            {field.label}
+          </label>
+        ))}
+      </fieldset>
+      <Field label="Pricing page features">
         <textarea
           value={features}
           onChange={(event) => setFeatures(event.target.value)}

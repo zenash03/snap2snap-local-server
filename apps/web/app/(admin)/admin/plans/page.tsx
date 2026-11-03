@@ -46,7 +46,7 @@ export default function AdminPlansPage() {
         <div>
           <h1 className="font-heading text-2xl">Plans</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Pricing catalog shown to organizers and on the public pricing API.
+            Pricing copy, plus the features each free, premium, or pro event can use.
           </p>
         </div>
         <Link href="/admin/plans/new" className={cn(buttonVariants())}>

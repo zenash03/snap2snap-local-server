@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { events } from "@app/shared/schema";
 import {
+  addOneMonth,
   canPurchasePlan,
   canUseFeature,
+  effectiveUploadsDeadline,
   EVENT_LIMITS,
   getInitialMediaStatus,
   getMaxMediaCount,
+  guestUploadsOpen,
   hasPaidPlan,
+  setActivePlanCatalog,
 } from "./event-limits.js";
 
 type EventRow = typeof events.$inferSelect;
@@ -88,6 +92,58 @@ describe("getMaxMediaCount", () => {
     expect(
       getMaxMediaCount(event({ plan: "pro", paymentStatus: "paid" }))
     ).toBe(EVENT_LIMITS.pro.maxMediaCount);
+  });
+});
+
+describe("plan catalog", () => {
+  it("lets a saved plan turn a feature off", () => {
+    setActivePlanCatalog({
+      pro: { ...EVENT_LIMITS.pro, zipDownload: false },
+    });
+    const paidPro = event({ plan: "pro", paymentStatus: "paid" });
+    expect(canUseFeature(paidPro, "zipDownload")).toBe(false);
+    expect(canUseFeature(paidPro, "pov")).toBe(true);
+    setActivePlanCatalog(null);
+  });
+
+  it("lets a saved free plan turn a feature on", () => {
+    setActivePlanCatalog({
+      free: { ...EVENT_LIMITS.free, zipDownload: true },
+    });
+    expect(canUseFeature(event({ plan: "free", paymentStatus: "free" }), "zipDownload")).toBe(
+      true
+    );
+    setActivePlanCatalog(null);
+  });
+});
+
+describe("upload window", () => {
+  const createdAt = new Date("2026-01-15T00:00:00.000Z");
+
+  it("defaults to one month and never extends past it", () => {
+    expect(
+      effectiveUploadsDeadline({ createdAt, uploadsDeadline: null }).toISOString()
+    ).toBe(addOneMonth(createdAt).toISOString());
+    expect(
+      effectiveUploadsDeadline({
+        createdAt,
+        uploadsDeadline: new Date("2026-06-01T00:00:00.000Z"),
+      }).toISOString()
+    ).toBe(addOneMonth(createdAt).toISOString());
+  });
+
+  it("keeps an earlier due date chosen by the organizer", () => {
+    const sooner = new Date("2026-01-20T00:00:00.000Z");
+    expect(
+      effectiveUploadsDeadline({ createdAt, uploadsDeadline: sooner }).toISOString()
+    ).toBe(sooner.toISOString());
+  });
+
+  it("closes uploads after the due date", () => {
+    const uploadsDeadline = new Date("2026-01-20T00:00:00.000Z");
+    const subject = { createdAt, uploadsDeadline, uploadsEnabled: true };
+    expect(guestUploadsOpen(subject, new Date("2026-01-19T00:00:00.000Z"))).toBe(true);
+    expect(guestUploadsOpen(subject, new Date("2026-01-21T00:00:00.000Z"))).toBe(false);
   });
 });
 

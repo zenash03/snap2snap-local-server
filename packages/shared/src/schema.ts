@@ -196,6 +196,16 @@ export const pricingPlans = pgTable("pricing_plans", {
   sortOrder: integer("sort_order").default(0).notNull(),
   active: boolean("active").default(true).notNull(),
 
+  // Null until an admin saves the plan. Until then, events use the built-in limits.
+  maxMediaCount: integer("max_media_count"),
+  allowModeration: boolean("allow_moderation"),
+  allowPassword: boolean("allow_password"),
+  allowCustomization: boolean("allow_customization"),
+  allowZipDownload: boolean("allow_zip_download"),
+  allowGuestLikes: boolean("allow_guest_likes"),
+  allowPov: boolean("allow_pov"),
+  allowRevealDate: boolean("allow_reveal_date"),
+
   createdAt: timestamp("created_at", { withTimezone: true })
     .defaultNow()
     .notNull(),

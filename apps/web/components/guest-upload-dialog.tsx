@@ -43,6 +43,7 @@ type GuestUploadDialogProps = {
   guestId: string;
   guestName: string;
   uploadsEnabled: boolean;
+  closedMessage?: string;
   povEnabled: boolean;
   povMaxPerGuest: number;
   light: boolean;
@@ -84,6 +85,7 @@ export function GuestUploadDialog({
   guestId,
   guestName,
   uploadsEnabled,
+  closedMessage,
   povEnabled,
   povMaxPerGuest,
   light,
@@ -336,7 +338,7 @@ export function GuestUploadDialog({
         >
           {!uploadsEnabled ? (
             <p className={cn("py-6 text-center text-sm", t.muted)}>
-              Uploads are currently turned off for this event.
+              {closedMessage ?? "Uploads are currently turned off for this event."}
             </p>
           ) : (
             <>

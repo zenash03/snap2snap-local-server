@@ -28,11 +28,16 @@ import {
 } from "@aws-sdk/client-s3";
 import crypto from "node:crypto";
 import {
+  addOneMonth,
   canUseFeature,
-  EVENT_LIMITS,
+  clampUploadsDeadline,
+  effectiveUploadsDeadline,
+  featureFlags,
   getInitialMediaStatus,
   getMaxMediaCount,
+  guestUploadsOpen,
 } from "../lib/event-limits.js";
+import { refreshPlanCatalog } from "../lib/plan-catalog.js";
 
 const JWT_SECRET = process.env.JWT_SECRET!;
 
@@ -85,7 +90,13 @@ async function hasGalleryAccess(c: Context, event: EventRow): Promise<boolean> {
   }
 }
 
+async function loadPlanCatalog(_c: Context, next: () => Promise<void>) {
+  await refreshPlanCatalog();
+  await next();
+}
+
 export const eventRoutes = new Hono()
+  .use("*", loadPlanCatalog)
   .post(
     "/",
     jwt({ secret: JWT_SECRET, alg: "HS256" }),
@@ -124,6 +135,12 @@ export const eventRoutes = new Hono()
         );
       }
 
+      const createdAt = new Date();
+      const uploadsDeadline = clampUploadsDeadline(
+        createdAt,
+        body.uploadsDeadline ? new Date(body.uploadsDeadline) : addOneMonth(createdAt)
+      );
+
       const [event] = await db
         .insert(events)
         .values({
@@ -133,6 +150,8 @@ export const eventRoutes = new Hono()
           eventDate: body.eventDate ? new Date(body.eventDate) : null,
           coverImageKey: null,
           organizerId,
+          createdAt,
+          uploadsDeadline,
         
           protected: body.protected ?? false,
           protectedPasswordHash: body.password
@@ -152,13 +171,19 @@ export const eventRoutes = new Hono()
           plan: "free",
           paymentStatus: "free",
           paidAt: null,
-          maxMediaCount: EVENT_LIMITS.free.maxMediaCount,
+          maxMediaCount: getMaxMediaCount(NEW_EVENT),
         })
         .returning();
 
       const { protectedPasswordHash, ...safeEvent } = event;
       return c.json(
-        { ...safeEvent, hasPassword: Boolean(protectedPasswordHash) },
+        {
+          ...safeEvent,
+          hasPassword: Boolean(protectedPasswordHash),
+          maxMediaCount: getMaxMediaCount(event),
+          uploadsDeadline: effectiveUploadsDeadline(event).toISOString(),
+          features: featureFlags(event),
+        },
         201
       );
     }
@@ -210,8 +235,9 @@ export const eventRoutes = new Hono()
           coverImageKey: event.coverImageKey,
           uploadsEnabled: event.uploadsEnabled,
           organizerId: event.organizerId,
-          maxMediaCount: event.maxMediaCount,
-          uploadsDeadline: event.uploadsDeadline,
+          maxMediaCount: getMaxMediaCount(event),
+          uploadsDeadline: effectiveUploadsDeadline(event).toISOString(),
+          features: featureFlags(event),
           protected: event.protected,
           hasPassword: Boolean(event.protectedPasswordHash),
           createdAt: event.createdAt,
@@ -378,6 +404,12 @@ export const eventRoutes = new Hono()
       if (typeof updates.uploadsEnabled === "boolean") {
         patch.uploadsEnabled = updates.uploadsEnabled;
       }
+      if (updates.uploadsDeadline) {
+        patch.uploadsDeadline = clampUploadsDeadline(
+          event.createdAt,
+          new Date(updates.uploadsDeadline)
+        );
+      }
 
       if (Object.keys(patch).length === 0) {
         const { protectedPasswordHash, ...safeEvent } = event;
@@ -386,6 +418,9 @@ export const eventRoutes = new Hono()
           ...safeEvent,
           hasPassword: Boolean(protectedPasswordHash),
           coverImageUrl,
+          maxMediaCount: getMaxMediaCount(event),
+          uploadsDeadline: effectiveUploadsDeadline(event).toISOString(),
+          features: featureFlags(event),
         });
       }
 
@@ -401,6 +436,9 @@ export const eventRoutes = new Hono()
         ...safeEvent,
         hasPassword: Boolean(protectedPasswordHash),
         coverImageUrl,
+        maxMediaCount: getMaxMediaCount(updated),
+        uploadsDeadline: effectiveUploadsDeadline(updated).toISOString(),
+        features: featureFlags(updated),
       });
     }
   )
@@ -638,6 +676,7 @@ export const eventRoutes = new Hono()
   );
 
 export const publicEventRoutes = new Hono()
+  .use("*", loadPlanCatalog)
   .get("/:slug", async (c) => {
     const { slug } = c.req.param();
     const [event] = await db.select().from(events).where(eq(events.slug, slug));
@@ -646,13 +685,16 @@ export const publicEventRoutes = new Hono()
     }
 
     const url = await getSignedReadUrl(event.coverImageKey);
+    const uploadsOpen = guestUploadsOpen(event);
 
     return c.json({
       slug: event.slug,
       name: event.name,
       eventDate: event.eventDate,
       coverImageUrl: url,
-      uploadsEnabled: event.uploadsEnabled,
+      uploadsEnabled: uploadsOpen,
+      uploadsDeadline: effectiveUploadsDeadline(event).toISOString(),
+      uploadsClosedByDeadline: event.uploadsEnabled && !uploadsOpen,
       protected: event.protected,
       primaryColor: event.primaryColor,
       backgroundVariant: event.backgroundVariant,
@@ -674,6 +716,10 @@ export const publicEventRoutes = new Hono()
       return c.json({ error: "Event not found or uploads disabled" }, 404);
     }
 
+    if (!guestUploadsOpen(event)) {
+      return c.json({ error: "Uploads are closed for this event" }, 400);
+    }
+
     const mediaCountRow = await db
       .select({ count: count() })
       .from(media)
@@ -681,11 +727,6 @@ export const publicEventRoutes = new Hono()
 
     if (mediaCountRow[0].count >= getMaxMediaCount(event)) {
       return c.json({ error: "Upload limit reached for this event" }, 400);
-    }
-
-    const now = new Date();
-    if (event.uploadsDeadline && now > event.uploadsDeadline) {
-      return c.json({ error: "Uploads are closed for this event" }, 400);
     }
 
     // POV per-guest limit — guestId is required so the cap cannot be skipped
@@ -959,6 +1000,7 @@ export const publicEventRoutes = new Hono()
   });
 
 export const publicMediaUploadRoutes = new Hono()
+  .use("*", loadPlanCatalog)
   .post("/:slug/upload-url", zValidator("json", uploadMediaUrlSchema), async (c) => {
     const slug = c.req.param("slug");
     const { contentType, fileSize } = c.req.valid("json");
@@ -966,6 +1008,10 @@ export const publicMediaUploadRoutes = new Hono()
     const [event] = await db.select().from(events).where(eq(events.slug, slug));
     if (!event || !event.uploadsEnabled) {
       return c.json({ error: "Event not found or uploads disabled" }, 404);
+    }
+
+    if (!guestUploadsOpen(event)) {
+      return c.json({ error: "Uploads are closed for this event" }, 400);
     }
 
     const type = contentType.startsWith("video/") ? "video" : "photo";

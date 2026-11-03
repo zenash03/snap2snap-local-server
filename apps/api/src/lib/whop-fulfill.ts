@@ -3,7 +3,8 @@ import { eq } from "drizzle-orm";
 import { db } from "@app/shared/db";
 import { events } from "@app/shared/schema";
 
-import { EVENT_LIMITS } from "./event-limits.js";
+import { getMaxMediaCount } from "./event-limits.js";
+import { refreshPlanCatalog } from "./plan-catalog.js";
 import { WHOP_PLANS } from "./whop.js";
 
 export function asRecord(value: unknown): Record<string, unknown> | null {
@@ -60,12 +61,16 @@ export async function markEventPaid(options: {
   checkoutConfigurationId: string | null;
   paymentId: string | null;
 }) {
+  await refreshPlanCatalog();
   const [updated] = await db
     .update(events)
     .set({
       plan: options.plan,
       paymentStatus: "paid",
-      maxMediaCount: EVENT_LIMITS[options.plan].maxMediaCount,
+      maxMediaCount: getMaxMediaCount({
+        plan: options.plan,
+        paymentStatus: "paid",
+      }),
       whopCheckoutConfigurationId: options.checkoutConfigurationId,
       whopPaymentId: options.paymentId,
       paidAt: new Date(),

@@ -48,6 +48,8 @@ type PublicEvent = {
   eventDate: string | null;
   coverImageUrl: string | null;
   uploadsEnabled: boolean;
+  uploadsDeadline?: string | null;
+  uploadsClosedByDeadline?: boolean;
   protected: boolean;
 
   primaryColor: string;
@@ -550,6 +552,18 @@ export default function GuestEventPage() {
           )}
         </div>
 
+        {event.uploadsClosedByDeadline && event.uploadsDeadline && (
+          <p className={cn("text-center text-sm", t.muted)}>
+            Uploads closed on{" "}
+            {new Date(event.uploadsDeadline).toLocaleDateString(undefined, {
+              month: "long",
+              day: "numeric",
+              year: "numeric",
+            })}
+            . Guests can upload for at most one month.
+          </p>
+        )}
+
         <div className={cn("flex divide-x rounded-3xl border py-4", t.surface, t.divide)}>
           {stats.map((stat) => (
             <div key={stat.label} className="flex-1 px-2 text-center">
@@ -761,6 +775,11 @@ export default function GuestEventPage() {
         guestId={guestId}
         guestName={guestName}
         uploadsEnabled={event.uploadsEnabled}
+        closedMessage={
+          event.uploadsClosedByDeadline
+            ? "The upload window for this event has ended."
+            : undefined
+        }
         povEnabled={event.povEnabled}
         povMaxPerGuest={event.povMaxPerGuest}
         light={isLightAlbum}

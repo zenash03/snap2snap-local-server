@@ -2,6 +2,42 @@ import type { events } from "@app/shared/schema";
 
 type EventRow = typeof events.$inferSelect;
 
+export type PlanSubject = {
+  plan: string;
+  paymentStatus: string;
+};
+
+export type PlanFeature =
+  | "moderation"
+  | "passwordProtection"
+  | "customization"
+  | "zipDownload"
+  | "guestLikes"
+  | "pov"
+  | "revealDate";
+
+export type PlanLimits = {
+  maxMediaCount: number;
+  moderation: boolean;
+  passwordProtection: boolean;
+  customization: boolean;
+  zipDownload: boolean;
+  guestLikes: boolean;
+  pov: boolean;
+  revealDate: boolean;
+};
+
+export type StoredPlanCapabilities = {
+  maxMediaCount: number | null;
+  allowModeration: boolean | null;
+  allowPassword: boolean | null;
+  allowCustomization: boolean | null;
+  allowZipDownload: boolean | null;
+  allowGuestLikes: boolean | null;
+  allowPov: boolean | null;
+  allowRevealDate: boolean | null;
+};
+
 export const EVENT_LIMITS = {
   free: {
     maxMediaCount: 100,
@@ -33,50 +69,144 @@ export const EVENT_LIMITS = {
     pov: true,
     revealDate: true,
   },
-} as const;
+} as const satisfies Record<string, PlanLimits>;
 
 export type EventPlan = keyof typeof EVENT_LIMITS;
+
+const EMPTY_LIMITS: PlanLimits = {
+  maxMediaCount: 100,
+  moderation: false,
+  passwordProtection: false,
+  customization: false,
+  zipDownload: false,
+  guestLikes: false,
+  pov: false,
+  revealDate: false,
+};
+
+let activeCatalog: Record<string, PlanLimits> | null = null;
+
+export function setActivePlanCatalog(catalog: Record<string, PlanLimits> | null) {
+  activeCatalog = catalog;
+}
+
+export function limitsFromStoredPlan(
+  key: string,
+  row: StoredPlanCapabilities | null
+): PlanLimits {
+  const fallback =
+    key in EVENT_LIMITS ? EVENT_LIMITS[key as EventPlan] : EMPTY_LIMITS;
+  if (!row || row.maxMediaCount == null) return { ...fallback };
+  return {
+    maxMediaCount: row.maxMediaCount,
+    moderation: Boolean(row.allowModeration),
+    passwordProtection: Boolean(row.allowPassword),
+    customization: Boolean(row.allowCustomization),
+    zipDownload: Boolean(row.allowZipDownload),
+    guestLikes: Boolean(row.allowGuestLikes),
+    pov: Boolean(row.allowPov),
+    revealDate: Boolean(row.allowRevealDate),
+  };
+}
+
+export function storedCapabilityColumns(limits: PlanLimits): StoredPlanCapabilities {
+  return {
+    maxMediaCount: limits.maxMediaCount,
+    allowModeration: limits.moderation,
+    allowPassword: limits.passwordProtection,
+    allowCustomization: limits.customization,
+    allowZipDownload: limits.zipDownload,
+    allowGuestLikes: limits.guestLikes,
+    allowPov: limits.pov,
+    allowRevealDate: limits.revealDate,
+  };
+}
+
+function limitsFor(plan: string): PlanLimits {
+  if (activeCatalog && plan in activeCatalog) return activeCatalog[plan];
+  if (plan in EVENT_LIMITS) return EVENT_LIMITS[plan as EventPlan];
+  return EMPTY_LIMITS;
+}
+
+export function planIsEntitled(event: PlanSubject) {
+  if (event.plan === "free") return true;
+  return event.paymentStatus === "paid";
+}
 
 export function canPurchasePlan(event: EventRow, _plan: "premium" | "pro") {
   return event.paymentStatus !== "paid";
 }
 
-export function getEventPlan(event: EventRow) {
-  return EVENT_LIMITS[event.plan as EventPlan];
+export function getEventPlan(event: PlanSubject) {
+  return limitsFor(event.plan);
 }
 
-export function hasPaidPlan(event: EventRow) {
+export function hasPaidPlan(event: PlanSubject) {
   return (
     event.paymentStatus === "paid" &&
     (event.plan === "premium" || event.plan === "pro")
   );
 }
 
-export function canUseFeature(
-  event: EventRow,
-  feature:
-    | "moderation"
-    | "passwordProtection"
-    | "customization"
-    | "zipDownload"
-    | "guestLikes"
-    | "pov"
-    | "revealDate"
-) {
-  if (event.plan === "free") return false;
-  if (!hasPaidPlan(event)) return false;
-
-  return getEventPlan(event)[feature];
+export function canUseFeature(event: PlanSubject, feature: PlanFeature) {
+  if (!planIsEntitled(event)) return false;
+  return limitsFor(event.plan)[feature];
 }
 
-export function getMaxMediaCount(event: EventRow) {
-  if (!hasPaidPlan(event)) {
-    return EVENT_LIMITS.free.maxMediaCount;
+export function getMaxMediaCount(event: PlanSubject) {
+  if (!planIsEntitled(event)) {
+    return limitsFor("free").maxMediaCount;
   }
-
-  return getEventPlan(event).maxMediaCount;
+  return limitsFor(event.plan).maxMediaCount;
 }
 
-export function getInitialMediaStatus(_event: EventRow): "approved" {
+export function featureFlags(event: PlanSubject) {
+  return {
+    moderation: canUseFeature(event, "moderation"),
+    passwordProtection: canUseFeature(event, "passwordProtection"),
+    customization: canUseFeature(event, "customization"),
+    zipDownload: canUseFeature(event, "zipDownload"),
+    guestLikes: canUseFeature(event, "guestLikes"),
+    pov: canUseFeature(event, "pov"),
+    revealDate: canUseFeature(event, "revealDate"),
+    maxMediaCount: getMaxMediaCount(event),
+  };
+}
+
+export function getInitialMediaStatus(_event: PlanSubject): "approved" {
   return "approved";
+}
+
+export function addOneMonth(from: Date) {
+  const next = new Date(from.getTime());
+  next.setUTCMonth(next.getUTCMonth() + 1);
+  return next;
+}
+
+export function effectiveUploadsDeadline(event: {
+  createdAt: Date;
+  uploadsDeadline: Date | null;
+}) {
+  const cap = addOneMonth(event.createdAt);
+  if (!event.uploadsDeadline || event.uploadsDeadline.getTime() > cap.getTime()) {
+    return cap;
+  }
+  return event.uploadsDeadline;
+}
+
+export function clampUploadsDeadline(createdAt: Date, requested: Date) {
+  const cap = addOneMonth(createdAt);
+  return requested.getTime() > cap.getTime() ? cap : requested;
+}
+
+export function guestUploadsOpen(
+  event: {
+    createdAt: Date;
+    uploadsDeadline: Date | null;
+    uploadsEnabled: boolean;
+  },
+  now = new Date()
+) {
+  if (!event.uploadsEnabled) return false;
+  return now.getTime() <= effectiveUploadsDeadline(event).getTime();
 }

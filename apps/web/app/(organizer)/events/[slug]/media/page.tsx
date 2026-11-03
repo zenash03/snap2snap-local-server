@@ -41,6 +41,7 @@ type EventRecord = {
   paymentStatus: PaymentStatus;
   maxMediaCount: number;
   mediaCount?: number;
+  features?: { zipDownload: boolean };
 };
 
 type Media = {
@@ -155,8 +156,8 @@ export default function EventMediaPage() {
 
   const handleDownloadAll = async () => {
     if (!event || filteredMedia.length === 0 || downloadingZip) return;
-    if (!eventHasPaidPlan(event.plan, event.paymentStatus)) {
-      showErrorAlert("ZIP download requires a Premium or Pro plan");
+    if (!(event.features?.zipDownload ?? eventHasPaidPlan(event.plan, event.paymentStatus))) {
+      showErrorAlert("ZIP download is not included on this plan");
       return;
     }
     setDownloadingZip(true);
@@ -224,7 +225,8 @@ export default function EventMediaPage() {
   }
 
   const guestUploadUrl = `${baseWebUrl}/e/${event.slug}`;
-  const canZipDownload = eventHasPaidPlan(event.plan, event.paymentStatus);
+  const canZipDownload =
+    event.features?.zipDownload ?? eventHasPaidPlan(event.plan, event.paymentStatus);
 
   return (
     <div className="space-y-6">
@@ -264,7 +266,7 @@ export default function EventMediaPage() {
                   href={`/events/${event.slug}/settings?tab=plan`}
                   className="inline-flex h-8 items-center justify-center rounded-xl border px-3 text-sm font-medium hover:bg-muted"
                 >
-                  ZIP download on Premium
+                  ZIP download is not on this plan
                 </Link>
               )}
               <Button

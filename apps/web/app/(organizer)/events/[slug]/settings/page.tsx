@@ -29,12 +29,25 @@ import {
   Sparkles,
 } from "lucide-react";
 
+type EventFeatures = {
+  moderation: boolean;
+  passwordProtection: boolean;
+  customization: boolean;
+  zipDownload: boolean;
+  guestLikes: boolean;
+  pov: boolean;
+  revealDate: boolean;
+  maxMediaCount: number;
+};
+
 type EventRecord = {
   id: string;
   name: string;
   slug: string;
   category: EventCategory;
   eventDate: string | null;
+  createdAt?: string;
+  uploadsDeadline?: string | null;
   protected: boolean;
   hasPassword: boolean;
   primaryColor: string;
@@ -48,7 +61,20 @@ type EventRecord = {
   uploadsEnabled: boolean;
   plan: EventPlan;
   paymentStatus: PaymentStatus;
+  features?: EventFeatures;
 };
+
+function dateInputValue(iso: string) {
+  const date = new Date(iso);
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
+  return local.toISOString().slice(0, 10);
+}
+
+function addOneMonth(from: Date) {
+  const next = new Date(from.getTime());
+  next.setUTCMonth(next.getUTCMonth() + 1);
+  return next;
+}
 
 const TABS = [
   { id: "general", label: "General", icon: SlidersHorizontal },
@@ -88,6 +114,7 @@ export default function EventSettingsPage() {
   const [formCoverOverlay, setFormCoverOverlay] =
     useState<"none" | "gradient">("none");
   const [formUploadsEnabled, setFormUploadsEnabled] = useState(true);
+  const [formUploadsDeadline, setFormUploadsDeadline] = useState("");
   const [togglingUploads, setTogglingUploads] = useState(false);
   const [planMessage, setPlanMessage] = useState<string | null>(null);
 
@@ -228,6 +255,9 @@ export default function EventSettingsPage() {
         setFormCoverLayout(found.coverLayout ?? "banner");
         setFormCoverOverlay(found.coverOverlay ?? "none");
         setFormUploadsEnabled(found.uploadsEnabled ?? true);
+        if (found.uploadsDeadline) {
+          setFormUploadsDeadline(dateInputValue(found.uploadsDeadline));
+        }
       } catch (err) {
         reportApiError(err, "Failed to load event settings");
       } finally {
@@ -242,7 +272,8 @@ export default function EventSettingsPage() {
     if (!event) return;
 
     if (
-      eventHasPaidPlan(event.plan, event.paymentStatus) &&
+      (event.features?.passwordProtection ??
+        eventHasPaidPlan(event.plan, event.paymentStatus)) &&
       formProtected &&
       !event.hasPassword &&
       formPassword.length < 4
@@ -256,7 +287,11 @@ export default function EventSettingsPage() {
       category: formCategory,
     };
     if (formDate) body.eventDate = new Date(formDate).toISOString();
-    if (eventHasPaidPlan(event.plan, event.paymentStatus)) {
+    if (formUploadsDeadline) {
+      const [year, month, day] = formUploadsDeadline.split("-").map(Number);
+      body.uploadsDeadline = new Date(year, month - 1, day, 23, 59, 59, 999).toISOString();
+    }
+    if (event.features?.passwordProtection ?? eventHasPaidPlan(event.plan, event.paymentStatus)) {
       if (formProtected !== event.protected) body.protected = formProtected;
       if (formPassword) body.password = formPassword;
     }
@@ -268,6 +303,9 @@ export default function EventSettingsPage() {
         body: JSON.stringify(body),
       });
       setEvent((prev) => (prev ? { ...prev, ...updated } : updated));
+      if (updated.uploadsDeadline) {
+        setFormUploadsDeadline(dateInputValue(updated.uploadsDeadline));
+      }
       setFormPassword("");
       showSuccessToast("Settings saved", "Your general event settings were updated.");
     } catch (err) {
@@ -280,8 +318,8 @@ export default function EventSettingsPage() {
   const handleSaveAppearance = async (e: FormEvent) => {
     e.preventDefault();
     if (!event) return;
-    if (!eventHasPaidPlan(event.plan, event.paymentStatus)) {
-      showErrorAlert("Custom cover and colors require Premium or Pro.");
+    if (!(event.features?.customization ?? eventHasPaidPlan(event.plan, event.paymentStatus))) {
+      showErrorAlert("Custom cover and colors are not included on this plan.");
       return;
     }
 
@@ -308,8 +346,15 @@ export default function EventSettingsPage() {
   const handleSavePhotoWall = async (e: FormEvent) => {
     e.preventDefault();
     if (!event) return;
-    if (!eventHasProPlan(event.plan, event.paymentStatus)) {
-      showErrorAlert("POV mode requires a Pro plan.");
+    if (!(event.features?.pov ?? eventHasProPlan(event.plan, event.paymentStatus))) {
+      showErrorAlert("POV mode is not included on this plan.");
+      return;
+    }
+    if (
+      formPovRevealAt &&
+      !(event.features?.revealDate ?? eventHasProPlan(event.plan, event.paymentStatus))
+    ) {
+      showErrorAlert("A gallery reveal date is not included on this plan.");
       return;
     }
 
@@ -365,7 +410,13 @@ export default function EventSettingsPage() {
   if (!event) return null;
 
   const hasPaid = eventHasPaidPlan(event.plan, event.paymentStatus);
-  const hasPro = eventHasProPlan(event.plan, event.paymentStatus);
+  const canPassword = event.features?.passwordProtection ?? hasPaid;
+  const canCustomize = event.features?.customization ?? hasPaid;
+  const canPov = event.features?.pov ?? eventHasProPlan(event.plan, event.paymentStatus);
+  const canReveal = event.features?.revealDate ?? eventHasProPlan(event.plan, event.paymentStatus);
+  const uploadCap = event.createdAt
+    ? dateInputValue(addOneMonth(new Date(event.createdAt)).toISOString())
+    : undefined;
 
   return (
     <div className="space-y-6">
@@ -429,6 +480,21 @@ export default function EventSettingsPage() {
                 />
               </div>
 
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium">Upload due date</label>
+                <input
+                  type="date"
+                  className="w-full rounded-xl border px-3 py-2 text-sm"
+                  value={formUploadsDeadline}
+                  max={uploadCap}
+                  onChange={(e) => setFormUploadsDeadline(e.target.value)}
+                  required
+                />
+                <p className="text-xs text-muted-foreground">
+                  Guests can upload until this date. The latest date is one month after the event was created.
+                </p>
+              </div>
+
               <div className="space-y-2">
                 <label className="text-sm font-medium">Event Type</label>
                 <div className="flex flex-wrap gap-2">
@@ -487,7 +553,7 @@ export default function EventSettingsPage() {
                     type="checkbox"
                     className="mt-1"
                     checked={formProtected}
-                    disabled={!hasPaid}
+                    disabled={!canPassword}
                     onChange={(e) => setFormProtected(e.target.checked)}
                   />
                   <span>
@@ -495,7 +561,7 @@ export default function EventSettingsPage() {
                       Protect gallery with password
                     </span>
                     <span className="block text-xs text-muted-foreground">
-                      Requires a paid Premium or Pro plan.
+                      Available when your plan includes password protection.
                     </span>
                   </span>
                 </label>
@@ -505,14 +571,14 @@ export default function EventSettingsPage() {
                     placeholder="Gallery password"
                     className="w-full rounded-xl border px-3 py-2 text-sm disabled:opacity-60"
                     value={formPassword}
-                    disabled={!hasPaid}
+                    disabled={!canPassword}
                     onChange={(e) => setFormPassword(e.target.value)}
                   />
                 )}
-                {!hasPaid && (
+                {!canPassword && (
                   <p className="text-xs text-muted-foreground">
                     <Link href={`/events/${slug}/settings?tab=plan`} className="text-primary hover:underline">
-                      Choose Premium or Pro
+                      Change plan
                     </Link>{" "}
                     to enable a gallery password.
                   </p>
@@ -598,12 +664,12 @@ export default function EventSettingsPage() {
                 <div className="text-sm font-medium">Cover photo</div>
                 <p className="text-xs text-muted-foreground">
                   Shown on the guest welcome screen and album header.
-                  {!hasPaid && (
+                  {!canCustomize && (
                     <>
                       {" "}
-                      Cover photos require{" "}
+                      Cover photos are not included on this plan.{" "}
                       <Link href={`/events/${slug}/settings?tab=plan`} className="text-primary hover:underline">
-                        Premium or Pro
+                        Change plan
                       </Link>
                       .
                     </>
@@ -612,7 +678,7 @@ export default function EventSettingsPage() {
               </div>
               <CoverUploadField
                 slug={event.slug}
-                disabled={!hasPaid}
+                disabled={!canCustomize}
                 className="overflow-hidden rounded-xl"
                 onUploaded={(updated) =>
                   setEvent((prev) => (prev ? { ...prev, ...updated } : prev))
@@ -644,7 +710,7 @@ export default function EventSettingsPage() {
                 <input
                   type="color"
                   value={formPrimaryColor}
-                  disabled={!hasPaid}
+                  disabled={!canCustomize}
                   onChange={(e) => setFormPrimaryColor(e.target.value)}
                   className="h-10 w-full rounded-xl border disabled:opacity-60"
                 />
@@ -654,7 +720,7 @@ export default function EventSettingsPage() {
                 <select
                   className="w-full rounded-xl border px-3 py-2 text-sm disabled:opacity-60"
                   value={formBackgroundVariant}
-                  disabled={!hasPaid}
+                  disabled={!canCustomize}
                   onChange={(e) =>
                     setFormBackgroundVariant(e.target.value as "dark" | "light")
                   }
@@ -669,7 +735,7 @@ export default function EventSettingsPage() {
                     <select
                     className="w-full rounded-xl border px-3 py-2 text-sm disabled:opacity-60"
                     value={formCoverLayout}
-                    disabled={!hasPaid}
+                    disabled={!canCustomize}
                     onChange={(e) =>
                       setFormCoverLayout(e.target.value as "banner" | "card")
                     }
@@ -683,7 +749,7 @@ export default function EventSettingsPage() {
                     <select
                     className="w-full rounded-xl border px-3 py-2 text-sm disabled:opacity-60"
                     value={formCoverOverlay}
-                    disabled={!hasPaid}
+                    disabled={!canCustomize}
                     onChange={(e) =>
                       setFormCoverOverlay(e.target.value as "none" | "gradient")
                     }
@@ -693,7 +759,7 @@ export default function EventSettingsPage() {
                   </select>
                 </div>
               </div>
-              <Button type="submit" disabled={saving || !hasPaid} className="rounded-xl">
+              <Button type="submit" disabled={saving || !canCustomize} className="rounded-xl">
                 {saving ? "Saving…" : "Save appearance"}
               </Button>
             </form>
@@ -713,18 +779,18 @@ export default function EventSettingsPage() {
                   type="checkbox"
                   className="mt-1"
                   checked={formPOVEnabled}
-                  disabled={!hasPro}
+                  disabled={!canPov}
                   onChange={(e) => setFormPOVEnabled(e.target.checked)}
                 />
                 <span>
                   <span className="block text-sm font-medium">POV mode</span>
                   <span className="block text-xs text-muted-foreground">
-                    Limit guest uploads like a disposable camera (Pro plan).
-                    {!hasPro && (
+                    Limit guest uploads like a disposable camera.
+                    {!canPov && (
                       <>
                         {" "}
                         <Link href={`/events/${slug}/settings?tab=plan`} className="text-primary hover:underline">
-                          Choose Pro
+                          Change plan
                         </Link>
                         {" "}
                         to enable POV.
@@ -742,7 +808,7 @@ export default function EventSettingsPage() {
                       min={0}
                       className="w-full rounded-xl border px-3 py-2 text-sm disabled:opacity-60"
                       value={formPovMaxPerGuest}
-                      disabled={!hasPro}
+                      disabled={!canPov}
                       onChange={(e) =>
                         setFormPovMaxPerGuest(Number(e.target.value))
                       }
@@ -754,13 +820,13 @@ export default function EventSettingsPage() {
                       type="date"
                       className="w-full rounded-xl border px-3 py-2 text-sm disabled:opacity-60"
                       value={formPovRevealAt}
-                      disabled={!hasPro}
+                      disabled={!canReveal}
                       onChange={(e) => setFormPovRevealAt(e.target.value)}
                     />
                   </div>
                 </>
               )}
-              <Button type="submit" disabled={saving || !hasPro} className="rounded-xl">
+              <Button type="submit" disabled={saving || !canPov} className="rounded-xl">
                 {saving ? "Saving…" : "Save photo wall settings"}
               </Button>
             </form>

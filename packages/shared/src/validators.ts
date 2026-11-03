@@ -55,6 +55,7 @@ export const createEventSchema = z.object({
   coverOverlay: z.enum(["none", "gradient"]).optional(),
 
   plan: z.enum(["free", "premium", "pro"]).optional(),
+  uploadsDeadline: z.string().datetime().optional(),
 });
 
 export const updateEventSchema = z.object({
@@ -77,6 +78,7 @@ export const updateEventSchema = z.object({
   coverOverlay: z.enum(["none", "gradient"]).optional(),
 
   uploadsEnabled: z.boolean().optional(),
+  uploadsDeadline: z.string().datetime().optional(),
 });
 
 export const unlockEventSchema = z.object({
@@ -203,6 +205,17 @@ export const updateAdminEventPlanSchema = z.object({
   plan: z.enum(["free", "premium", "pro"]),
 });
 
+export const planCapabilitiesSchema = z.object({
+  maxMediaCount: z.number().int().min(1).max(100_000),
+  moderation: z.boolean(),
+  passwordProtection: z.boolean(),
+  customization: z.boolean(),
+  zipDownload: z.boolean(),
+  guestLikes: z.boolean(),
+  pov: z.boolean(),
+  revealDate: z.boolean(),
+});
+
 export const pricingPlanFieldsSchema = z.object({
   name: z.string().trim().min(1).max(80),
   priceCents: z.number().int().min(0).max(1_000_000),
@@ -213,6 +226,7 @@ export const pricingPlanFieldsSchema = z.object({
   sortOrder: z.number().int().min(0).max(100),
   active: z.boolean(),
   features: z.array(z.string().trim().min(1).max(160)).max(20),
+  capabilities: planCapabilitiesSchema,
 });
 
 export const createPricingPlanSchema = pricingPlanFieldsSchema.extend({
