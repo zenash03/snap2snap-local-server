@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, FormEvent, ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, FormEvent, ReactNode } from "react";
 import { useParams } from "next/navigation";
 import { apiFetch, apiFetchBlob, ApiError, reportApiError, showErrorAlert } from "@/lib/api";
 import { formatEventDate } from "@/lib/format-date";
@@ -39,6 +39,16 @@ import { LazyGalleryPhoto, GalleryViewPhoto, LazyVideo } from "@/components/lazy
 import { GuestUploadDialog } from "@/components/guest-upload-dialog";
 import { GuestMyUploadsDialog } from "@/components/guest-my-uploads";
 import { getGuestSession, saveGuestSession } from "@/lib/guest-session";
+import {
+  MEDIA_PAGE_RETRIES,
+  MEDIA_PAGE_SIZE,
+  appendUniqueById,
+  isRetryableMediaError,
+  mediaPageRetryDelayMs,
+  prependNewerById,
+  waitMs,
+  type LoadMoreOptions,
+} from "@/lib/media-list";
 import { guestTheme } from "@/lib/guest-theme";
 import { cn } from "@/lib/utils";
 
@@ -262,12 +272,16 @@ export default function GuestEventPage() {
   // Gallery state
   const [media, setMedia] = useState<MediaItem[]>([]);
   const [loadingMedia, setLoadingMedia] = useState(false);
-  const [mediaCursor, setMediaCursor] = useState<string | null>(null);
   const [mediaHasMore, setMediaHasMore] = useState(false);
   const [mediaTotalCount, setMediaTotalCount] = useState<number | null>(null);
   const [revealAt, setRevealAt] = useState<string | null>(null);
   const [galleryFilter, setGalleryFilter] = useState<GalleryFilter>("all");
   const pendingLikesRef = useRef(new Set<string>());
+  const mediaCursorRef = useRef<string | null>(null);
+  const mediaHasMoreRef = useRef(false);
+  const moreInFlightRef = useRef<Promise<boolean> | null>(null);
+  const newerInFlightRef = useRef<Promise<void> | null>(null);
+  const morePausedRef = useRef(false);
 
   // Lightbox state
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -313,56 +327,135 @@ export default function GuestEventPage() {
     }
   }, [event, galleryFilter]);
 
-  useEffect(() => {
-    if (!slug || !event || !galleryUnlocked) return;
-    loadMedia(true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slug, event, galleryUnlocked, galleryFilter]);
+  const loadMedia = useCallback(
+    async (initial = false, options: LoadMoreOptions = {}) => {
+      if (!slug || !galleryUnlocked) return false;
+      if (!initial && (!mediaHasMoreRef.current || !mediaCursorRef.current)) return false;
+      if (!initial && morePausedRef.current && !options.force) return false;
+      if (!initial && moreInFlightRef.current) return moreInFlightRef.current;
 
-  const loadMedia = async (initial = false) => {
-    if (!slug || !galleryUnlocked) return;
+      const fetchPage = async () => {
+        const query = new URLSearchParams();
+        query.set("limit", String(MEDIA_PAGE_SIZE));
+        if (!initial && mediaCursorRef.current) {
+          query.set("cursor", mediaCursorRef.current);
+        }
+        if (guestId) {
+          query.set("guestId", guestId);
+        }
+        if (galleryFilter !== "all") {
+          query.set("filter", galleryFilter);
+        }
 
-    setLoadingMedia(true);
-    try {
-      const query = new URLSearchParams();
-      if (!initial && mediaCursor) {
-        query.set("cursor", mediaCursor);
-      }
-      if (guestId) {
-        query.set("guestId", guestId);
-      }
-      if (galleryFilter !== "all") {
-        query.set("filter", galleryFilter);
-      }
+        return apiFetch(`/e/${slug}/media?${query.toString()}`) as Promise<MediaResponse>;
+      };
 
-      const res = await apiFetch(
-        query.toString() ? `/e/${slug}/media?${query.toString()}` : `/e/${slug}/media`
-      );
+      const applyPage = (res: MediaResponse) => {
+        if (initial) {
+          setMedia(res.items);
+          setMediaTotalCount(res.totalCount);
+        } else {
+          setMedia((prev) => appendUniqueById(prev, res.items));
+        }
 
-      const { items, nextCursor, totalCount, revealAt: revealAtFromApi } = res as MediaResponse;
+        mediaCursorRef.current = res.nextCursor;
+        mediaHasMoreRef.current = Boolean(res.nextCursor);
+        morePausedRef.current = false;
+        setMediaHasMore(Boolean(res.nextCursor));
+        setRevealAt(res.revealAt ?? null);
+      };
+
+      const run = async () => {
+        if (initial) {
+          mediaCursorRef.current = null;
+          mediaHasMoreRef.current = true;
+          morePausedRef.current = false;
+        }
+        if (!initial && options.force) {
+          morePausedRef.current = false;
+        }
+
+        setLoadingMedia(true);
+        let lastError: unknown;
+
+        try {
+          for (let attempt = 0; attempt < MEDIA_PAGE_RETRIES; attempt++) {
+            try {
+              applyPage(await fetchPage());
+              return true;
+            } catch (err) {
+              lastError = err;
+              if (err instanceof ApiError && err.status === 403) {
+                clearGalleryUnlockToken(slug);
+                setGalleryUnlocked(false);
+                setMedia([]);
+                setMediaTotalCount(null);
+                mediaCursorRef.current = null;
+                mediaHasMoreRef.current = false;
+                morePausedRef.current = true;
+                setMediaHasMore(false);
+                return false;
+              }
+              if (!isRetryableMediaError(err) || attempt === MEDIA_PAGE_RETRIES - 1) {
+                break;
+              }
+              await waitMs(mediaPageRetryDelayMs(attempt));
+            }
+          }
+
+          console.error(lastError);
+          if (!initial) morePausedRef.current = true;
+          reportApiError(
+            lastError,
+            initial ? "Failed to load moments." : "Failed to load more moments."
+          );
+          return false;
+        } finally {
+          setLoadingMedia(false);
+        }
+      };
 
       if (initial) {
-        setMedia(items);
-        setMediaTotalCount(totalCount);
-      } else {
-        setMedia((prev) => [...prev, ...items]);
+        return run();
       }
 
-      setMediaCursor(nextCursor);
-      setMediaHasMore(Boolean(nextCursor));
-      setRevealAt(revealAtFromApi ?? null);
-    } catch (err) {
-      console.error(err);
-      if (err instanceof ApiError && err.status === 403) {
-        clearGalleryUnlockToken(slug);
-        setGalleryUnlocked(false);
-        setMedia([]);
-        setMediaTotalCount(null);
+      moreInFlightRef.current = run().finally(() => {
+        moreInFlightRef.current = null;
+      });
+      return moreInFlightRef.current;
+    },
+    [slug, galleryUnlocked, guestId, galleryFilter]
+  );
+
+  const refreshNewMedia = useCallback(async () => {
+    if (!slug || !galleryUnlocked) return;
+    if (newerInFlightRef.current) return newerInFlightRef.current;
+
+    newerInFlightRef.current = (async () => {
+      try {
+        const query = new URLSearchParams();
+        query.set("limit", String(MEDIA_PAGE_SIZE));
+        if (guestId) query.set("guestId", guestId);
+        if (galleryFilter !== "all") query.set("filter", galleryFilter);
+
+        const res = await apiFetch(`/e/${slug}/media?${query.toString()}`);
+        const { items, totalCount } = res as MediaResponse;
+        setMedia((prev) => prependNewerById(prev, items));
+        if (typeof totalCount === "number") setMediaTotalCount(totalCount);
+      } catch (err) {
+        console.error(err);
+      } finally {
+        newerInFlightRef.current = null;
       }
-    } finally {
-      setLoadingMedia(false);
-    }
-  };
+    })();
+
+    return newerInFlightRef.current;
+  }, [slug, galleryUnlocked, guestId, galleryFilter]);
+
+  useEffect(() => {
+    if (!slug || !event || !galleryUnlocked) return;
+    void loadMedia(true);
+  }, [slug, event, galleryUnlocked, galleryFilter, loadMedia]);
 
   const handleUnlock = async (e: FormEvent) => {
     e.preventDefault();
@@ -827,7 +920,7 @@ export default function GuestEventPage() {
                   variant="outline"
                   className={cn("h-12 rounded-full border px-8 text-sm font-semibold", t.tileBtn)}
                   disabled={loadingMedia}
-                  onClick={() => loadMedia(false)}
+                  onClick={() => void loadMedia(false, { force: true })}
                 >
                   {loadingMedia ? "Loading…" : "Load more"}
                 </Button>
@@ -983,7 +1076,11 @@ export default function GuestEventPage() {
       <EventSlideshowOverlay
         open={slideshowOpen}
         onClose={() => setSlideshowOpen(false)}
-        mediaPath={`/e/${slug}/media`}
+        items={media}
+        hasMore={mediaHasMore}
+        totalCount={mediaTotalCount}
+        onLoadMore={(options) => loadMedia(false, options)}
+        onRefreshNew={refreshNewMedia}
         eventName={event.name}
         initialIndex={slideshowStartIndex}
         defaultStyle={event.slideshowStyle ?? "classic"}

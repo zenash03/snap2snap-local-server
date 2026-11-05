@@ -11,6 +11,17 @@ import {
 } from "@phosphor-icons/react";
 import { GalleryViewPhoto, LazyGalleryPhoto } from "@/components/lazy-media";
 import { apiFetch, reportApiError } from "@/lib/api";
+import {
+  MEDIA_PAGE_RETRIES,
+  MEDIA_PAGE_SIZE,
+  SLIDESHOW_PREFETCH_REMAINING,
+  appendUniqueById,
+  indexOfId,
+  isRetryableMediaError,
+  mediaPageRetryDelayMs,
+  prependNewerById,
+  waitMs,
+} from "@/lib/media-list";
 import { cn } from "@/lib/utils";
 
 export type SlideshowStyle = "classic" | "deck";
@@ -33,7 +44,12 @@ export type SlideshowMedia = {
 type EventSlideshowOverlayProps = {
   open: boolean;
   onClose: () => void;
-  mediaPath: string;
+  mediaPath?: string;
+  items?: SlideshowMedia[];
+  hasMore?: boolean;
+  totalCount?: number | null;
+  onLoadMore?: (options?: { force?: boolean }) => Promise<boolean | void> | boolean | void;
+  onRefreshNew?: () => Promise<void> | void;
   eventName?: string;
   initialIndex?: number;
   defaultStyle?: SlideshowStyle;
@@ -62,34 +78,37 @@ function writeStoredStyle(persistKey: string | undefined, style: SlideshowStyle)
   sessionStorage.setItem(key, style);
 }
 
-async function fetchSlideshowMedia(mediaPath: string): Promise<SlideshowMedia[]> {
-  const res = await apiFetch(mediaPath);
+type MediaPage = {
+  items: SlideshowMedia[];
+  nextCursor: string | null;
+  complete: boolean;
+};
 
-  if (Array.isArray(res)) {
-    return res as SlideshowMedia[];
-  }
-
-  const paginated = res as { items: SlideshowMedia[]; nextCursor: string | null };
-  let items = [...paginated.items];
-  let cursor = paginated.nextCursor;
-
-  while (cursor) {
-    const separator = mediaPath.includes("?") ? "&" : "?";
-    const next = await apiFetch(
-      `${mediaPath}${separator}cursor=${encodeURIComponent(cursor)}&limit=50`
-    );
-    const page = next as { items: SlideshowMedia[]; nextCursor: string | null };
-    items = [...items, ...page.items];
-    cursor = page.nextCursor;
-  }
-
-  return items;
+function withPageParams(mediaPath: string, cursor?: string | null) {
+  const params = new URLSearchParams();
+  params.set("limit", String(MEDIA_PAGE_SIZE));
+  if (cursor) params.set("cursor", cursor);
+  return mediaPath.includes("?")
+    ? `${mediaPath}&${params.toString()}`
+    : `${mediaPath}?${params.toString()}`;
 }
 
-function sortNewestFirst(items: SlideshowMedia[]) {
-  return [...items].sort(
-    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-  );
+async function fetchMediaPage(
+  mediaPath: string,
+  cursor?: string | null
+): Promise<MediaPage> {
+  const res = await apiFetch(withPageParams(mediaPath, cursor));
+
+  if (Array.isArray(res)) {
+    return { items: res as SlideshowMedia[], nextCursor: null, complete: true };
+  }
+
+  const page = res as { items?: SlideshowMedia[]; nextCursor?: string | null };
+  return {
+    items: page.items ?? [],
+    nextCursor: page.nextCursor ?? null,
+    complete: false,
+  };
 }
 
 function isPhotoItem(item: SlideshowMedia | null) {
@@ -101,6 +120,18 @@ function wrapIndex(index: number, length: number) {
   return ((index % length) + length) % length;
 }
 
+function neighborIndex(
+  current: number,
+  offset: number,
+  length: number,
+  canWrap: boolean
+) {
+  const index = current + offset;
+  if (index >= 0 && index < length) return index;
+  if (!canWrap || length <= 0) return -1;
+  return wrapIndex(index, length);
+}
+
 function lowResUrl(item: SlideshowMedia | null) {
   if (!item) return "";
   return item.thumbnailUrl || item.previewUrl || "";
@@ -110,63 +141,248 @@ export function EventSlideshowOverlay({
   open,
   onClose,
   mediaPath,
+  items,
+  hasMore: hasMoreProp,
+  totalCount,
+  onLoadMore,
+  onRefreshNew,
   eventName,
   initialIndex = 0,
   defaultStyle = "classic",
   persistKey,
 }: EventSlideshowOverlayProps) {
-  const [media, setMedia] = useState<SlideshowMedia[]>([]);
-  const [loading, setLoading] = useState(true);
+  const controlled = items !== undefined;
+  const [internalMedia, setInternalMedia] = useState<SlideshowMedia[]>([]);
+  const [internalHasMore, setInternalHasMore] = useState(false);
+  const [loading, setLoading] = useState(!controlled);
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const [paused, setPaused] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
   const [interactionAt, setInteractionAt] = useState(0);
   const [style, setStyle] = useState<SlideshowStyle>(defaultStyle);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const currentIdRef = useRef<string | null>(null);
+  const pendingAdvanceRef = useRef(false);
+  const cursorRef = useRef<string | null>(null);
+  const hasMoreRef = useRef(false);
+  const moreInFlightRef = useRef<Promise<boolean> | null>(null);
+  const newerInFlightRef = useRef<Promise<void> | null>(null);
+  const pausedMoreRef = useRef(false);
+
+  const media = controlled ? items : internalMedia;
+  const hasMore = controlled ? Boolean(hasMoreProp) : internalHasMore;
 
   const revealControls = () => {
     setControlsVisible(true);
     setInteractionAt(Date.now());
   };
 
-  const loadMedia = useCallback(async () => {
-    if (!mediaPath) return;
-    try {
-      const items = sortNewestFirst(await fetchSlideshowMedia(mediaPath));
-      setMedia(items);
-      setCurrentIndex((idx) => (items.length === 0 ? 0 : Math.min(idx, items.length - 1)));
-    } catch (err) {
-      console.error(err);
-      reportApiError(err, "Failed to load slideshow media.");
-    } finally {
-      setLoading(false);
+  const loadInternalPage = useCallback(
+    async (initial = false, force = false) => {
+      if (controlled || !mediaPath) return false;
+      if (!initial && (!hasMoreRef.current || (pausedMoreRef.current && !force))) {
+        return false;
+      }
+      if (!initial && moreInFlightRef.current) return moreInFlightRef.current;
+
+      const run = async () => {
+        if (initial) {
+          cursorRef.current = null;
+          hasMoreRef.current = true;
+          pausedMoreRef.current = false;
+        }
+        if (!initial && force) pausedMoreRef.current = false;
+
+        let lastError: unknown;
+        try {
+          for (let attempt = 0; attempt < MEDIA_PAGE_RETRIES; attempt++) {
+            try {
+              const page = await fetchMediaPage(
+                mediaPath,
+                initial ? null : cursorRef.current
+              );
+              setInternalMedia((prev) =>
+                initial ? page.items : appendUniqueById(prev, page.items)
+              );
+              cursorRef.current = page.nextCursor;
+              hasMoreRef.current = !page.complete && Boolean(page.nextCursor);
+              pausedMoreRef.current = false;
+              setInternalHasMore(hasMoreRef.current);
+              return true;
+            } catch (err) {
+              lastError = err;
+              if (!isRetryableMediaError(err) || attempt === MEDIA_PAGE_RETRIES - 1) {
+                break;
+              }
+              await waitMs(mediaPageRetryDelayMs(attempt));
+            }
+          }
+
+          console.error(lastError);
+          if (!initial) pausedMoreRef.current = true;
+          reportApiError(lastError, "Failed to load slideshow media.");
+          return false;
+        } finally {
+          setLoading(false);
+        }
+      };
+
+      if (initial) {
+        setLoading(true);
+        return run();
+      }
+
+      const promise = run();
+      moreInFlightRef.current = promise;
+      void promise.finally(() => {
+        if (moreInFlightRef.current === promise) moreInFlightRef.current = null;
+      });
+      return promise;
+    },
+    [controlled, mediaPath]
+  );
+
+  const refreshInternalNew = useCallback(async () => {
+    if (controlled || !mediaPath || newerInFlightRef.current) {
+      return newerInFlightRef.current ?? undefined;
     }
-  }, [mediaPath]);
+
+    newerInFlightRef.current = (async () => {
+      try {
+        const page = await fetchMediaPage(mediaPath, null);
+        setInternalMedia((prev) => prependNewerById(prev, page.items));
+      } catch (err) {
+        console.error(err);
+      } finally {
+        newerInFlightRef.current = null;
+      }
+    })();
+
+    return newerInFlightRef.current;
+  }, [controlled, mediaPath]);
+
+  const requestMore = useCallback(
+    async (force = false) => {
+      if (controlled) {
+        const ok = await onLoadMore?.({ force });
+        return ok !== false;
+      }
+      return loadInternalPage(false, force);
+    },
+    [controlled, onLoadMore, loadInternalPage]
+  );
 
   useEffect(() => {
     if (!open) return;
 
-    setLoading(true);
     setCurrentIndex(initialIndex);
     setPaused(false);
     setControlsVisible(true);
     setInteractionAt(Date.now());
     setStyle(readStoredStyle(persistKey) ?? defaultStyle);
-    loadMedia();
+    pendingAdvanceRef.current = false;
+    currentIdRef.current = null;
 
-    const refreshTimer = setInterval(loadMedia, REFRESH_INTERVAL_MS);
+    if (!controlled) {
+      void loadInternalPage(true);
+    } else {
+      setLoading(false);
+    }
+
+    const refreshTimer = setInterval(() => {
+      if (controlled) {
+        void onRefreshNew?.();
+        return;
+      }
+      void refreshInternalNew();
+    }, REFRESH_INTERVAL_MS);
+
     return () => clearInterval(refreshTimer);
-  }, [open, initialIndex, loadMedia, defaultStyle, persistKey]);
+  }, [
+    open,
+    initialIndex,
+    defaultStyle,
+    persistKey,
+    controlled,
+    loadInternalPage,
+    onRefreshNew,
+    refreshInternalNew,
+  ]);
 
   useEffect(() => {
-    if (!open || paused || media.length <= 1) return;
+    const current = media[currentIndex];
+    if (current) currentIdRef.current = current.id;
+  }, [media, currentIndex]);
+
+  useEffect(() => {
+    if (!open || media.length === 0) return;
+    const kept = indexOfId(media, currentIdRef.current);
+    if (kept >= 0) {
+      setCurrentIndex((idx) => (idx === kept ? idx : kept));
+      return;
+    }
+    setCurrentIndex((idx) => Math.min(idx, media.length - 1));
+  }, [media, open]);
+
+  useEffect(() => {
+    if (!open || !hasMore || media.length === 0) return;
+    if (currentIndex < media.length - SLIDESHOW_PREFETCH_REMAINING) return;
+    void requestMore();
+  }, [open, hasMore, currentIndex, media.length, requestMore]);
+
+  useEffect(() => {
+    if (!pendingAdvanceRef.current) return;
+    if (currentIndex < media.length - 1) {
+      pendingAdvanceRef.current = false;
+      setCurrentIndex((idx) => idx + 1);
+      return;
+    }
+    if (!hasMore) pendingAdvanceRef.current = false;
+  }, [media.length, hasMore, currentIndex]);
+
+  const goNext = useCallback(
+    (fromUser = false) => {
+      if (fromUser) revealControls();
+      if (currentIndex < media.length - 1) {
+        setCurrentIndex((idx) => idx + 1);
+        return;
+      }
+      if (hasMore) {
+        pendingAdvanceRef.current = true;
+        void requestMore(fromUser).then((ok) => {
+          if (!ok) pendingAdvanceRef.current = false;
+        });
+        return;
+      }
+      if (media.length > 0) setCurrentIndex(0);
+    },
+    [currentIndex, media.length, hasMore, requestMore]
+  );
+
+  const goPrevious = useCallback(
+    (fromUser = false) => {
+      if (fromUser) revealControls();
+      if (currentIndex > 0) {
+        setCurrentIndex((idx) => idx - 1);
+        return;
+      }
+      if (!hasMore && media.length > 0) {
+        setCurrentIndex(media.length - 1);
+      }
+    },
+    [currentIndex, media.length, hasMore]
+  );
+
+  useEffect(() => {
+    if (!open || paused || media.length === 0) return;
+    if (media.length <= 1 && !hasMore) return;
 
     const timer = setTimeout(() => {
-      setCurrentIndex((i) => (i + 1) % media.length);
+      goNext(false);
     }, SLIDE_DURATION_MS);
 
     return () => clearTimeout(timer);
-  }, [open, paused, media, currentIndex]);
+  }, [open, paused, media.length, currentIndex, goNext]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -194,14 +410,8 @@ export function EventSlideshowOverlay({
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
-      if (e.key === "ArrowRight") {
-        revealControls();
-        setCurrentIndex((i) => (media.length ? (i + 1) % media.length : 0));
-      }
-      if (e.key === "ArrowLeft") {
-        revealControls();
-        setCurrentIndex((i) => (media.length ? (i - 1 + media.length) % media.length : 0));
-      }
+      if (e.key === "ArrowRight") goNext(true);
+      if (e.key === "ArrowLeft") goPrevious(true);
       if (e.key === " ") {
         e.preventDefault();
         setPaused((p) => !p);
@@ -211,7 +421,7 @@ export function EventSlideshowOverlay({
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, media.length, onClose]);
+  }, [open, onClose, goNext, goPrevious]);
 
   if (!open) return null;
 
@@ -219,14 +429,8 @@ export function EventSlideshowOverlay({
   const isPhoto = isPhotoItem(current);
   const blurSrc = lowResUrl(current);
 
-  const showPrevious = () => {
-    revealControls();
-    setCurrentIndex((i) => (media.length ? (i - 1 + media.length) % media.length : 0));
-  };
-  const showNext = () => {
-    revealControls();
-    setCurrentIndex((i) => (media.length ? (i + 1) % media.length : 0));
-  };
+  const showPrevious = () => goPrevious(true);
+  const showNext = () => goNext(true);
 
   const chooseStyle = (next: SlideshowStyle) => {
     revealControls();
@@ -276,7 +480,8 @@ export function EventSlideshowOverlay({
         </span>
         {media.length > 0 && (
           <span className="text-white/60">
-            {currentIndex + 1} / {media.length}
+            {currentIndex + 1} / {totalCount ?? media.length}
+            {hasMore && totalCount == null ? "+" : ""}
           </span>
         )}
         <div className="ml-auto flex shrink-0 rounded-full bg-black/40 p-1 backdrop-blur-sm">
@@ -334,7 +539,13 @@ export function EventSlideshowOverlay({
         ) : style === "deck" ? (
           <div className="relative h-full w-full">
             {DECK_OFFSETS.map((offset) => {
-              const item = media[wrapIndex(currentIndex + offset, media.length)];
+              const neighbor = neighborIndex(
+                currentIndex,
+                offset,
+                media.length,
+                !hasMore
+              );
+              const item = neighbor >= 0 ? media[neighbor] : null;
               if (!item) return null;
               const abs = Math.abs(offset);
               const isCenter = offset === 0;
@@ -351,7 +562,7 @@ export function EventSlideshowOverlay({
                       return;
                     }
                     revealControls();
-                    setCurrentIndex(wrapIndex(currentIndex + offset, media.length));
+                    if (neighbor >= 0) setCurrentIndex(neighbor);
                   }}
                   className="absolute top-1/2 left-1/2 overflow-hidden rounded-[1.75rem] bg-black/30 shadow-[0_24px_60px_rgba(0,0,0,0.45)] transition-transform duration-500 ease-out"
                   style={{
