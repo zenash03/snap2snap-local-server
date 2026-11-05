@@ -58,6 +58,17 @@ const PLAN_FEATURE_ERRORS = {
   moderation: "Media moderation requires a Premium or Pro plan",
 } as const;
 
+function isUniqueViolation(error: unknown) {
+  const candidates = [error, (error as { cause?: unknown })?.cause];
+  return candidates.some(
+    (candidate) =>
+      typeof candidate === "object" &&
+      candidate !== null &&
+      "code" in candidate &&
+      (candidate as { code?: string }).code === "23505"
+  );
+}
+
 function wantsCustomization(body: {
   primaryColor?: string;
   backgroundVariant?: string;
@@ -955,7 +966,19 @@ export const publicEventRoutes = new Hono()
       return c.json({ likesCount: item.likesCount, liked: true });
     }
 
-    await db.insert(mediaLikes).values({ mediaId: id, guestId });
+    try {
+      await db.insert(mediaLikes).values({ mediaId: id, guestId });
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error;
+      const [current] = await db
+        .select({ likesCount: media.likesCount })
+        .from(media)
+        .where(eq(media.id, id));
+      return c.json({
+        likesCount: current?.likesCount ?? item.likesCount,
+        liked: true,
+      });
+    }
 
     const [updated] = await db
       .update(media)

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, FormEvent, ReactNode } from "react";
+import { useEffect, useRef, useState, FormEvent, ReactNode } from "react";
 import { useParams } from "next/navigation";
 import { apiFetch, ApiError, reportApiError, showErrorAlert } from "@/lib/api";
 import { formatEventDate } from "@/lib/format-date";
@@ -94,6 +94,33 @@ const GALLERY_FILTERS: { value: GalleryFilter; label: string }[] = [
   { value: "videos", label: "Videos" },
   { value: "liked", label: "Most liked" },
 ];
+
+function isRetryableLikeError(error: unknown) {
+  if (!(error instanceof ApiError)) return true;
+  return error.status === 408 || error.status === 429 || error.status >= 500;
+}
+
+async function postLike(slug: string, mediaId: string, guestId: string) {
+  let lastError: unknown;
+
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      return await apiFetch<{ likesCount: number; liked: boolean }>(
+        `/e/${slug}/media/${mediaId}/like`,
+        {
+          method: "POST",
+          body: JSON.stringify({ guestId }),
+        }
+      );
+    } catch (error) {
+      lastError = error;
+      if (!isRetryableLikeError(error) || attempt === 3) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 400 * 2 ** attempt));
+    }
+  }
+
+  throw lastError;
+}
 
 function MediaTile({
   item,
@@ -222,6 +249,7 @@ export default function GuestEventPage() {
   const [mediaTotalCount, setMediaTotalCount] = useState<number | null>(null);
   const [revealAt, setRevealAt] = useState<string | null>(null);
   const [galleryFilter, setGalleryFilter] = useState<GalleryFilter>("all");
+  const pendingLikesRef = useRef(new Set<string>());
 
   // Lightbox state
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -358,20 +386,37 @@ export default function GuestEventPage() {
 
   const handleLike = async (item: MediaItem) => {
     if (!event?.likesEnabled || !guestId || item.liked) return;
+    if (pendingLikesRef.current.has(item.id)) return;
+
+    pendingLikesRef.current.add(item.id);
+    const previousCount = item.likesCount;
+
+    setMedia((prev) =>
+      prev.map((m) =>
+        m.id === item.id
+          ? { ...m, likesCount: m.likesCount + 1, liked: true }
+          : m
+      )
+    );
 
     try {
-      const res = await apiFetch(`/e/${slug}/media/${item.id}/like`, {
-        method: "POST",
-        body: JSON.stringify({ guestId }),
-      });
-      const { likesCount, liked } = res as { likesCount: number; liked: boolean };
+      const { likesCount, liked } = await postLike(slug, item.id, guestId);
       setMedia((prev) =>
         prev.map((m) =>
           m.id === item.id ? { ...m, likesCount, liked: liked ?? true } : m
         )
       );
     } catch (err) {
+      setMedia((prev) =>
+        prev.map((m) =>
+          m.id === item.id
+            ? { ...m, likesCount: previousCount, liked: false }
+            : m
+        )
+      );
       reportApiError(err, "Failed to like this moment.");
+    } finally {
+      pendingLikesRef.current.delete(item.id);
     }
   };
 
