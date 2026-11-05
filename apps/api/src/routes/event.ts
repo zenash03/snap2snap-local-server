@@ -66,6 +66,7 @@ const PLAN_FEATURE_ERRORS = {
   pov: "POV mode requires a Pro plan",
   revealDate: "Gallery reveal date requires a Pro plan",
   moderation: "Media moderation requires a Premium or Pro plan",
+  photoWall: "Live photo wall is not included on this plan",
 } as const;
 
 function isUniqueViolation(error: unknown) {
@@ -424,6 +425,9 @@ export const eventRoutes = new Hono()
         patch.coverOverlay = updates.coverOverlay;
       }
       if (updates.slideshowStyle) {
+        if (!canUseFeature(event, "photoWall")) {
+          return c.json({ error: PLAN_FEATURE_ERRORS.photoWall }, 403);
+        }
         patch.slideshowStyle = updates.slideshowStyle;
       }
 
@@ -748,6 +752,7 @@ export const publicEventRoutes = new Hono()
       coverLayout: event.coverLayout,
       coverOverlay: event.coverOverlay,
       slideshowStyle: event.slideshowStyle ?? "classic",
+      photoWallEnabled: canUseFeature(event, "photoWall"),
       moderationEnabled: canUseFeature(event, "moderation"),
       requireMediaApproval:
         Boolean(event.requireMediaApproval) && canUseFeature(event, "moderation"),

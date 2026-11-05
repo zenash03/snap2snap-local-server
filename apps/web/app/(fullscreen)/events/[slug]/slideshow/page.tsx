@@ -6,7 +6,7 @@ import {
   EventSlideshowOverlay,
   type SlideshowStyle,
 } from "@/components/event-slideshow-overlay";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, showErrorAlert } from "@/lib/api";
 
 export default function EventSlideshowPage() {
   const params = useParams();
@@ -26,9 +26,23 @@ export default function EventSlideshowPage() {
 
   useEffect(() => {
     if (!slug) return;
-    void apiFetch<{ slug: string; slideshowStyle?: SlideshowStyle }[]>("/events")
+    void apiFetch<
+      {
+        slug: string;
+        slideshowStyle?: SlideshowStyle;
+        features?: { photoWall?: boolean };
+        plan?: string;
+        paymentStatus?: string;
+      }[]
+    >("/events")
       .then((events) => {
         const found = events.find((event) => event.slug === slug);
+        const allowed = found?.features?.photoWall;
+        if (allowed === false) {
+          showErrorAlert("Live photo wall is not included on this plan.");
+          router.replace(`/events/${slug}/settings?tab=plan`);
+          return;
+        }
         if (found?.slideshowStyle === "deck" || found?.slideshowStyle === "classic") {
           setDefaultStyle(found.slideshowStyle);
         }

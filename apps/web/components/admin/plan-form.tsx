@@ -18,6 +18,7 @@ type PlanCapabilities = {
   guestLikes: boolean;
   pov: boolean;
   revealDate: boolean;
+  photoWall: boolean;
 };
 
 const EMPTY_CAPABILITIES: PlanCapabilities = {
@@ -29,6 +30,7 @@ const EMPTY_CAPABILITIES: PlanCapabilities = {
   guestLikes: false,
   pov: false,
   revealDate: false,
+  photoWall: false,
 };
 
 const CAPABILITY_FIELDS: { key: keyof Omit<PlanCapabilities, "maxMediaCount">; label: string }[] = [
@@ -39,6 +41,7 @@ const CAPABILITY_FIELDS: { key: keyof Omit<PlanCapabilities, "maxMediaCount">; l
   { key: "guestLikes", label: "Guest likes" },
   { key: "pov", label: "POV disposable-camera mode" },
   { key: "revealDate", label: "Scheduled gallery reveal" },
+  { key: "photoWall", label: "Live photo wall / slideshow" },
 ];
 
 type PlanRecord = {
@@ -102,7 +105,7 @@ export function PlanForm({ planId }: { planId?: string }) {
         setSortOrder(String(plan.sortOrder));
         setActive(plan.active);
         setFeatures(plan.features.join("\n"));
-        setCapabilities(plan.capabilities ?? EMPTY_CAPABILITIES);
+        setCapabilities({ ...EMPTY_CAPABILITIES, ...plan.capabilities });
       } catch (err) {
         reportApiError(err, "Failed to load this plan.");
       } finally {

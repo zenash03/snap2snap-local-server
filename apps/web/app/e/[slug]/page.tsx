@@ -74,6 +74,7 @@ type PublicEvent = {
   slideshowStyle?: "classic" | "deck";
   likesEnabled?: boolean;
   requireMediaApproval?: boolean;
+  photoWallEnabled?: boolean;
 };
 
 type MediaItem = {
@@ -762,7 +763,7 @@ export default function GuestEventPage() {
             Add photos
           </Button>
 
-          {galleryUnlocked && media.length > 0 && (
+          {galleryUnlocked && event.photoWallEnabled && media.length > 0 && (
             <Button
               type="button"
               variant="outline"
@@ -1077,7 +1078,7 @@ export default function GuestEventPage() {
       </Dialog>
 
       <EventSlideshowOverlay
-        open={slideshowOpen}
+        open={slideshowOpen && Boolean(event.photoWallEnabled)}
         onClose={() => setSlideshowOpen(false)}
         items={media}
         hasMore={mediaHasMore}

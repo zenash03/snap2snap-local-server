@@ -43,6 +43,7 @@ type EventRecord = {
   coverLayout?: "banner" | "card";
   coverOverlay: "none" | "gradient";
   mediaCount?: number;
+  features?: { photoWall?: boolean };
 };
 
 export default function EventDashboardPage() {
@@ -314,6 +315,17 @@ export default function EventDashboardPage() {
             <CardTitle className="text-lg">Your Photo Wall</CardTitle>
           </CardHeader>
           <CardContent className="space-y-5 pt-5">
+            {!(event.features?.photoWall ?? eventHasPaidPlan(event.plan, event.paymentStatus)) ? (
+              <p className="text-sm text-muted-foreground">
+                Live photo wall is not on this plan. An admin can enable it for the
+                plan, or{" "}
+                <Link href={`/events/${slug}/settings?tab=plan`} className="font-medium text-primary hover:underline">
+                  upgrade this event
+                </Link>
+                .
+              </p>
+            ) : (
+            <>
             <p className="text-sm text-muted-foreground">
               Display uploaded photos on projectors or TVs with the live slideshow
               link below.
@@ -364,6 +376,8 @@ export default function EventDashboardPage() {
                 How to do it?
               </Link>
             </p>
+            </>
+            )}
           </CardContent>
         </Card>
       </div>

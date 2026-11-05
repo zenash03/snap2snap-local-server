@@ -42,7 +42,7 @@ type EventRecord = {
   maxMediaCount: number;
   mediaCount?: number;
   slideshowStyle?: "classic" | "deck";
-  features?: { zipDownload: boolean };
+  features?: { zipDownload: boolean; photoWall?: boolean };
 };
 
 type Media = {
@@ -228,6 +228,8 @@ export default function EventMediaPage() {
   const guestUploadUrl = `${baseWebUrl}/e/${event.slug}`;
   const canZipDownload =
     event.features?.zipDownload ?? eventHasPaidPlan(event.plan, event.paymentStatus);
+  const canPhotoWall =
+    event.features?.photoWall ?? eventHasPaidPlan(event.plan, event.paymentStatus);
 
   return (
     <div className="space-y-6">
@@ -270,6 +272,7 @@ export default function EventMediaPage() {
                   ZIP download is not on this plan
                 </Link>
               )}
+              {canPhotoWall ? (
               <Button
                 variant="outline"
                 size="sm"
@@ -279,6 +282,14 @@ export default function EventMediaPage() {
               >
                 Start slideshow
               </Button>
+              ) : (
+                <Link
+                  href={`/events/${event.slug}/settings?tab=plan`}
+                  className="inline-flex h-8 items-center justify-center rounded-xl border px-3 text-sm font-medium hover:bg-muted"
+                >
+                  Photo wall is not on this plan
+                </Link>
+              )}
             </div>
           </div>
         </CardContent>

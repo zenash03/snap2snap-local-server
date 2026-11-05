@@ -37,6 +37,7 @@ type EventFeatures = {
   guestLikes: boolean;
   pov: boolean;
   revealDate: boolean;
+  photoWall: boolean;
   maxMediaCount: number;
 };
 
@@ -357,6 +358,8 @@ export default function EventSettingsPage() {
   const handleSavePhotoWall = async (e: FormEvent) => {
     e.preventDefault();
     if (!event) return;
+    const canSavePhotoWall =
+      event.features?.photoWall ?? eventHasPaidPlan(event.plan, event.paymentStatus);
     const canSavePov = event.features?.pov ?? eventHasProPlan(event.plan, event.paymentStatus);
     if (formPOVEnabled && !canSavePov) {
       showErrorAlert("POV mode is not included on this plan.");
@@ -372,9 +375,10 @@ export default function EventSettingsPage() {
 
     setSaving(true);
     try {
-      const body: Record<string, unknown> = {
-        slideshowStyle: formSlideshowStyle,
-      };
+      const body: Record<string, unknown> = {};
+      if (canSavePhotoWall) {
+        body.slideshowStyle = formSlideshowStyle;
+      }
       if (canSavePov) {
         body.povEnabled = formPOVEnabled;
         body.povMaxPerGuest = formPovMaxPerGuest;
@@ -434,6 +438,7 @@ export default function EventSettingsPage() {
   const canCustomize = event.features?.customization ?? hasPaid;
   const canPov = event.features?.pov ?? eventHasProPlan(event.plan, event.paymentStatus);
   const canReveal = event.features?.revealDate ?? eventHasProPlan(event.plan, event.paymentStatus);
+  const canPhotoWall = event.features?.photoWall ?? hasPaid;
   const canModerate = event.features?.moderation ?? hasPaid;
   const uploadCap = event.createdAt
     ? dateInputValue(addOneMonth(new Date(event.createdAt)).toISOString())
@@ -802,6 +807,16 @@ export default function EventSettingsPage() {
           </CardHeader>
           <CardContent>
             <form className="space-y-5" onSubmit={handleSavePhotoWall}>
+              {!canPhotoWall && (
+                <p className="text-sm text-muted-foreground">
+                  Live photo wall is off for this plan. An admin can enable it on
+                  the plan, or{" "}
+                  <Link href={`/events/${slug}/settings?tab=plan`} className="text-primary hover:underline">
+                    upgrade this event
+                  </Link>
+                  .
+                </p>
+              )}
               <div className="space-y-2">
                 <p className="text-sm font-medium">Slideshow style</p>
                 <p className="text-xs text-muted-foreground">
@@ -817,7 +832,8 @@ export default function EventSettingsPage() {
                     <label
                       key={option.value}
                       className={cn(
-                        "cursor-pointer rounded-xl border px-3 py-3",
+                        "rounded-xl border px-3 py-3",
+                        canPhotoWall ? "cursor-pointer" : "cursor-not-allowed opacity-60",
                         formSlideshowStyle === option.value
                           ? "border-primary bg-primary/10"
                           : "border-border hover:bg-muted/50"
@@ -827,6 +843,7 @@ export default function EventSettingsPage() {
                         type="radio"
                         name="slideshowStyle"
                         className="sr-only"
+                        disabled={!canPhotoWall}
                         checked={formSlideshowStyle === option.value}
                         onChange={() => setFormSlideshowStyle(option.value)}
                       />
@@ -888,7 +905,11 @@ export default function EventSettingsPage() {
                   </div>
                 </>
               )}
-              <Button type="submit" disabled={saving} className="rounded-xl">
+              <Button
+                type="submit"
+                disabled={saving || (!canPhotoWall && !canPov)}
+                className="rounded-xl"
+              >
                 {saving ? "Saving…" : "Save photo wall settings"}
               </Button>
             </form>

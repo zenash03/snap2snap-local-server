@@ -219,6 +219,7 @@ export const planCapabilitiesSchema = z.object({
   guestLikes: z.boolean(),
   pov: z.boolean(),
   revealDate: z.boolean(),
+  photoWall: z.boolean(),
 });
 
 export const pricingPlanFieldsSchema = z.object({

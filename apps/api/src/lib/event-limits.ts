@@ -15,7 +15,8 @@ export type PlanFeature =
   | "zipDownload"
   | "guestLikes"
   | "pov"
-  | "revealDate";
+  | "revealDate"
+  | "photoWall";
 
 export type PlanLimits = {
   maxMediaCount: number;
@@ -26,6 +27,7 @@ export type PlanLimits = {
   guestLikes: boolean;
   pov: boolean;
   revealDate: boolean;
+  photoWall: boolean;
 };
 
 export type StoredPlanCapabilities = {
@@ -37,6 +39,7 @@ export type StoredPlanCapabilities = {
   allowGuestLikes: boolean | null;
   allowPov: boolean | null;
   allowRevealDate: boolean | null;
+  allowPhotoWall: boolean | null;
 };
 
 export const EVENT_LIMITS = {
@@ -49,6 +52,7 @@ export const EVENT_LIMITS = {
     guestLikes: false,
     pov: false,
     revealDate: false,
+    photoWall: false,
   },
   premium: {
     maxMediaCount: 1000,
@@ -59,6 +63,7 @@ export const EVENT_LIMITS = {
     guestLikes: true,
     pov: false,
     revealDate: false,
+    photoWall: true,
   },
   pro: {
     maxMediaCount: 5000,
@@ -69,6 +74,7 @@ export const EVENT_LIMITS = {
     guestLikes: true,
     pov: true,
     revealDate: true,
+    photoWall: true,
   },
 } as const satisfies Record<string, PlanLimits>;
 
@@ -83,6 +89,7 @@ const EMPTY_LIMITS: PlanLimits = {
   guestLikes: false,
   pov: false,
   revealDate: false,
+  photoWall: false,
 };
 
 let activeCatalog: Record<string, PlanLimits> | null = null;
@@ -107,6 +114,7 @@ export function limitsFromStoredPlan(
     guestLikes: Boolean(row.allowGuestLikes),
     pov: Boolean(row.allowPov),
     revealDate: Boolean(row.allowRevealDate),
+    photoWall: row.allowPhotoWall ?? fallback.photoWall,
   };
 }
 
@@ -120,6 +128,7 @@ export function storedCapabilityColumns(limits: PlanLimits): StoredPlanCapabilit
     allowGuestLikes: limits.guestLikes,
     allowPov: limits.pov,
     allowRevealDate: limits.revealDate,
+    allowPhotoWall: limits.photoWall,
   };
 }
 
@@ -170,6 +179,7 @@ export function featureFlags(event: PlanSubject) {
     guestLikes: canUseFeature(event, "guestLikes"),
     pov: canUseFeature(event, "pov"),
     revealDate: canUseFeature(event, "revealDate"),
+    photoWall: canUseFeature(event, "photoWall"),
     maxMediaCount: getMaxMediaCount(event),
   };
 }

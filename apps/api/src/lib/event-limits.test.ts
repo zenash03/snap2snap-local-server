@@ -58,6 +58,7 @@ describe("hasPaidPlan", () => {
 describe("canUseFeature", () => {
   it("blocks every feature on the free plan", () => {
     expect(canUseFeature(event(), "moderation")).toBe(false);
+    expect(canUseFeature(event(), "photoWall")).toBe(false);
   });
 
   it("blocks features until the event is paid", () => {
@@ -71,6 +72,7 @@ describe("canUseFeature", () => {
     expect(canUseFeature(paidPremium, "moderation")).toBe(true);
     expect(canUseFeature(paidPremium, "zipDownload")).toBe(true);
     expect(canUseFeature(paidPremium, "guestLikes")).toBe(true);
+    expect(canUseFeature(paidPremium, "photoWall")).toBe(true);
     expect(canUseFeature(paidPremium, "pov")).toBe(false);
   });
 
@@ -113,6 +115,24 @@ describe("plan catalog", () => {
     expect(canUseFeature(event({ plan: "free", paymentStatus: "free" }), "zipDownload")).toBe(
       true
     );
+    setActivePlanCatalog(null);
+  });
+
+  it("lets admin enable live photo wall on free, or turn it off on premium", () => {
+    expect(canUseFeature(event(), "photoWall")).toBe(false);
+    setActivePlanCatalog({
+      free: { ...EVENT_LIMITS.free, photoWall: true },
+      premium: { ...EVENT_LIMITS.premium, photoWall: false },
+    });
+    expect(canUseFeature(event({ plan: "free", paymentStatus: "free" }), "photoWall")).toBe(
+      true
+    );
+    expect(
+      canUseFeature(event({ plan: "premium", paymentStatus: "paid" }), "photoWall")
+    ).toBe(false);
+    expect(
+      canUseFeature(event({ plan: "premium", paymentStatus: "pending" }), "photoWall")
+    ).toBe(false);
     setActivePlanCatalog(null);
   });
 });

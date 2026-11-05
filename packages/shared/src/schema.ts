@@ -224,6 +224,7 @@ export const pricingPlans = pgTable("pricing_plans", {
   allowGuestLikes: boolean("allow_guest_likes"),
   allowPov: boolean("allow_pov"),
   allowRevealDate: boolean("allow_reveal_date"),
+  allowPhotoWall: boolean("allow_photo_wall"),
 
   createdAt: timestamp("created_at", { withTimezone: true })
     .defaultNow()

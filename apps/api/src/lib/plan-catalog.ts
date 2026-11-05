@@ -22,6 +22,7 @@ export async function refreshPlanCatalog() {
         allowGuestLikes: pricingPlans.allowGuestLikes,
         allowPov: pricingPlans.allowPov,
         allowRevealDate: pricingPlans.allowRevealDate,
+        allowPhotoWall: pricingPlans.allowPhotoWall,
       })
       .from(pricingPlans);
 
