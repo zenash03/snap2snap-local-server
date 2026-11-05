@@ -42,6 +42,7 @@ type EventSlideshowOverlayProps = {
 
 const SLIDE_DURATION_MS = 4000;
 const REFRESH_INTERVAL_MS = 15000;
+const CONTROLS_HIDE_MS = 2000;
 const DECK_OFFSETS = [-2, -1, 0, 1, 2] as const;
 
 function storageKey(persistKey?: string) {
@@ -118,8 +119,15 @@ export function EventSlideshowOverlay({
   const [loading, setLoading] = useState(true);
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const [paused, setPaused] = useState(false);
+  const [controlsVisible, setControlsVisible] = useState(true);
+  const [interactionAt, setInteractionAt] = useState(0);
   const [style, setStyle] = useState<SlideshowStyle>(defaultStyle);
   const videoRef = useRef<HTMLVideoElement>(null);
+
+  const revealControls = () => {
+    setControlsVisible(true);
+    setInteractionAt(Date.now());
+  };
 
   const loadMedia = useCallback(async () => {
     if (!mediaPath) return;
@@ -141,6 +149,8 @@ export function EventSlideshowOverlay({
     setLoading(true);
     setCurrentIndex(initialIndex);
     setPaused(false);
+    setControlsVisible(true);
+    setInteractionAt(Date.now());
     setStyle(readStoredStyle(persistKey) ?? defaultStyle);
     loadMedia();
 
@@ -167,14 +177,35 @@ export function EventSlideshowOverlay({
 
   useEffect(() => {
     if (!open) return;
+    if (paused) {
+      setControlsVisible(true);
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      setControlsVisible(false);
+    }, CONTROLS_HIDE_MS);
+
+    return () => window.clearTimeout(timer);
+  }, [open, paused, interactionAt]);
+
+  useEffect(() => {
+    if (!open) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
-      if (e.key === "ArrowRight") setCurrentIndex((i) => (media.length ? (i + 1) % media.length : 0));
-      if (e.key === "ArrowLeft") setCurrentIndex((i) => (media.length ? (i - 1 + media.length) % media.length : 0));
+      if (e.key === "ArrowRight") {
+        revealControls();
+        setCurrentIndex((i) => (media.length ? (i + 1) % media.length : 0));
+      }
+      if (e.key === "ArrowLeft") {
+        revealControls();
+        setCurrentIndex((i) => (media.length ? (i - 1 + media.length) % media.length : 0));
+      }
       if (e.key === " ") {
         e.preventDefault();
         setPaused((p) => !p);
+        revealControls();
       }
     };
 
@@ -188,15 +219,27 @@ export function EventSlideshowOverlay({
   const isPhoto = isPhotoItem(current);
   const blurSrc = lowResUrl(current);
 
-  const showPrevious = () =>
+  const showPrevious = () => {
+    revealControls();
     setCurrentIndex((i) => (media.length ? (i - 1 + media.length) % media.length : 0));
-  const showNext = () =>
+  };
+  const showNext = () => {
+    revealControls();
     setCurrentIndex((i) => (media.length ? (i + 1) % media.length : 0));
+  };
 
   const chooseStyle = (next: SlideshowStyle) => {
+    revealControls();
     setStyle(next);
     writeStoredStyle(persistKey, next);
   };
+
+  const togglePlayback = () => {
+    setPaused((value) => !value);
+    revealControls();
+  };
+
+  const showPlayPause = paused || controlsVisible;
 
   const overlay = (
     <div
@@ -204,6 +247,7 @@ export function EventSlideshowOverlay({
         "fixed inset-0 z-[100] flex flex-col text-white",
         style === "deck" ? "bg-[#0b1220]" : "bg-black"
       )}
+      onPointerDown={revealControls}
     >
       {style === "deck" && blurSrc && (
         <img
@@ -302,7 +346,12 @@ export function EventSlideshowOverlay({
                   tabIndex={isCenter ? 0 : -1}
                   aria-label={isCenter ? "Current slide" : "Show this slide"}
                   onClick={() => {
-                    if (!isCenter) setCurrentIndex(wrapIndex(currentIndex + offset, media.length));
+                    if (isCenter) {
+                      togglePlayback();
+                      return;
+                    }
+                    revealControls();
+                    setCurrentIndex(wrapIndex(currentIndex + offset, media.length));
                   }}
                   className="absolute top-1/2 left-1/2 overflow-hidden rounded-[1.75rem] bg-black/30 shadow-[0_24px_60px_rgba(0,0,0,0.45)] transition-transform duration-500 ease-out"
                   style={{
@@ -364,8 +413,14 @@ export function EventSlideshowOverlay({
             <button
               type="button"
               aria-label={paused ? "Play" : "Pause"}
-              onClick={() => setPaused((value) => !value)}
-              className="absolute top-1/2 left-1/2 z-30 inline-flex size-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-sm hover:bg-black/70"
+              onClick={(event) => {
+                event.stopPropagation();
+                togglePlayback();
+              }}
+              className={cn(
+                "absolute top-1/2 left-1/2 z-30 inline-flex size-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-sm transition-opacity hover:bg-black/70",
+                showPlayPause ? "opacity-100" : "pointer-events-none opacity-0"
+              )}
             >
               {paused ? (
                 <PlayIcon weight="fill" className="size-7" />
@@ -376,7 +431,10 @@ export function EventSlideshowOverlay({
           </div>
         ) : (
           <div className="flex h-full w-full items-center justify-center px-14 sm:px-20">
-            <div className="relative flex max-h-full max-w-full items-center justify-center">
+            <div
+              className="relative flex max-h-full max-w-full cursor-pointer items-center justify-center"
+              onClick={togglePlayback}
+            >
               {isPhoto ? (
                 <GalleryViewPhoto
                   previewUrl={current.previewUrl}
@@ -398,8 +456,14 @@ export function EventSlideshowOverlay({
               <button
                 type="button"
                 aria-label={paused ? "Play" : "Pause"}
-                onClick={() => setPaused((value) => !value)}
-                className="absolute top-1/2 left-1/2 z-20 inline-flex size-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-sm hover:bg-black/70"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  togglePlayback();
+                }}
+                className={cn(
+                  "absolute top-1/2 left-1/2 z-20 inline-flex size-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-sm transition-opacity hover:bg-black/70",
+                  showPlayPause ? "opacity-100" : "pointer-events-none opacity-0"
+                )}
               >
                 {paused ? (
                   <PlayIcon weight="fill" className="size-7" />
