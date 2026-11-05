@@ -2,11 +2,11 @@ import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import type { media } from "@app/shared/schema";
 import { previewStorageKey, thumbnailStorageKey } from "./media-thumbnail.js";
-import { r2, R2_BUCKET } from "./r2.js";
+import { r2, R2_BUCKET, SIGNED_URL_EXPIRES_IN } from "./r2.js";
 
 type MediaRow = typeof media.$inferSelect;
 
-const GALLERY_URL_EXPIRES_IN = 60 * 10;
+const GALLERY_URL_EXPIRES_IN = SIGNED_URL_EXPIRES_IN;
 
 async function signedKey(key: string) {
   return getSignedUrl(

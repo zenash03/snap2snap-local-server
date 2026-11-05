@@ -19,21 +19,21 @@ export const guides: Guide[] = [
     title: "Setting up moderation for a wedding gallery",
     category: "Moderation",
     excerpt:
-      "New guest uploads appear in the gallery immediately. You can still remove anything that should not stay.",
+      "On Premium or Pro you can hold new guest uploads until you approve them.",
     readTime: "4 min read",
     sections: [
       {
         id: "how-it-works",
         title: "How uploads appear",
         paragraphs: [
-          "New photos and videos are approved as soon as the upload finishes and show up in the shared gallery. There is no review queue for new uploads.",
+          "If you turn on “Require approval before publishing” in event settings, new photos and videos wait in Need Approval. They stay out of the public gallery and slideshow until you approve them.",
         ],
       },
       {
         id: "turning-it-on",
-        title: "Removing an upload",
+        title: "Turning it on",
         paragraphs: [
-          "Open Photos & Videos and delete any item that should not stay in the album. Older items already waiting for review stay hidden until you approve or reject them.",
+          "Open Event settings → Moderation. Premium or Pro is required. Existing pending items stay hidden until you approve or reject them even if you later turn the switch off.",
         ],
       },
       {
@@ -47,7 +47,7 @@ export const guides: Guide[] = [
         id: "wedding-tips",
         title: "Tips for weddings",
         paragraphs: [
-          "Guests see new photos as soon as they upload. Check the album when you can and delete anything that should not be shared.",
+          "For a wedding, turn on approval if you want a quiet album during the ceremony, then approve a batch at a break. Guests still see their own files under My uploads.",
         ],
       },
     ],

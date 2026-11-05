@@ -3,7 +3,7 @@ import { zValidator } from "@hono/zod-validator";
 import { jwt, sign, verify as jwtVerify } from "hono/jwt";
 import { nanoid } from "nanoid";
 import { db } from "@app/shared/db";
-import { media, mediaTypeEnum, events, mediaLikes } from "@app/shared/schema";
+import { media, events, mediaLikes } from "@app/shared/schema";
 import {
   coverUploadSchema,
   createEventSchema,
@@ -20,6 +20,17 @@ import { R2_BUCKET, getSignedReadUrl, getSignedUploadUrl, r2 } from "../lib/r2.j
 import { presentGalleryMedia, presentGuestMedia } from "../lib/media-present.js";
 import { generatePhotoVariants, isPhotoMime } from "../lib/media-thumbnail.js";
 import { deleteMediaObjects } from "../lib/media-storage.js";
+import {
+  GuestUploadRejectedError,
+  insertGuestMedia,
+  mediaKeyPrefix,
+  verifyUploadGrant,
+} from "../lib/guest-upload.js";
+import {
+  consumeDownloadTicket,
+  issueDownloadTicket,
+} from "../lib/download-tickets.js";
+import { scheduleBackground } from "../lib/schedule-background.js";
 import { hashPassword, verifyPassword } from "../lib/password.js";
 import {
   DeleteObjectCommand,
@@ -33,7 +44,6 @@ import {
   clampUploadsDeadline,
   effectiveUploadsDeadline,
   featureFlags,
-  getInitialMediaStatus,
   getMaxMediaCount,
   guestUploadsOpen,
 } from "../lib/event-limits.js";
@@ -423,6 +433,12 @@ export const eventRoutes = new Hono()
       if (typeof updates.guestDownloadsEnabled === "boolean") {
         patch.guestDownloadsEnabled = updates.guestDownloadsEnabled;
       }
+      if (typeof updates.requireMediaApproval === "boolean") {
+        if (updates.requireMediaApproval && !canUseFeature(event, "moderation")) {
+          return c.json({ error: PLAN_FEATURE_ERRORS.moderation }, 403);
+        }
+        patch.requireMediaApproval = updates.requireMediaApproval;
+      }
       if (updates.uploadsDeadline) {
         patch.uploadsDeadline = clampUploadsDeadline(
           event.createdAt,
@@ -644,6 +660,10 @@ export const eventRoutes = new Hono()
         return c.json({ error: "Event not found" }, 404);
       }
 
+      if (!canUseFeature(event, "moderation")) {
+        return c.json({ error: PLAN_FEATURE_ERRORS.moderation }, 403);
+      }
+
       const [item] = await db
         .select()
         .from(media)
@@ -673,6 +693,10 @@ export const eventRoutes = new Hono()
       const [event] = await db.select().from(events).where(eq(events.slug, slug));
       if (!event || event.organizerId !== organizerId) {
         return c.json({ error: "Event not found" }, 404);
+      }
+
+      if (!canUseFeature(event, "moderation")) {
+        return c.json({ error: PLAN_FEATURE_ERRORS.moderation }, 403);
       }
 
       const [item] = await db
@@ -725,90 +749,71 @@ export const publicEventRoutes = new Hono()
       coverOverlay: event.coverOverlay,
       slideshowStyle: event.slideshowStyle ?? "classic",
       moderationEnabled: canUseFeature(event, "moderation"),
+      requireMediaApproval:
+        Boolean(event.requireMediaApproval) && canUseFeature(event, "moderation"),
       likesEnabled: canUseFeature(event, "guestLikes"),
     });
   })
   .post("/:slug/media", zValidator("json", createMediaSchema), async (c) => {
     const slug = c.req.param("slug");
-    const { key, contentType, fileSize, guestName, guestId, caption } = c.req.valid("json");
+    const { key, contentType, fileSize, uploadToken, guestName, guestId, caption } =
+      c.req.valid("json");
 
     const [event] = await db.select().from(events).where(eq(events.slug, slug));
     if (!event || !event.uploadsEnabled) {
       return c.json({ error: "Event not found or uploads disabled" }, 404);
     }
 
+    if (!(await hasGalleryAccess(c, event))) {
+      return c.json({ error: "Gallery is protected" }, 403);
+    }
+
     if (!guestUploadsOpen(event)) {
       return c.json({ error: "Uploads are closed for this event" }, 400);
     }
 
-    const mediaCountRow = await db
-      .select({ count: count() })
-      .from(media)
-      .where(eq(media.eventId, event.id));
-
-    if (mediaCountRow[0].count >= getMaxMediaCount(event)) {
-      return c.json({ error: "Upload limit reached for this event" }, 400);
+    const grantOk = await verifyUploadGrant(
+      uploadToken,
+      event,
+      { key, contentType, fileSize },
+      JWT_SECRET
+    );
+    if (!grantOk) {
+      return c.json({ error: "Upload authorization is invalid or expired" }, 403);
     }
 
-    // POV per-guest limit — guestId is required so the cap cannot be skipped
-    const povActive =
-      canUseFeature(event, "pov") &&
-      event.povEnabled &&
-      event.povMaxPerGuest > 0;
-
-    if (povActive) {
-      if (!guestId) {
-        return c.json(
-          { error: "Guest identity is required for POV uploads" },
-          400
-        );
-      }
-
-      const [guestCountRow] = await db
-        .select({ count: count() })
-        .from(media)
-        .where(and(eq(media.eventId, event.id), eq(media.guestId, guestId)));
-
-      if (guestCountRow.count >= event.povMaxPerGuest) {
-        return c.json({ error: "You have used all your shots for this event" }, 400);
-      }
-    }
-
-    const type: "photo" | "video" =
-      contentType.startsWith("video/") ? "video" : "photo";
-
-    const status = getInitialMediaStatus(event);
-
-    const [record] = await db
-      .insert(media)
-      .values({
-        eventId: event.id,
-        storageKey: key,
-        type,
-        mimeType: contentType,
+    let record;
+    try {
+      record = await insertGuestMedia({
+        event,
+        key,
+        contentType,
         fileSize,
         guestName,
         guestId,
         caption,
-        status,
-      })
-      .returning();
-
-    if (type === "photo" && isPhotoMime(contentType)) {
-      const variants = await generatePhotoVariants(key);
-      if (variants.thumbnailKey || variants.previewKey) {
-        const [updated] = await db
-          .update(media)
-          .set({
-            thumbnailKey: variants.thumbnailKey,
-            previewKey: variants.previewKey,
-          })
-          .where(eq(media.id, record.id))
-          .returning();
-        if (updated) {
-          return c.json(updated, 201);
-        }
+      });
+    } catch (error) {
+      if (error instanceof GuestUploadRejectedError) {
+        return c.json({ error: error.message }, error.status);
       }
+      throw error;
+    }
+
+    if (record.type === "photo" && isPhotoMime(contentType)) {
+      scheduleBackground(
+        c,
+        generatePhotoVariants(key).then(async (variants) => {
+          if (!variants.thumbnailKey && !variants.previewKey) return;
+          await db
+            .update(media)
+            .set({
+              thumbnailKey: variants.thumbnailKey,
+              previewKey: variants.previewKey,
+            })
+            .where(eq(media.id, record.id));
+        })
+      );
     }
 
     return c.json(record, 201);
@@ -968,30 +973,42 @@ export const publicEventRoutes = new Hono()
     }
 
     const [item] = await db
-      .select()
+      .select({ id: media.id })
       .from(media)
       .where(and(eq(media.id, id), eq(media.eventId, event.id), eq(media.status, "approved")));
 
     if (!item) return c.json({ error: "Media not found" }, 404);
 
-    const object = await r2.send(
-      new GetObjectCommand({
-        Bucket: R2_BUCKET,
-        Key: item.storageKey,
-      })
-    );
+    const token = await issueDownloadTicket(event.id, item.id);
+    return c.json({ url: `/e/${slug}/media/${id}/file?ticket=${encodeURIComponent(token)}` });
+  })
+  .get("/:slug/media/:id/file", async (c) => {
+    const slug = c.req.param("slug");
+    const id = c.req.param("id");
+    const ticket = c.req.query("ticket");
 
-    if (!object.Body) return c.json({ error: "File not found" }, 404);
+    if (!ticket) {
+      return c.json({ error: "Download ticket is required" }, 400);
+    }
 
-    const bytes = await object.Body.transformToByteArray();
-    const ext = (item.mimeType ?? "application/octet-stream").split("/")[1] || "bin";
-    const filename = `${item.id}.${ext}`;
+    const [event] = await db.select().from(events).where(eq(events.slug, slug));
+    if (!event) return c.json({ error: "Event not found" }, 404);
 
-    return c.body(Buffer.from(bytes), 200, {
-      "Content-Type": item.mimeType,
-      "Content-Disposition": `attachment; filename="${filename}"`,
-      "Content-Length": String(bytes.byteLength),
+    if (!event.guestDownloadsEnabled) {
+      return c.json({ error: "Downloads are turned off for this event" }, 403);
+    }
+
+    const consumed = await consumeDownloadTicket({
+      token: ticket,
+      mediaId: id,
+      eventId: event.id,
     });
+
+    if (!consumed) {
+      return c.json({ error: "This download link was already used or has expired" }, 410);
+    }
+
+    return c.redirect(consumed.url, 302);
   })
   .post("/:slug/media/:id/like", zValidator("json", likeMediaSchema), async (c) => {
     const slug = c.req.param("slug");
@@ -1092,13 +1109,16 @@ export const publicMediaUploadRoutes = new Hono()
       return c.json({ error: "Event not found or uploads disabled" }, 404);
     }
 
+    if (!(await hasGalleryAccess(c, event))) {
+      return c.json({ error: "Gallery is protected" }, 403);
+    }
+
     if (!guestUploadsOpen(event)) {
       return c.json({ error: "Uploads are closed for this event" }, 400);
     }
 
     const type = contentType.startsWith("video/") ? "video" : "photo";
-
-    const key = `events/${event.id}/media/${Date.now()}-${crypto.randomUUID()}`;
+    const key = `${mediaKeyPrefix(event.id)}${Date.now()}-${crypto.randomUUID()}`;
 
     const command = new PutObjectCommand({
       Bucket: R2_BUCKET,
@@ -1108,6 +1128,18 @@ export const publicMediaUploadRoutes = new Hono()
     });
 
     const uploadUrl = await getSignedUploadUrl(command);
+    const uploadToken = await sign(
+      {
+        sub: event.id,
+        slug: event.slug,
+        key,
+        contentType,
+        fileSize,
+        scope: "upload",
+        exp: Math.floor(Date.now() / 1000) + 15 * 60,
+      },
+      JWT_SECRET
+    );
 
-    return c.json({ uploadUrl, key, type });
+    return c.json({ uploadUrl, key, type, uploadToken });
   });

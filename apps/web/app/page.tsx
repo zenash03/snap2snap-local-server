@@ -19,6 +19,7 @@ import {
   defaultFaqs,
   defaultTestimonials,
 } from "@/lib/marketing-content";
+import { getPublicStats } from "@/lib/public-stats";
 
 const processSteps = [
   {
@@ -113,7 +114,9 @@ const marqueeItems = [
   "Captions & guest guestbook",
 ];
 
-export default function LandingPage() {
+export default async function LandingPage() {
+  const stats = await getPublicStats();
+
   return (
     <div className="landing-shell min-h-screen overflow-hidden bg-background text-foreground">
       <PublicHeader />
@@ -363,9 +366,9 @@ export default function LandingPage() {
             {/* Three stat tiles */}
             <div className="mt-14 grid gap-6 sm:grid-cols-3">
               {[
-                { value: 42006007, label: "moments snapped" },
-                { value: 1444522, label: "events created" },
-                { value: 10000, label: "happy hosts" },
+                { value: stats.totalMedia, label: "moments snapped" },
+                { value: stats.totalEvents, label: "events created" },
+                { value: stats.totalHosts, label: "happy hosts" },
               ].map(({ value, label }) => (
                 <div
                   key={label}

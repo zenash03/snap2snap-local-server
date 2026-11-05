@@ -5,6 +5,7 @@ type EventRow = typeof events.$inferSelect;
 export type PlanSubject = {
   plan: string;
   paymentStatus: string;
+  requireMediaApproval?: boolean | null;
 };
 
 export type PlanFeature =
@@ -173,7 +174,10 @@ export function featureFlags(event: PlanSubject) {
   };
 }
 
-export function getInitialMediaStatus(_event: PlanSubject): "approved" {
+export function getInitialMediaStatus(event: PlanSubject): "approved" | "pending" {
+  if (event.requireMediaApproval && canUseFeature(event, "moderation")) {
+    return "pending";
+  }
   return "approved";
 }
 

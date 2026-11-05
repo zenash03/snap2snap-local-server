@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   alreadyHasPlan,
+  eventHasPaidPlan,
+  eventHasProPlan,
   eventPlanSettingsPath,
   isCurrentPaidPlan,
 } from "./plans";
@@ -21,6 +23,16 @@ describe("isCurrentPaidPlan", () => {
   it("marks free as current when the event is unpaid", () => {
     expect(isCurrentPaidPlan("free", "free", "free")).toBe(true);
     expect(isCurrentPaidPlan("pro", "paid", "pro")).toBe(true);
+  });
+});
+
+describe("paid plan gates", () => {
+  it("unlocks premium features only after payment", () => {
+    expect(eventHasPaidPlan("premium", "paid")).toBe(true);
+    expect(eventHasPaidPlan("premium", "pending")).toBe(false);
+    expect(eventHasPaidPlan("free", "free")).toBe(false);
+    expect(eventHasProPlan("pro", "paid")).toBe(true);
+    expect(eventHasProPlan("premium", "paid")).toBe(false);
   });
 });
 

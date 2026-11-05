@@ -61,6 +61,7 @@ type EventRecord = {
   coverImageUrl: string | null;
   uploadsEnabled: boolean;
   guestDownloadsEnabled: boolean;
+  requireMediaApproval?: boolean;
   plan: EventPlan;
   paymentStatus: PaymentStatus;
   features?: EventFeatures;
@@ -118,6 +119,7 @@ export default function EventSettingsPage() {
   const [formSlideshowStyle, setFormSlideshowStyle] =
     useState<"classic" | "deck">("classic");
   const [formUploadsEnabled, setFormUploadsEnabled] = useState(true);
+  const [formRequireMediaApproval, setFormRequireMediaApproval] = useState(false);
   const [formGuestDownloadsEnabled, setFormGuestDownloadsEnabled] = useState(true);
   const [formUploadsDeadline, setFormUploadsDeadline] = useState("");
   const [planMessage, setPlanMessage] = useState<string | null>(null);
@@ -261,6 +263,7 @@ export default function EventSettingsPage() {
         setFormSlideshowStyle(found.slideshowStyle ?? "classic");
         setFormUploadsEnabled(found.uploadsEnabled ?? true);
         setFormGuestDownloadsEnabled(found.guestDownloadsEnabled ?? true);
+        setFormRequireMediaApproval(found.requireMediaApproval ?? false);
         if (found.uploadsDeadline) {
           setFormUploadsDeadline(dateInputValue(found.uploadsDeadline));
         }
@@ -392,6 +395,34 @@ export default function EventSettingsPage() {
     }
   };
 
+  const handleSaveModeration = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!event) return;
+    if (!(event.features?.moderation ?? eventHasPaidPlan(event.plan, event.paymentStatus))) {
+      showErrorAlert("Media approval is included on Premium and Pro.");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const updated = await apiFetch<EventRecord>(`/events/${slug}`, {
+        method: "PATCH",
+        body: JSON.stringify({ requireMediaApproval: formRequireMediaApproval }),
+      });
+      setEvent((prev) => (prev ? { ...prev, ...updated } : updated));
+      showSuccessToast(
+        "Moderation saved",
+        formRequireMediaApproval
+          ? "New guest uploads will wait for your approval."
+          : "New guest uploads will appear in the gallery immediately."
+      );
+    } catch (err) {
+      reportApiError(err, "Failed to save moderation settings");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   if (loading) {
     return <div className="text-sm text-muted-foreground">Loading settings…</div>;
   }
@@ -403,6 +434,7 @@ export default function EventSettingsPage() {
   const canCustomize = event.features?.customization ?? hasPaid;
   const canPov = event.features?.pov ?? eventHasProPlan(event.plan, event.paymentStatus);
   const canReveal = event.features?.revealDate ?? eventHasProPlan(event.plan, event.paymentStatus);
+  const canModerate = event.features?.moderation ?? hasPaid;
   const uploadCap = event.createdAt
     ? dateInputValue(addOneMonth(new Date(event.createdAt)).toISOString())
     : undefined;
@@ -869,19 +901,44 @@ export default function EventSettingsPage() {
           <CardHeader>
             <CardTitle className="text-base">Moderation</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4 text-sm text-muted-foreground">
-            <p>
-              Guest uploads appear in the gallery right away. You can still
-              delete anything that should not be there from Photos & Videos.
-              Older items already waiting for review stay hidden until you
-              approve or reject them.
-            </p>
-            <Link
-              href={`/events/${slug}/media`}
-              className="inline-flex h-9 items-center justify-center rounded-xl border px-4 text-sm font-medium hover:bg-muted"
-            >
-              Go to Photos & Videos
-            </Link>
+          <CardContent>
+            <form onSubmit={handleSaveModeration} className="space-y-4">
+              <p className="text-sm text-muted-foreground">
+                Hold new guest photos and videos until you approve them. Rejected
+                items stay out of the public gallery and slideshow. Premium or Pro
+                is required.
+              </p>
+              <label className="flex items-start gap-2 rounded-xl border bg-muted/30 p-4">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={formRequireMediaApproval}
+                  disabled={!canModerate}
+                  onChange={(e) => setFormRequireMediaApproval(e.target.checked)}
+                />
+                <span>
+                  <span className="block text-sm font-medium text-foreground">
+                    Require approval before publishing
+                  </span>
+                  <span className="block text-xs text-muted-foreground">
+                    {canModerate
+                      ? "New uploads appear under Need Approval. Guests can still see their own files in My uploads."
+                      : "Upgrade to Premium or Pro to review uploads before they go live."}
+                  </span>
+                </span>
+              </label>
+              <div className="flex flex-wrap items-center gap-3">
+                <Button type="submit" disabled={saving || !canModerate} className="rounded-xl">
+                  {saving ? "Saving…" : "Save moderation"}
+                </Button>
+                <Link
+                  href={`/events/${slug}/media`}
+                  className="inline-flex h-9 items-center justify-center rounded-xl border px-4 text-sm font-medium hover:bg-muted"
+                >
+                  Review Photos & Videos
+                </Link>
+              </div>
+            </form>
           </CardContent>
         </Card>
       )}

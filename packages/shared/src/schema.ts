@@ -70,6 +70,7 @@ export const events = pgTable("events", {
   coverImageKey: text("cover_image_key"),
   uploadsEnabled: boolean("uploads_enabled").default(true).notNull(),
   guestDownloadsEnabled: boolean("guest_downloads_enabled").default(true).notNull(),
+  requireMediaApproval: boolean("require_media_approval").default(false).notNull(),
 
   organizerId: uuid("organizer_id")
     .references(() => organizers.id, { onDelete: "cascade" })
@@ -157,6 +158,22 @@ export const mediaLikes = pgTable(
   },
   (table) => [unique().on(table.mediaId, table.guestId)]
 );
+
+export const mediaDownloadTickets = pgTable("media_download_tickets", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  token: text("token").notNull().unique(),
+  mediaId: uuid("media_id")
+    .references(() => media.id, { onDelete: "cascade" })
+    .notNull(),
+  eventId: uuid("event_id")
+    .references(() => events.id, { onDelete: "cascade" })
+    .notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
 
 export const testimonials = pgTable("testimonials", {
   id: uuid("id").defaultRandom().primaryKey(),

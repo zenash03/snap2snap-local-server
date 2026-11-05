@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, FormEvent, ReactNode } from "react";
 import { useParams } from "next/navigation";
-import { apiFetch, apiFetchBlob, ApiError, reportApiError, showErrorAlert } from "@/lib/api";
+import { API_URL, apiFetch, ApiError, reportApiError, showErrorAlert } from "@/lib/api";
 import { formatEventDate } from "@/lib/format-date";
 import {
   getGalleryUnlockToken,
@@ -73,6 +73,7 @@ type PublicEvent = {
   coverOverlay: "none" | "gradient";
   slideshowStyle?: "classic" | "deck";
   likesEnabled?: boolean;
+  requireMediaApproval?: boolean;
 };
 
 type MediaItem = {
@@ -536,13 +537,14 @@ export default function GuestEventPage() {
     if (!event?.guestDownloadsEnabled || downloading) return;
     setDownloading(true);
     try {
-      const blob = await apiFetchBlob(`/e/${slug}/media/${item.id}/download`);
-      const link = document.createElement("a");
-      const ext = (item.mimeType || "application/octet-stream").split("/")[1] || "bin";
-      link.href = URL.createObjectURL(blob);
-      link.download = `${item.id}.${ext}`;
-      link.click();
-      URL.revokeObjectURL(link.href);
+      const { url } = await apiFetch<{ url: string }>(
+        `/e/${slug}/media/${item.id}/download`
+      );
+      const frame = document.createElement("iframe");
+      frame.style.display = "none";
+      frame.src = `${API_URL}${url}`;
+      document.body.appendChild(frame);
+      window.setTimeout(() => frame.remove(), 60_000);
     } catch (err) {
       reportApiError(err, "Download isn't available for this event.");
     } finally {
@@ -961,6 +963,7 @@ export default function GuestEventPage() {
         }
         povEnabled={event.povEnabled}
         povMaxPerGuest={event.povMaxPerGuest}
+        requireMediaApproval={Boolean(event.requireMediaApproval)}
         light={isLightAlbum}
         onUploaded={() => {
           setMyUploadsRefreshKey((key) => key + 1);

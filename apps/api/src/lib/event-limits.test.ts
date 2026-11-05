@@ -148,13 +148,55 @@ describe("upload window", () => {
 });
 
 describe("getInitialMediaStatus", () => {
-  it("approves uploads immediately", () => {
+  it("approves uploads when review is off", () => {
     expect(getInitialMediaStatus(event())).toBe("approved");
     expect(
       getInitialMediaStatus(event({ plan: "premium", paymentStatus: "paid" }))
     ).toBe("approved");
     expect(
-      getInitialMediaStatus(event({ plan: "pro", paymentStatus: "paid" }))
+      getInitialMediaStatus(
+        event({
+          plan: "premium",
+          paymentStatus: "paid",
+          requireMediaApproval: false,
+        })
+      )
     ).toBe("approved");
+  });
+
+  it("does not queue review on free or unpaid events", () => {
+    expect(
+      getInitialMediaStatus(event({ requireMediaApproval: true }))
+    ).toBe("approved");
+    expect(
+      getInitialMediaStatus(
+        event({
+          plan: "premium",
+          paymentStatus: "pending",
+          requireMediaApproval: true,
+        })
+      )
+    ).toBe("approved");
+  });
+
+  it("queues review when a paid plan has approval turned on", () => {
+    expect(
+      getInitialMediaStatus(
+        event({
+          plan: "premium",
+          paymentStatus: "paid",
+          requireMediaApproval: true,
+        })
+      )
+    ).toBe("pending");
+    expect(
+      getInitialMediaStatus(
+        event({
+          plan: "pro",
+          paymentStatus: "paid",
+          requireMediaApproval: true,
+        })
+      )
+    ).toBe("pending");
   });
 });

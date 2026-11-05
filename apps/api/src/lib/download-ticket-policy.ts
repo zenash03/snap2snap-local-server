@@ -1,0 +1,2 @@
+export const DOWNLOAD_TICKET_TTL_MS = 2 * 60 * 1000;
+export const SIGNED_DOWNLOAD_EXPIRES_IN = 60;

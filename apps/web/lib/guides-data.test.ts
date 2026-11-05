@@ -17,4 +17,13 @@ describe("guides data", () => {
   it("honors a custom related-guide limit", () => {
     expect(getRelatedGuides(guides[0].slug, 1)).toHaveLength(1);
   });
+
+  it("documents paid upload approval", () => {
+    const guide = getGuideBySlug("setting-up-moderation");
+    expect(guide?.excerpt).toMatch(/approve/i);
+    expect(guide?.sections.some((section) => section.id === "turning-it-on")).toBe(
+      true
+    );
+  });
 });
+

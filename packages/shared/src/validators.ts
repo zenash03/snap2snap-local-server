@@ -81,6 +81,7 @@ export const updateEventSchema = z.object({
 
   uploadsEnabled: z.boolean().optional(),
   guestDownloadsEnabled: z.boolean().optional(),
+  requireMediaApproval: z.boolean().optional(),
   uploadsDeadline: z.string().datetime().optional(),
 });
 
@@ -104,6 +105,7 @@ export const createMediaSchema = z.object({
   key: z.string().min(1),
   contentType: z.string().min(1),
   fileSize: z.number().int().positive(),
+  uploadToken: z.string().min(20),
   guestName: z.string().min(1).max(80).optional(),
   guestId: z.string().min(8).max(64).optional(),
   caption: z.string().min(1).max(300).optional(),

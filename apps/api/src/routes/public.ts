@@ -10,6 +10,7 @@ import {
   events,
   guideComments,
   media,
+  organizers,
   pricingPlans,
   pricingPlanFeatures,
   testimonials,
@@ -24,6 +25,18 @@ import {
 import { r2, R2_BUCKET, getSignedUploadUrl } from "../lib/r2.js";
 import { clientIp } from "../lib/client-ip.js";
 import { recordSystemLog } from "../lib/system-log.js";
+import { cached } from "../lib/ttl-cache.js";
+
+/** Marketing / catalog reads change slowly — cache to protect the DB. */
+const PUBLIC_STATS_TTL_MS = 5 * 60 * 1000;
+const PUBLIC_PRICING_TTL_MS = 5 * 60 * 1000;
+const PUBLIC_TESTIMONIALS_TTL_MS = 5 * 60 * 1000;
+
+function publicCacheHeaders(maxAgeSeconds: number) {
+  return {
+    "Cache-Control": `public, max-age=${maxAgeSeconds}, s-maxage=${maxAgeSeconds}`,
+  };
+}
 
 const commentRateLimiter = rateLimiter({
   windowMs: 60 * 1000,
@@ -48,77 +61,99 @@ const reviewRateLimiter = rateLimiter({
 
 export const publicRoutes = new Hono()
   .get("/stats", async (c) => {
-    const [mediaCountRow] = await db.select({ count: count() }).from(media);
-    const [eventCountRow] = await db.select({ count: count() }).from(events);
+    const stats = await cached("public:stats", PUBLIC_STATS_TTL_MS, async () => {
+      const [mediaCountRow] = await db.select({ count: count() }).from(media);
+      const [eventCountRow] = await db.select({ count: count() }).from(events);
+      const [hostCountRow] = await db.select({ count: count() }).from(organizers);
 
-    return c.json({
-      totalMedia: Number(mediaCountRow?.count ?? 0),
-      totalEvents: Number(eventCountRow?.count ?? 0),
+      return {
+        totalMedia: Number(mediaCountRow?.count ?? 0),
+        totalEvents: Number(eventCountRow?.count ?? 0),
+        totalHosts: Number(hostCountRow?.count ?? 0),
+      };
     });
+
+    return c.json(stats, 200, publicCacheHeaders(300));
   })
 
   .get("/pricing-plans", async (c) => {
-    const plans = await db
-      .select()
-      .from(pricingPlans)
-      .where(eq(pricingPlans.active, true))
-      .orderBy(pricingPlans.sortOrder);
+    const payload = await cached(
+      "public:pricing-plans",
+      PUBLIC_PRICING_TTL_MS,
+      async () => {
+        const plans = await db
+          .select()
+          .from(pricingPlans)
+          .where(eq(pricingPlans.active, true))
+          .orderBy(pricingPlans.sortOrder);
 
-    const features = await db
-      .select()
-      .from(pricingPlanFeatures)
-      .orderBy(pricingPlanFeatures.sortOrder);
+        const features = await db
+          .select()
+          .from(pricingPlanFeatures)
+          .orderBy(pricingPlanFeatures.sortOrder);
 
-    const featuresByPlan = new Map<string, string[]>();
-    for (const feature of features) {
-      const list = featuresByPlan.get(feature.planId) ?? [];
-      list.push(feature.label);
-      featuresByPlan.set(feature.planId, list);
-    }
+        const featuresByPlan = new Map<string, string[]>();
+        for (const feature of features) {
+          const list = featuresByPlan.get(feature.planId) ?? [];
+          list.push(feature.label);
+          featuresByPlan.set(feature.planId, list);
+        }
 
-    return c.json({
-      plans: plans.map((plan) => ({
-        key: plan.key,
-        name: plan.name,
-        priceCents: plan.priceCents,
-        originalPriceCents: plan.originalPriceCents,
-        billingNote: plan.billingNote,
-        description: plan.description,
-        badge: plan.badge,
-        features: featuresByPlan.get(plan.id) ?? [],
-      })),
-    });
+        return {
+          plans: plans.map((plan) => ({
+            key: plan.key,
+            name: plan.name,
+            priceCents: plan.priceCents,
+            originalPriceCents: plan.originalPriceCents,
+            billingNote: plan.billingNote,
+            description: plan.description,
+            badge: plan.badge,
+            features: featuresByPlan.get(plan.id) ?? [],
+          })),
+        };
+      }
+    );
+
+    return c.json(payload, 200, publicCacheHeaders(300));
   })
 
   .get("/testimonials", async (c) => {
-    const rows = await db
-      .select()
-      .from(testimonials)
-      .where(eq(testimonials.published, true))
-      .orderBy(desc(testimonials.featured), desc(testimonials.createdAt))
-      .limit(20);
+    const payload = await cached(
+      "public:testimonials",
+      PUBLIC_TESTIMONIALS_TTL_MS,
+      async () => {
+        const rows = await db
+          .select()
+          .from(testimonials)
+          .where(eq(testimonials.published, true))
+          .orderBy(desc(testimonials.featured), desc(testimonials.createdAt))
+          .limit(20);
 
-    const items = await Promise.all(
-      rows.map(async (row) => ({
-        id: row.id,
-        authorName: row.authorName,
-        authorRole: row.authorRole,
-        category: row.category,
-        rating: row.rating,
-        quote: row.quote,
-        verified: row.verified,
-        createdAt: row.createdAt,
-        photoUrl: row.photoKey
-          ? await getSignedUrl(
-              r2,
-              new GetObjectCommand({ Bucket: R2_BUCKET, Key: row.photoKey }),
-              { expiresIn: 3600 }
-            )
-          : null,
-      }))
+        const items = await Promise.all(
+          rows.map(async (row) => ({
+            id: row.id,
+            authorName: row.authorName,
+            authorRole: row.authorRole,
+            category: row.category,
+            rating: row.rating,
+            quote: row.quote,
+            verified: row.verified,
+            createdAt: row.createdAt,
+            photoUrl: row.photoKey
+              ? await getSignedUrl(
+                  r2,
+                  new GetObjectCommand({ Bucket: R2_BUCKET, Key: row.photoKey }),
+                  { expiresIn: 3600 }
+                )
+              : null,
+          }))
+        );
+
+        return { testimonials: items };
+      }
     );
 
-    return c.json({ testimonials: items });
+    return c.json(payload, 200, publicCacheHeaders(300));
   })
 
   .post("/client-logs", clientLogRateLimiter, async (c) => {

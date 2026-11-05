@@ -46,6 +46,7 @@ type GuestUploadDialogProps = {
   closedMessage?: string;
   povEnabled: boolean;
   povMaxPerGuest: number;
+  requireMediaApproval?: boolean;
   light: boolean;
   /** Called after at least one file finished uploading. */
   onUploaded: () => void;
@@ -88,6 +89,7 @@ export function GuestUploadDialog({
   closedMessage,
   povEnabled,
   povMaxPerGuest,
+  requireMediaApproval = false,
   light,
   onUploaded,
 }: GuestUploadDialogProps) {
@@ -178,7 +180,7 @@ export function GuestUploadDialog({
     const { file } = item;
     const contentType = file.type || "application/octet-stream";
 
-    let presign: { uploadUrl: string; key: string };
+    let presign: { uploadUrl: string; key: string; uploadToken: string };
     try {
       presign = await apiFetchWithRetry(`/e/${slug}/upload-url`, {
         method: "POST",
@@ -195,7 +197,7 @@ export function GuestUploadDialog({
       throw err;
     }
 
-    const { uploadUrl, key } = presign;
+    const { uploadUrl, key, uploadToken } = presign;
 
     try {
       await putWithProgress(uploadUrl, file, contentType, (progress) =>
@@ -218,6 +220,7 @@ export function GuestUploadDialog({
           key,
           contentType,
           fileSize: file.size,
+          uploadToken,
           guestName: guestName || undefined,
           guestId: guestId || undefined,
           caption: item.caption || undefined,
@@ -276,7 +279,11 @@ export function GuestUploadDialog({
     }
 
     if (failed === 0) {
-      setSuccess("Uploaded. Your files are now in the album.");
+      setSuccess(
+        requireMediaApproval
+          ? "Uploaded. They will show in the album after the organizer approves them."
+          : "Uploaded. Your files are now in the album."
+      );
     } else {
       setNotice(
         doneIds.size > 0

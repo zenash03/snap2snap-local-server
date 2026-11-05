@@ -22,6 +22,7 @@ export function LegalPageLayout({
   keyPoints,
   sections,
   numbered = true,
+  showTemplateNotice = true,
 }: {
   title: string;
   effectiveDate?: string;
@@ -29,20 +30,23 @@ export function LegalPageLayout({
   keyPoints?: string[];
   sections: LegalSection[];
   numbered?: boolean;
+  showTemplateNotice?: boolean;
 }) {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <PublicHeader />
 
       <main className="mx-auto max-w-3xl px-4 py-16 sm:px-6 lg:px-8">
-        <div className="animate-in fade-in slide-in-from-bottom-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-5 py-4 text-sm leading-6 text-foreground duration-500">
-          <span className="font-semibold">Template notice:</span> this page is
-          a structural starting point, not legal or security advice. Replace
-          every bracketed placeholder with your actual company details and
-          practices, and have it reviewed before publishing.
-        </div>
+        {showTemplateNotice ? (
+          <div className="animate-in fade-in slide-in-from-bottom-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-5 py-4 text-sm leading-6 text-foreground duration-500">
+            <span className="font-semibold">Template notice:</span> this page is
+            a structural starting point, not legal or security advice. Replace
+            every bracketed placeholder with your actual company details and
+            practices, and have it reviewed before publishing.
+          </div>
+        ) : null}
 
-        <h1 className="animate-in fade-in slide-in-from-bottom-2 mt-10 text-4xl leading-tight duration-500 sm:text-5xl">
+        <h1 className={`animate-in fade-in slide-in-from-bottom-2 text-4xl leading-tight duration-500 sm:text-5xl ${showTemplateNotice ? "mt-10" : ""}`}>
           {title}
         </h1>
         {effectiveDate && (
