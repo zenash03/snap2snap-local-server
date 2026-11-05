@@ -69,6 +69,7 @@ export const events = pgTable("events", {
   eventDate: timestamp("event_date", { withTimezone: true }),
   coverImageKey: text("cover_image_key"),
   uploadsEnabled: boolean("uploads_enabled").default(true).notNull(),
+  guestDownloadsEnabled: boolean("guest_downloads_enabled").default(true).notNull(),
 
   organizerId: uuid("organizer_id")
     .references(() => organizers.id, { onDelete: "cascade" })

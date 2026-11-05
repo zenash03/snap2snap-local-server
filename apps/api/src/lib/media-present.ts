@@ -65,8 +65,13 @@ export async function presentGalleryMedia(row: MediaRow, extras: MediaExtras = {
   };
 }
 
-export async function presentGuestMedia(row: MediaRow) {
+export async function presentGuestMedia(
+  row: MediaRow,
+  options?: { allowDownload?: boolean }
+) {
   const { url, thumbnailUrl, previewUrl } = await mediaGalleryUrls(row);
+  const allowDownload = options?.allowDownload !== false;
+  const photo = isPhotoRow(row);
 
   return {
     id: row.id,
@@ -75,7 +80,7 @@ export async function presentGuestMedia(row: MediaRow) {
     guestName: row.guestName,
     caption: row.caption,
     createdAt: row.createdAt?.toISOString(),
-    url,
+    url: allowDownload || !photo ? url : previewUrl,
     thumbnailUrl,
     previewUrl,
     status: row.status,

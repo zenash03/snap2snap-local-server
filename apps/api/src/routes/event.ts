@@ -415,6 +415,9 @@ export const eventRoutes = new Hono()
       if (typeof updates.uploadsEnabled === "boolean") {
         patch.uploadsEnabled = updates.uploadsEnabled;
       }
+      if (typeof updates.guestDownloadsEnabled === "boolean") {
+        patch.guestDownloadsEnabled = updates.guestDownloadsEnabled;
+      }
       if (updates.uploadsDeadline) {
         patch.uploadsDeadline = clampUploadsDeadline(
           event.createdAt,
@@ -706,6 +709,7 @@ export const publicEventRoutes = new Hono()
       uploadsEnabled: uploadsOpen,
       uploadsDeadline: effectiveUploadsDeadline(event).toISOString(),
       uploadsClosedByDeadline: event.uploadsEnabled && !uploadsOpen,
+      guestDownloadsEnabled: event.guestDownloadsEnabled,
       protected: event.protected,
       primaryColor: event.primaryColor,
       backgroundVariant: event.backgroundVariant,
@@ -816,7 +820,11 @@ export const publicEventRoutes = new Hono()
       .where(and(eq(media.eventId, event.id), eq(media.guestId, guestId)))
       .orderBy(desc(media.createdAt));
 
-    const withUrls = await Promise.all(items.map((m) => presentGuestMedia(m)));
+    const withUrls = await Promise.all(
+      items.map((m) =>
+        presentGuestMedia(m, { allowDownload: event.guestDownloadsEnabled })
+      )
+    );
 
     return c.json({ items: withUrls });
   })
@@ -916,12 +924,16 @@ export const publicEventRoutes = new Hono()
     }
 
     const withUrls = await Promise.all(
-      items.map((m) =>
-        presentGalleryMedia(m, {
+      items.map(async (m) => {
+        const presented = await presentGalleryMedia(m, {
           likesCount: m.likesCount ?? 0,
           liked: guestId ? likedIds.has(m.id) : false,
-        })
-      )
+        });
+        if (event.guestDownloadsEnabled || presented.type === "video") {
+          return presented;
+        }
+        return { ...presented, url: presented.previewUrl };
+      })
     );
 
     const last = items[items.length - 1];
@@ -933,6 +945,47 @@ export const publicEventRoutes = new Hono()
         : null;
 
     return c.json({ items: withUrls, nextCursor, totalCount });
+  })
+  .get("/:slug/media/:id/download", async (c) => {
+    const slug = c.req.param("slug");
+    const id = c.req.param("id");
+
+    const [event] = await db.select().from(events).where(eq(events.slug, slug));
+    if (!event) return c.json({ error: "Event not found" }, 404);
+
+    if (!event.guestDownloadsEnabled) {
+      return c.json({ error: "Downloads are turned off for this event" }, 403);
+    }
+
+    if (!(await hasGalleryAccess(c, event))) {
+      return c.json({ error: "Gallery is protected" }, 403);
+    }
+
+    const [item] = await db
+      .select()
+      .from(media)
+      .where(and(eq(media.id, id), eq(media.eventId, event.id), eq(media.status, "approved")));
+
+    if (!item) return c.json({ error: "Media not found" }, 404);
+
+    const object = await r2.send(
+      new GetObjectCommand({
+        Bucket: R2_BUCKET,
+        Key: item.storageKey,
+      })
+    );
+
+    if (!object.Body) return c.json({ error: "File not found" }, 404);
+
+    const bytes = await object.Body.transformToByteArray();
+    const ext = (item.mimeType ?? "application/octet-stream").split("/")[1] || "bin";
+    const filename = `${item.id}.${ext}`;
+
+    return c.body(Buffer.from(bytes), 200, {
+      "Content-Type": item.mimeType,
+      "Content-Disposition": `attachment; filename="${filename}"`,
+      "Content-Length": String(bytes.byteLength),
+    });
   })
   .post("/:slug/media/:id/like", zValidator("json", likeMediaSchema), async (c) => {
     const slug = c.req.param("slug");

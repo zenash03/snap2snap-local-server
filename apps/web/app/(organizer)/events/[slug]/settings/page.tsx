@@ -59,6 +59,7 @@ type EventRecord = {
   coverOverlay: "none" | "gradient";
   coverImageUrl: string | null;
   uploadsEnabled: boolean;
+  guestDownloadsEnabled: boolean;
   plan: EventPlan;
   paymentStatus: PaymentStatus;
   features?: EventFeatures;
@@ -114,8 +115,8 @@ export default function EventSettingsPage() {
   const [formCoverOverlay, setFormCoverOverlay] =
     useState<"none" | "gradient">("none");
   const [formUploadsEnabled, setFormUploadsEnabled] = useState(true);
+  const [formGuestDownloadsEnabled, setFormGuestDownloadsEnabled] = useState(true);
   const [formUploadsDeadline, setFormUploadsDeadline] = useState("");
-  const [togglingUploads, setTogglingUploads] = useState(false);
   const [planMessage, setPlanMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -255,6 +256,7 @@ export default function EventSettingsPage() {
         setFormCoverLayout(found.coverLayout ?? "banner");
         setFormCoverOverlay(found.coverOverlay ?? "none");
         setFormUploadsEnabled(found.uploadsEnabled ?? true);
+        setFormGuestDownloadsEnabled(found.guestDownloadsEnabled ?? true);
         if (found.uploadsDeadline) {
           setFormUploadsDeadline(dateInputValue(found.uploadsDeadline));
         }
@@ -291,6 +293,8 @@ export default function EventSettingsPage() {
       const [year, month, day] = formUploadsDeadline.split("-").map(Number);
       body.uploadsDeadline = new Date(year, month - 1, day, 23, 59, 59, 999).toISOString();
     }
+    body.uploadsEnabled = formUploadsEnabled;
+    body.guestDownloadsEnabled = formGuestDownloadsEnabled;
     if (event.features?.passwordProtection ?? eventHasPaidPlan(event.plan, event.paymentStatus)) {
       if (formProtected !== event.protected) body.protected = formProtected;
       if (formPassword) body.password = formPassword;
@@ -377,29 +381,6 @@ export default function EventSettingsPage() {
       reportApiError(err, "Failed to save photo wall settings");
     } finally {
       setSaving(false);
-    }
-  };
-
-  const handleToggleUploads = async () => {
-    if (!event || togglingUploads) return;
-    setTogglingUploads(true);
-    try {
-      const updated = await apiFetch<EventRecord>(`/events/${slug}`, {
-        method: "PATCH",
-        body: JSON.stringify({ uploadsEnabled: !formUploadsEnabled }),
-      });
-      setEvent((prev) => (prev ? { ...prev, ...updated } : updated));
-      setFormUploadsEnabled(updated.uploadsEnabled);
-      showSuccessToast(
-        updated.uploadsEnabled ? "Uploads enabled" : "Uploads disabled",
-        updated.uploadsEnabled
-          ? "Guests can upload photos and videos again."
-          : "Guest uploads are now turned off."
-      );
-    } catch (err) {
-      reportApiError(err, "Failed to update uploads setting");
-    } finally {
-      setTogglingUploads(false);
     }
   };
 
@@ -520,31 +501,38 @@ export default function EventSettingsPage() {
               </div>
 
               <div className="space-y-3 rounded-xl border bg-muted/30 p-4">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <div className="text-sm font-medium">Guest uploads</div>
-                    <p className="text-xs text-muted-foreground">
-                      Allow guests to upload photos and videos to this event.
-                    </p>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="shrink-0 rounded-xl"
-                    onClick={handleToggleUploads}
-                    disabled={togglingUploads}
-                  >
-                    {togglingUploads
-                      ? "Updating…"
-                      : formUploadsEnabled
-                        ? "Disable uploads"
-                        : "Enable uploads"}
-                  </Button>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  Currently: {formUploadsEnabled ? "Enabled" : "Disabled"}
-                </p>
+                <label className="flex items-start gap-2">
+                  <input
+                    type="checkbox"
+                    className="mt-1"
+                    checked={formUploadsEnabled}
+                    onChange={(e) => setFormUploadsEnabled(e.target.checked)}
+                  />
+                  <span>
+                    <span className="block text-sm font-medium">
+                      Allow participants to upload
+                    </span>
+                    <span className="block text-xs text-muted-foreground">
+                      Guests can add photos and videos while this is checked and the upload due date has not passed.
+                    </span>
+                  </span>
+                </label>
+                <label className="flex items-start gap-2">
+                  <input
+                    type="checkbox"
+                    className="mt-1"
+                    checked={formGuestDownloadsEnabled}
+                    onChange={(e) => setFormGuestDownloadsEnabled(e.target.checked)}
+                  />
+                  <span>
+                    <span className="block text-sm font-medium">
+                      Allow guests to download
+                    </span>
+                    <span className="block text-xs text-muted-foreground">
+                      Guests can save photos and videos from the album. Uncheck to keep the gallery view-only.
+                    </span>
+                  </span>
+                </label>
               </div>
 
               <div className="space-y-3 rounded-xl border bg-muted/30 p-4">

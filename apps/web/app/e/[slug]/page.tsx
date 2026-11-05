@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, FormEvent, ReactNode } from "react";
 import { useParams } from "next/navigation";
-import { apiFetch, ApiError, reportApiError, showErrorAlert } from "@/lib/api";
+import { apiFetch, apiFetchBlob, ApiError, reportApiError, showErrorAlert } from "@/lib/api";
 import { formatEventDate } from "@/lib/format-date";
 import {
   getGalleryUnlockToken,
@@ -48,6 +48,7 @@ type PublicEvent = {
   eventDate: string | null;
   coverImageUrl: string | null;
   uploadsEnabled: boolean;
+  guestDownloadsEnabled?: boolean;
   uploadsDeadline?: string | null;
   uploadsClosedByDeadline?: boolean;
   protected: boolean;
@@ -126,6 +127,7 @@ function MediaTile({
   item,
   light,
   likesEnabled,
+  downloadsEnabled,
   canLike,
   onOpen,
   onLike,
@@ -133,6 +135,7 @@ function MediaTile({
   item: MediaItem;
   light: boolean;
   likesEnabled: boolean;
+  downloadsEnabled: boolean;
   canLike: boolean;
   onOpen: () => void;
   onLike: () => void;
@@ -176,6 +179,7 @@ function MediaTile({
         ) : (
           <LazyVideo
             src={item.url}
+            controlsList={downloadsEnabled ? undefined : "nodownload"}
             className="size-full object-cover"
             onError={() => setBroken(true)}
           />
@@ -254,6 +258,7 @@ export default function GuestEventPage() {
   // Lightbox state
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(0);
+  const [downloading, setDownloading] = useState(false);
 
   // Slideshow overlay
   const [slideshowOpen, setSlideshowOpen] = useState(false);
@@ -420,6 +425,24 @@ export default function GuestEventPage() {
     }
   };
 
+  const handleDownload = async (item: MediaItem) => {
+    if (!event?.guestDownloadsEnabled || downloading) return;
+    setDownloading(true);
+    try {
+      const blob = await apiFetchBlob(`/e/${slug}/media/${item.id}/download`);
+      const link = document.createElement("a");
+      const ext = (item.mimeType || "application/octet-stream").split("/")[1] || "bin";
+      link.href = URL.createObjectURL(blob);
+      link.download = `${item.id}.${ext}`;
+      link.click();
+      URL.revokeObjectURL(link.href);
+    } catch (err) {
+      reportApiError(err, "Download isn't available for this event.");
+    } finally {
+      setDownloading(false);
+    }
+  };
+
   const currentLightboxItem = media[lightboxIndex] ?? null;
 
   const openSlideshow = (startIndex = 0) => {
@@ -454,6 +477,7 @@ export default function GuestEventPage() {
   const galleryLocked = event.protected && !galleryUnlocked;
   const povLimited = event.povEnabled && event.povMaxPerGuest > 0;
   const likesEnabled = Boolean(event.likesEnabled);
+  const downloadsEnabled = event.guestDownloadsEnabled !== false;
   const galleryFilters = GALLERY_FILTERS.filter(
     (option) => option.value !== "liked" || likesEnabled
   );
@@ -772,6 +796,7 @@ export default function GuestEventPage() {
                   item={item}
                   light={isLightAlbum}
                   likesEnabled={likesEnabled}
+                  downloadsEnabled={downloadsEnabled}
                   canLike={Boolean(guestId)}
                   onOpen={() => openLightbox(idx)}
                   onLike={() => handleLike(item)}
@@ -863,6 +888,7 @@ export default function GuestEventPage() {
                 <video
                   src={currentLightboxItem.url}
                   controls
+                  controlsList={downloadsEnabled ? undefined : "nodownload"}
                   className="max-h-full max-w-full object-contain"
                 />
               )
@@ -890,6 +916,17 @@ export default function GuestEventPage() {
             </Button>
 
             <div className="flex items-center gap-3">
+              {downloadsEnabled && currentLightboxItem && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className={cn("h-12 rounded-full border px-5", t.tileBtn)}
+                  disabled={downloading}
+                  onClick={() => handleDownload(currentLightboxItem)}
+                >
+                  {downloading ? "Saving…" : "Download"}
+                </Button>
+              )}
               {likesEnabled && (
                 <Button
                   type="button"

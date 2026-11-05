@@ -78,6 +78,7 @@ export const updateEventSchema = z.object({
   coverOverlay: z.enum(["none", "gradient"]).optional(),
 
   uploadsEnabled: z.boolean().optional(),
+  guestDownloadsEnabled: z.boolean().optional(),
   uploadsDeadline: z.string().datetime().optional(),
 });
 
