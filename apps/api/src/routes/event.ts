@@ -178,6 +178,7 @@ export const eventRoutes = new Hono()
             : null,
           coverLayout: body.coverLayout ?? "banner",
           coverOverlay: body.coverOverlay ?? "none",
+          slideshowStyle: body.slideshowStyle ?? "classic",
         
           plan: "free",
           paymentStatus: "free",
@@ -262,6 +263,7 @@ export const eventRoutes = new Hono()
           povRevealAt: event.povRevealAt,
           coverLayout: event.coverLayout,
           coverOverlay: event.coverOverlay,
+          slideshowStyle: event.slideshowStyle ?? "classic",
 
           plan: event.plan,
           paymentStatus: event.paymentStatus,
@@ -410,6 +412,9 @@ export const eventRoutes = new Hono()
       }
       if (updates.coverOverlay) {
         patch.coverOverlay = updates.coverOverlay;
+      }
+      if (updates.slideshowStyle) {
+        patch.slideshowStyle = updates.slideshowStyle;
       }
 
       if (typeof updates.uploadsEnabled === "boolean") {
@@ -718,6 +723,7 @@ export const publicEventRoutes = new Hono()
       povRevealAt: event.povRevealAt,
       coverLayout: event.coverLayout,
       coverOverlay: event.coverOverlay,
+      slideshowStyle: event.slideshowStyle ?? "classic",
       moderationEnabled: canUseFeature(event, "moderation"),
       likesEnabled: canUseFeature(event, "guestLikes"),
     });

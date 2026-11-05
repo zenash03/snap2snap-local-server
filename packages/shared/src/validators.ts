@@ -53,6 +53,7 @@ export const createEventSchema = z.object({
 
   coverLayout: z.enum(["banner", "card"]).optional(),
   coverOverlay: z.enum(["none", "gradient"]).optional(),
+  slideshowStyle: z.enum(["classic", "deck"]).optional(),
 
   plan: z.enum(["free", "premium", "pro"]).optional(),
   uploadsDeadline: z.string().datetime().optional(),
@@ -76,6 +77,7 @@ export const updateEventSchema = z.object({
 
   coverLayout: z.enum(["banner", "card"]).optional(),
   coverOverlay: z.enum(["none", "gradient"]).optional(),
+  slideshowStyle: z.enum(["classic", "deck"]).optional(),
 
   uploadsEnabled: z.boolean().optional(),
   guestDownloadsEnabled: z.boolean().optional(),

@@ -57,6 +57,7 @@ type EventRecord = {
   povRevealAt: string | null;
   coverLayout: "banner" | "card";
   coverOverlay: "none" | "gradient";
+  slideshowStyle?: "classic" | "deck";
   coverImageUrl: string | null;
   uploadsEnabled: boolean;
   guestDownloadsEnabled: boolean;
@@ -114,6 +115,8 @@ export default function EventSettingsPage() {
     useState<"banner" | "card">("banner");
   const [formCoverOverlay, setFormCoverOverlay] =
     useState<"none" | "gradient">("none");
+  const [formSlideshowStyle, setFormSlideshowStyle] =
+    useState<"classic" | "deck">("classic");
   const [formUploadsEnabled, setFormUploadsEnabled] = useState(true);
   const [formGuestDownloadsEnabled, setFormGuestDownloadsEnabled] = useState(true);
   const [formUploadsDeadline, setFormUploadsDeadline] = useState("");
@@ -255,6 +258,7 @@ export default function EventSettingsPage() {
         setFormPovRevealAt(found.povRevealAt ? found.povRevealAt.slice(0, 10) : "");
         setFormCoverLayout(found.coverLayout ?? "banner");
         setFormCoverOverlay(found.coverOverlay ?? "none");
+        setFormSlideshowStyle(found.slideshowStyle ?? "classic");
         setFormUploadsEnabled(found.uploadsEnabled ?? true);
         setFormGuestDownloadsEnabled(found.guestDownloadsEnabled ?? true);
         if (found.uploadsDeadline) {
@@ -350,7 +354,8 @@ export default function EventSettingsPage() {
   const handleSavePhotoWall = async (e: FormEvent) => {
     e.preventDefault();
     if (!event) return;
-    if (!(event.features?.pov ?? eventHasProPlan(event.plan, event.paymentStatus))) {
+    const canSavePov = event.features?.pov ?? eventHasProPlan(event.plan, event.paymentStatus);
+    if (formPOVEnabled && !canSavePov) {
       showErrorAlert("POV mode is not included on this plan.");
       return;
     }
@@ -365,11 +370,14 @@ export default function EventSettingsPage() {
     setSaving(true);
     try {
       const body: Record<string, unknown> = {
-        povEnabled: formPOVEnabled,
-        povMaxPerGuest: formPovMaxPerGuest,
+        slideshowStyle: formSlideshowStyle,
       };
-      if (formPovRevealAt) {
-        body.povRevealAt = new Date(formPovRevealAt).toISOString();
+      if (canSavePov) {
+        body.povEnabled = formPOVEnabled;
+        body.povMaxPerGuest = formPovMaxPerGuest;
+        if (formPovRevealAt) {
+          body.povRevealAt = new Date(formPovRevealAt).toISOString();
+        }
       }
       const updated = await apiFetch<EventRecord>(`/events/${slug}`, {
         method: "PATCH",
@@ -762,6 +770,40 @@ export default function EventSettingsPage() {
           </CardHeader>
           <CardContent>
             <form className="space-y-5" onSubmit={handleSavePhotoWall}>
+              <div className="space-y-2">
+                <p className="text-sm font-medium">Slideshow style</p>
+                <p className="text-xs text-muted-foreground">
+                  Guests can still switch styles while the slideshow is open.
+                </p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {(
+                    [
+                      { value: "classic" as const, label: "Classic", hint: "One photo at a time" },
+                      { value: "deck" as const, label: "Deck", hint: "Stacked cards with a blurred background" },
+                    ]
+                  ).map((option) => (
+                    <label
+                      key={option.value}
+                      className={cn(
+                        "cursor-pointer rounded-xl border px-3 py-3",
+                        formSlideshowStyle === option.value
+                          ? "border-primary bg-primary/10"
+                          : "border-border hover:bg-muted/50"
+                      )}
+                    >
+                      <input
+                        type="radio"
+                        name="slideshowStyle"
+                        className="sr-only"
+                        checked={formSlideshowStyle === option.value}
+                        onChange={() => setFormSlideshowStyle(option.value)}
+                      />
+                      <span className="block text-sm font-medium">{option.label}</span>
+                      <span className="block text-xs text-muted-foreground">{option.hint}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
               <label className="flex items-start gap-2">
                 <input
                   type="checkbox"
@@ -814,7 +856,7 @@ export default function EventSettingsPage() {
                   </div>
                 </>
               )}
-              <Button type="submit" disabled={saving || !canPov} className="rounded-xl">
+              <Button type="submit" disabled={saving} className="rounded-xl">
                 {saving ? "Saving…" : "Save photo wall settings"}
               </Button>
             </form>

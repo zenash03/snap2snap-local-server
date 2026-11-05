@@ -94,6 +94,7 @@ export const events = pgTable("events", {
 
   coverLayout: text("cover_layout").default("banner").notNull(),
   coverOverlay: text("cover_overlay").default("none").notNull(),
+  slideshowStyle: text("slideshow_style").default("classic").notNull(),
 
   plan: eventPlanEnum("plan").default("free").notNull(),
   paymentStatus: paymentStatusEnum("payment_status")

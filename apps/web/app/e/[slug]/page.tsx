@@ -61,6 +61,7 @@ type PublicEvent = {
 
   coverLayout: "banner" | "card";
   coverOverlay: "none" | "gradient";
+  slideshowStyle?: "classic" | "deck";
   likesEnabled?: boolean;
 };
 
@@ -96,6 +97,16 @@ const GALLERY_FILTERS: { value: GalleryFilter; label: string }[] = [
   { value: "liked", label: "Most liked" },
 ];
 
+const MASONRY_ASPECTS = [
+  "aspect-[4/5]",
+  "aspect-[5/4]",
+  "aspect-[3/4]",
+  "aspect-[16/10]",
+  "aspect-[1/1]",
+  "aspect-[3/5]",
+  "aspect-[4/3]",
+];
+
 function isRetryableLikeError(error: unknown) {
   if (!(error instanceof ApiError)) return true;
   return error.status === 408 || error.status === 429 || error.status >= 500;
@@ -129,6 +140,7 @@ function MediaTile({
   likesEnabled,
   downloadsEnabled,
   canLike,
+  aspectClass,
   onOpen,
   onLike,
 }: {
@@ -137,6 +149,7 @@ function MediaTile({
   likesEnabled: boolean;
   downloadsEnabled: boolean;
   canLike: boolean;
+  aspectClass?: string;
   onOpen: () => void;
   onLike: () => void;
 }) {
@@ -147,7 +160,8 @@ function MediaTile({
   return (
     <div
       className={cn(
-        "group relative aspect-[4/5] overflow-hidden rounded-2xl",
+        "group relative w-full overflow-hidden rounded-xl",
+        aspectClass ?? "aspect-[4/5]",
         light ? "bg-muted" : "bg-white/5"
       )}
     >
@@ -742,7 +756,7 @@ export default function GuestEventPage() {
         )}
       </div>
 
-      <section className="mx-auto mt-6 max-w-5xl px-4 sm:px-6">
+      <section className="mx-auto mt-6 max-w-6xl px-4 sm:px-6">
         {galleryLocked ? (
           <div className={cn("mx-auto max-w-sm rounded-3xl border p-6", t.surface)}>
             <div className="flex flex-col items-center gap-3 text-center">
@@ -789,18 +803,20 @@ export default function GuestEventPage() {
           </StateMessage>
         ) : (
           <>
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+            <div className="columns-2 gap-2 sm:columns-3 lg:columns-4">
               {media.map((item, idx) => (
-                <MediaTile
-                  key={item.id}
-                  item={item}
-                  light={isLightAlbum}
-                  likesEnabled={likesEnabled}
-                  downloadsEnabled={downloadsEnabled}
-                  canLike={Boolean(guestId)}
-                  onOpen={() => openLightbox(idx)}
-                  onLike={() => handleLike(item)}
-                />
+                <div key={item.id} className="mb-2 break-inside-avoid">
+                  <MediaTile
+                    item={item}
+                    light={isLightAlbum}
+                    likesEnabled={likesEnabled}
+                    downloadsEnabled={downloadsEnabled}
+                    canLike={Boolean(guestId)}
+                    aspectClass={MASONRY_ASPECTS[idx % MASONRY_ASPECTS.length]}
+                    onOpen={() => openLightbox(idx)}
+                    onLike={() => handleLike(item)}
+                  />
+                </div>
               ))}
             </div>
 
@@ -970,6 +986,8 @@ export default function GuestEventPage() {
         mediaPath={`/e/${slug}/media`}
         eventName={event.name}
         initialIndex={slideshowStartIndex}
+        defaultStyle={event.slideshowStyle ?? "classic"}
+        persistKey={slug}
       />
     </div>
   );
