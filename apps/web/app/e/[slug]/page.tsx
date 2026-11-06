@@ -39,6 +39,11 @@ import { LazyGalleryPhoto, GalleryViewPhoto, LazyVideo } from "@/components/lazy
 import { GuestUploadDialog } from "@/components/guest-upload-dialog";
 import { GuestMyUploadsDialog } from "@/components/guest-my-uploads";
 import { getGuestSession, saveGuestSession } from "@/lib/guest-session";
+import { ShareSheet } from "@/components/share-sheet";
+import { GuestRecoveryDialog } from "@/components/guest-recovery-dialog";
+import { GuestLeaderboard } from "@/components/guest-leaderboard";
+import { eventAnnouncement, mediaPageUrl, INSTAGRAM_SHARE_NOTE } from "@/lib/share-links";
+import { useBaseWebUrl } from "@/lib/use-base-web-url";
 import {
   MEDIA_PAGE_RETRIES,
   MEDIA_PAGE_SIZE,
@@ -75,6 +80,16 @@ type PublicEvent = {
   likesEnabled?: boolean;
   requireMediaApproval?: boolean;
   photoWallEnabled?: boolean;
+  leaderboardEnabled?: boolean;
+  votingEnabled?: boolean;
+  votingDeadline?: string | null;
+  showVoteCounts?: boolean;
+  winner?: {
+    kind: string;
+    displayName: string;
+    announcedAt: string;
+    mediaId: string | null;
+  } | null;
 };
 
 type MediaItem = {
@@ -89,7 +104,7 @@ type MediaItem = {
   url: string;
   thumbnailUrl?: string;
   previewUrl?: string;
-  likesCount: number;
+  likesCount: number | null;
   liked?: boolean;
 };
 
@@ -121,7 +136,7 @@ const MASONRY_ASPECTS = [
 
 function isRetryableLikeError(error: unknown) {
   if (!(error instanceof ApiError)) return true;
-  return error.status === 408 || error.status === 429 || error.status >= 500;
+  return error.status === 408 || error.status >= 500;
 }
 
 async function postLike(slug: string, mediaId: string, guestId: string) {
@@ -152,18 +167,22 @@ function MediaTile({
   likesEnabled,
   downloadsEnabled,
   canLike,
+  showCounts,
   aspectClass,
   onOpen,
   onLike,
+  onShare,
 }: {
   item: MediaItem;
   light: boolean;
   likesEnabled: boolean;
   downloadsEnabled: boolean;
   canLike: boolean;
+  showCounts: boolean;
   aspectClass?: string;
   onOpen: () => void;
   onLike: () => void;
+  onShare: () => void;
 }) {
   const [broken, setBroken] = useState(false);
   const isPhoto = item.type === "photo" || item.mimeType.startsWith("image/");
@@ -212,6 +231,14 @@ function MediaTile({
         )}
       </button>
 
+      <button
+        type="button"
+        onClick={onShare}
+        className="absolute right-2 top-2 rounded-full bg-black/50 px-2.5 py-1 text-[11px] font-medium text-white"
+      >
+        Share
+      </button>
+
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-gradient-to-t from-black/75 via-black/30 to-transparent p-2.5 pt-10">
         <div className="min-w-0 text-white">
           {item.guestName && (
@@ -234,7 +261,9 @@ function MediaTile({
               weight={item.liked ? "fill" : "regular"}
               className={cn("size-4", item.liked ? "text-red-500" : "text-white/80")}
             />
-            <span className="text-xs font-medium">{item.likesCount}</span>
+            {showCounts && item.likesCount !== null && (
+              <span className="text-xs font-medium">{item.likesCount}</span>
+            )}
           </button>
         )}
       </div>
@@ -261,6 +290,10 @@ export default function GuestEventPage() {
   const [guestName, setGuestName] = useState(initialGuest?.name ?? "");
   const [guestId, setGuestId] = useState(initialGuest?.guestId ?? "");
   const [welcomeDone, setWelcomeDone] = useState(Boolean(initialGuest));
+  const [albumView, setAlbumView] = useState<"gallery" | "leaderboard">("gallery");
+  const [shareItem, setShareItem] = useState<MediaItem | null>(null);
+  const [recoveryOpen, setRecoveryOpen] = useState(false);
+  const baseWebUrl = useBaseWebUrl();
   const [myUploadsRefreshKey, setMyUploadsRefreshKey] = useState(0);
 
   // Upload popup
@@ -488,47 +521,81 @@ export default function GuestEventPage() {
     }
   };
 
-  const handleWelcomeSubmit = (e: FormEvent) => {
+  const handleWelcomeSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!guestName.trim() || !slug) return;
-
-    const session = saveGuestSession(slug, guestName);
-    setGuestName(session.name);
-    setGuestId(session.guestId);
+    const legacy = getGuestSession(slug);
+    try {
+      const created = await apiFetch<{ guestId: string; displayName: string }>(
+        `/e/${slug}/guest/session`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            displayName: guestName.trim(),
+            legacyGuestId: legacy?.guestId,
+          }),
+        }
+      );
+      const session = saveGuestSession(slug, created.displayName, created.guestId);
+      setGuestName(session.name);
+      setGuestId(session.guestId);
+    } catch {
+      const session = saveGuestSession(slug, guestName);
+      setGuestName(session.name);
+      setGuestId(session.guestId);
+    }
     setWelcomeDone(true);
   };
 
   const handleLike = async (item: MediaItem) => {
-    if (!event?.likesEnabled || !guestId || item.liked) return;
+    const competition = Boolean(
+      event?.leaderboardEnabled || event?.votingEnabled || event?.votingDeadline
+    );
+    if (!event?.likesEnabled || !guestId) return;
+    if (competition && event.votingEnabled === false) return;
     if (pendingLikesRef.current.has(item.id)) return;
 
     pendingLikesRef.current.add(item.id);
     const previousCount = item.likesCount;
+    const removing = Boolean(item.liked);
 
     setMedia((prev) =>
       prev.map((m) =>
         m.id === item.id
-          ? { ...m, likesCount: m.likesCount + 1, liked: true }
+          ? {
+              ...m,
+              likesCount:
+                m.likesCount === null
+                  ? null
+                  : Math.max(0, m.likesCount + (removing ? -1 : 1)),
+              liked: !removing,
+            }
           : m
       )
     );
 
     try {
-      const { likesCount, liked } = await postLike(slug, item.id, guestId);
+      const path = `/e/${slug}/media/${item.id}/like`;
+      const { likesCount, liked } = removing
+        ? await apiFetch<{ likesCount: number | null; liked: boolean }>(path, {
+            method: "DELETE",
+            body: JSON.stringify({ guestId }),
+          })
+        : await postLike(slug, item.id, guestId);
       setMedia((prev) =>
         prev.map((m) =>
-          m.id === item.id ? { ...m, likesCount, liked: liked ?? true } : m
+          m.id === item.id ? { ...m, likesCount, liked: liked ?? !removing } : m
         )
       );
     } catch (err) {
       setMedia((prev) =>
         prev.map((m) =>
           m.id === item.id
-            ? { ...m, likesCount: previousCount, liked: false }
+            ? { ...m, likesCount: previousCount, liked: removing }
             : m
         )
       );
-      reportApiError(err, "Failed to like this moment.");
+      reportApiError(err, removing ? "Failed to remove this vote." : "Failed to like this moment.");
     } finally {
       pendingLikesRef.current.delete(item.id);
     }
@@ -587,6 +654,11 @@ export default function GuestEventPage() {
   const galleryLocked = event.protected && !galleryUnlocked;
   const povLimited = event.povEnabled && event.povMaxPerGuest > 0;
   const likesEnabled = Boolean(event.likesEnabled);
+  const competition = Boolean(
+    event.leaderboardEnabled || event.votingEnabled || event.votingDeadline
+  );
+  const votingOpen = !competition || event.votingEnabled !== false;
+  const showCounts = event.showVoteCounts !== false;
   const downloadsEnabled = event.guestDownloadsEnabled !== false;
   const galleryFilters = GALLERY_FILTERS.filter(
     (option) => option.value !== "liked" || likesEnabled
@@ -701,9 +773,14 @@ export default function GuestEventPage() {
     <div className={cn("min-h-screen pb-28 sm:pb-12", t.page)}>
       <header className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 pb-3 pt-4 sm:px-6">
         <img src="/snap2snap-logo.svg" alt="Snap2Snap" className="h-8 w-auto" />
-        {guestName && (
-          <span className={cn("max-w-[55%] truncate text-xs", t.muted)}>Hi, {guestName}</span>
-        )}
+        <div className="flex items-center gap-3">
+          <button type="button" className={cn("text-xs underline", t.muted)} onClick={() => setRecoveryOpen(true)}>
+            Protect my identity
+          </button>
+          {guestName && (
+            <span className={cn("max-w-[40%] truncate text-xs", t.muted)}>Hi, {guestName}</span>
+          )}
+        </div>
       </header>
 
       {/* Cover only exists when there is one — no empty band otherwise. */}
@@ -730,6 +807,15 @@ export default function GuestEventPage() {
             <p className={cn("text-sm", t.muted)}>{formatEventDate(event.eventDate)}</p>
           )}
         </div>
+
+        {event.winner?.displayName && (
+          <div className={cn("rounded-3xl border p-4 text-center", t.surface)}>
+            <p className="text-xs font-semibold uppercase tracking-wide">Announced winner</p>
+            <p className="mt-1 text-lg font-bold">{event.winner.displayName}</p>
+            <p className={cn("mt-1 text-xs", t.muted)}>This announcement is public. Guests are not emailed automatically.</p>
+            <p className="mt-2 text-[11px] text-muted-foreground">Powered by Snap2Snap</p>
+          </div>
+        )}
 
         {event.uploadsClosedByDeadline && event.uploadsDeadline && (
           <p className={cn("text-center text-sm", t.muted)}>
@@ -852,8 +938,27 @@ export default function GuestEventPage() {
         )}
       </div>
 
+      {event.leaderboardEnabled && (
+        <div className="mx-auto mt-4 flex max-w-3xl gap-2 px-4 sm:px-6">
+          <Button type="button" variant={albumView === "gallery" ? "default" : "outline"} className="rounded-full" onClick={() => setAlbumView("gallery")}>
+            Gallery
+          </Button>
+          <Button type="button" variant={albumView === "leaderboard" ? "default" : "outline"} className="rounded-full" onClick={() => setAlbumView("leaderboard")}>
+            Leaderboard
+          </Button>
+        </div>
+      )}
+
       <section className="mx-auto mt-6 max-w-6xl px-4 sm:px-6">
-        {galleryLocked ? (
+        {albumView === "leaderboard" && event.leaderboardEnabled ? (
+          <GuestLeaderboard
+            slug={slug}
+            onOpenPhoto={(mediaId) => {
+              const index = media.findIndex((item) => item.id === mediaId);
+              if (index >= 0) openLightbox(index);
+            }}
+          />
+        ) : galleryLocked ? (
           <div className={cn("mx-auto max-w-sm rounded-3xl border p-6", t.surface)}>
             <div className="flex flex-col items-center gap-3 text-center">
               <span className="flex size-12 items-center justify-center rounded-full bg-primary/15 text-primary">
@@ -905,12 +1010,14 @@ export default function GuestEventPage() {
                   <MediaTile
                     item={item}
                     light={isLightAlbum}
-                    likesEnabled={likesEnabled}
+                    likesEnabled={likesEnabled && votingOpen}
                     downloadsEnabled={downloadsEnabled}
                     canLike={Boolean(guestId)}
+                    showCounts={showCounts}
                     aspectClass={MASONRY_ASPECTS[idx % MASONRY_ASPECTS.length]}
                     onOpen={() => openLightbox(idx)}
                     onLike={() => handleLike(item)}
+                    onShare={() => setShareItem(item)}
                   />
                 </div>
               ))}
@@ -1040,7 +1147,7 @@ export default function GuestEventPage() {
                   {downloading ? "Saving…" : "Download"}
                 </Button>
               )}
-              {likesEnabled && (
+              {likesEnabled && votingOpen && (
                 <Button
                   type="button"
                   variant="outline"
@@ -1055,7 +1162,7 @@ export default function GuestEventPage() {
                       currentLightboxItem?.liked ? "text-red-500" : "opacity-70"
                     )}
                   />
-                  {currentLightboxItem?.likesCount ?? 0}
+                  {showCounts ? (currentLightboxItem?.likesCount ?? 0) : ""}
                 </Button>
               )}
               <span className={cn("text-xs tabular-nums", t.muted)}>
@@ -1089,6 +1196,63 @@ export default function GuestEventPage() {
         initialIndex={slideshowStartIndex}
         defaultStyle={event.slideshowStyle ?? "classic"}
         persistKey={slug}
+      />
+
+      <Dialog open={Boolean(shareItem)} onOpenChange={(open) => !open && setShareItem(null)}>
+        <DialogContent className="max-w-lg rounded-2xl">
+          <DialogHeader>
+            <DialogTitle>Share photo</DialogTitle>
+          </DialogHeader>
+          {shareItem && (
+            <ShareSheet
+              title={event.name}
+              url={mediaPageUrl(baseWebUrl, slug, shareItem.id)}
+              message={eventAnnouncement(event.name, mediaPageUrl(baseWebUrl, slug, shareItem.id))}
+              extra={
+                <div className="space-y-2">
+                  {downloadsEnabled && (
+                    <Button type="button" variant="outline" className="rounded-xl" onClick={() => handleDownload(shareItem)}>
+                      Download original
+                    </Button>
+                  )}
+                  {shareItem.type === "photo" && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="rounded-xl"
+                      onClick={async () => {
+                        try {
+                          const branded = await apiFetch<{ status: string; url?: string | null }>(
+                            `/e/${slug}/media/${shareItem.id}/branded`
+                          );
+                          if (branded.status !== "ready" || !branded.url) {
+                            showErrorAlert("The branded photo is still being prepared. Try again in a moment.");
+                            return;
+                          }
+                          window.open(branded.url, "_blank", "noopener,noreferrer");
+                        } catch (error) {
+                          reportApiError(error, "Could not prepare the branded photo");
+                        }
+                      }}
+                    >
+                      Download branded photo
+                    </Button>
+                  )}
+                  <p className="text-xs text-muted-foreground">{INSTAGRAM_SHARE_NOTE}</p>
+                </div>
+              }
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+      <GuestRecoveryDialog
+        slug={slug}
+        open={recoveryOpen}
+        onOpenChange={setRecoveryOpen}
+        onRestored={(guest) => {
+          setGuestId(guest.guestId);
+          setGuestName(guest.displayName);
+        }}
       />
     </div>
   );

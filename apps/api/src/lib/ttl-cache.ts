@@ -36,6 +36,12 @@ export async function cached<T>(
   return promise;
 }
 
+export function invalidateTtlCache(prefix: string) {
+  for (const key of store.keys()) {
+    if (key.startsWith(prefix)) store.delete(key);
+  }
+}
+
 /** Test helper — clears all cached entries and in-flight loaders. */
 export function clearTtlCache() {
   store.clear();

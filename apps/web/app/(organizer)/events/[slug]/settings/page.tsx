@@ -27,7 +27,11 @@ import {
   Shield,
   SlidersHorizontal,
   Sparkles,
+  Trophy,
 } from "lucide-react";
+import { eventPageUrl, winnerAnnouncement } from "@/lib/share-links";
+import { ShareSheet } from "@/components/share-sheet";
+import { useBaseWebUrl } from "@/lib/use-base-web-url";
 
 type EventFeatures = {
   moderation: boolean;
@@ -63,6 +67,16 @@ type EventRecord = {
   uploadsEnabled: boolean;
   guestDownloadsEnabled: boolean;
   requireMediaApproval?: boolean;
+  description?: string | null;
+  hashtag?: string | null;
+  leaderboardEnabled?: boolean;
+  votingEnabled?: boolean;
+  votingDeadline?: string | null;
+  showVoteCounts?: boolean;
+  allowSelfVoting?: boolean;
+  hideAttribution?: boolean;
+  winnerDisplayName?: string | null;
+  winnerAnnouncedAt?: string | null;
   plan: EventPlan;
   paymentStatus: PaymentStatus;
   features?: EventFeatures;
@@ -86,6 +100,7 @@ const TABS = [
   { id: "appearance", label: "Appearance", icon: ImageIcon },
   { id: "photo-wall", label: "Photo Wall", icon: Monitor },
   { id: "moderation", label: "Moderation", icon: Shield },
+  { id: "competition", label: "Competition", icon: Trophy },
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
@@ -101,6 +116,16 @@ export default function EventSettingsPage() {
   const [event, setEvent] = useState<EventRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [formDescription, setFormDescription] = useState("");
+  const [formHashtag, setFormHashtag] = useState("");
+  const [formLeaderboard, setFormLeaderboard] = useState(false);
+  const [formVoting, setFormVoting] = useState(false);
+  const [formVotingDeadline, setFormVotingDeadline] = useState("");
+  const [formShowVotes, setFormShowVotes] = useState(true);
+  const [formSelfVote, setFormSelfVote] = useState(false);
+  const [formHideAttribution, setFormHideAttribution] = useState(false);
+  const [winnerNote, setWinnerNote] = useState<string | null>(null);
+  const baseWebUrl = useBaseWebUrl();
 
   const [formName, setFormName] = useState("");
   const [formDate, setFormDate] = useState("");
@@ -265,6 +290,15 @@ export default function EventSettingsPage() {
         setFormUploadsEnabled(found.uploadsEnabled ?? true);
         setFormGuestDownloadsEnabled(found.guestDownloadsEnabled ?? true);
         setFormRequireMediaApproval(found.requireMediaApproval ?? false);
+        setFormDescription(found.description ?? "");
+        setFormHashtag(found.hashtag ?? "");
+        setFormLeaderboard(found.leaderboardEnabled ?? false);
+        setFormVoting(found.votingEnabled ?? false);
+        setFormVotingDeadline(found.votingDeadline ? found.votingDeadline.slice(0, 16) : "");
+        setFormShowVotes(found.showVoteCounts ?? true);
+        setFormSelfVote(found.allowSelfVoting ?? false);
+        setFormHideAttribution(found.hideAttribution ?? false);
+        setWinnerNote(found.winnerDisplayName ?? null);
         if (found.uploadsDeadline) {
           setFormUploadsDeadline(dateInputValue(found.uploadsDeadline));
         }
@@ -913,6 +947,119 @@ export default function EventSettingsPage() {
                 {saving ? "Saving…" : "Save photo wall settings"}
               </Button>
             </form>
+          </CardContent>
+        </Card>
+      )}
+
+      {tab === "competition" && (
+        <Card className="rounded-2xl">
+          <CardHeader>
+            <CardTitle className="text-base">Competition</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form
+              className="space-y-4"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setSaving(true);
+                try {
+                  const updated = await apiFetch<EventRecord>(`/events/${slug}`, {
+                    method: "PATCH",
+                    body: JSON.stringify({
+                      description: formDescription,
+                      hashtag: formHashtag.replace(/^#/, ""),
+                      leaderboardEnabled: formLeaderboard,
+                      votingEnabled: formVoting,
+                      showVoteCounts: formShowVotes,
+                      allowSelfVoting: formSelfVote,
+                      hideAttribution: formHideAttribution,
+                      votingDeadline: formVotingDeadline
+                        ? new Date(formVotingDeadline).toISOString()
+                        : null,
+                    }),
+                  });
+                  setEvent((prev) => (prev ? { ...prev, ...updated } : updated));
+                  showSuccessToast("Competition saved", "Leaderboard and voting settings were updated.");
+                } catch (err) {
+                  reportApiError(err, "Failed to save competition settings");
+                } finally {
+                  setSaving(false);
+                }
+              }}
+            >
+              <p className="text-sm text-muted-foreground">
+                Voting stays off until you enable it. Likes on events that are not in competition mode keep working. Self-voting is off while voting is on.
+              </p>
+              <label className="block space-y-1 text-sm">
+                Description
+                <textarea className="min-h-20 w-full rounded-xl border px-3 py-2" value={formDescription} onChange={(e) => setFormDescription(e.target.value)} />
+              </label>
+              <label className="block space-y-1 text-sm">
+                Hashtag
+                <input className="h-10 w-full rounded-xl border px-3" value={formHashtag} onChange={(e) => setFormHashtag(e.target.value)} />
+              </label>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={formLeaderboard} onChange={(e) => setFormLeaderboard(e.target.checked)} /> Show leaderboard</label>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={formVoting} onChange={(e) => setFormVoting(e.target.checked)} /> Allow voting</label>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={formShowVotes} onChange={(e) => setFormShowVotes(e.target.checked)} /> Show vote counts</label>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={formSelfVote} onChange={(e) => setFormSelfVote(e.target.checked)} /> Allow guests to vote for their own photos</label>
+              <label className="block space-y-1 text-sm">
+                Voting deadline
+                <input type="datetime-local" className="h-10 w-full rounded-xl border px-3" value={formVotingDeadline} onChange={(e) => setFormVotingDeadline(e.target.value)} />
+              </label>
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={formHideAttribution} onChange={(e) => setFormHideAttribution(e.target.checked)} disabled={!eventHasProPlan(event.plan, event.paymentStatus)} />
+                Hide Snap2Snap attribution on branded photos (paid Pro)
+              </label>
+              <Button type="submit" disabled={saving} className="rounded-xl">{saving ? "Saving…" : "Save competition"}</Button>
+            </form>
+            <div className="mt-6 space-y-3 border-t pt-4">
+              <p className="text-sm font-medium">Announce a winner</p>
+              <p className="text-xs text-muted-foreground">
+                Pick a ranked photo or participant. This publishes a winner card. It does not email guests.
+              </p>
+              {winnerNote && <p className="text-sm">Current announcement: {winnerNote}</p>}
+              <Button
+                type="button"
+                variant="outline"
+                className="rounded-xl"
+                onClick={async () => {
+                  try {
+                    const board = await apiFetch<{ items: { mediaId: string; displayName: string; rank: number }[] }>(
+                      `/events/${slug}/leaderboard/photos?limit=5`
+                    );
+                    const top = board.items[0];
+                    if (!top) {
+                      showErrorAlert("There is no approved photo to announce yet.");
+                      return;
+                    }
+                    const saved = await apiFetch<{ winner: { winnerDisplayName: string | null } }>(`/events/${slug}/winner`, {
+                      method: "POST",
+                      body: JSON.stringify({ kind: "photo", mediaId: top.mediaId }),
+                    });
+                    setWinnerNote(saved.winner.winnerDisplayName);
+                    showSuccessToast("Winner announced", `${top.displayName} is now shown on the event page.`);
+                  } catch (err) {
+                    reportApiError(err, "Could not announce a winner");
+                  }
+                }}
+              >
+                Announce current top photo
+              </Button>
+              {event.winnerDisplayName && (
+                <ShareSheet
+                  title={`${event.name} winner`}
+                  url={eventPageUrl(baseWebUrl, slug)}
+                  message={winnerAnnouncement(event.name, event.winnerDisplayName, eventPageUrl(baseWebUrl, slug))}
+                />
+              )}
+              {!event.winnerDisplayName && winnerNote && (
+                <ShareSheet
+                  title={`${event.name} winner`}
+                  url={eventPageUrl(baseWebUrl, slug)}
+                  message={winnerAnnouncement(event.name, winnerNote, eventPageUrl(baseWebUrl, slug))}
+                />
+              )}
+            </div>
           </CardContent>
         </Card>
       )}

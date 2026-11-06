@@ -30,6 +30,14 @@ import { cn } from "@/lib/utils";
 import { renderQrCard } from "@/lib/qr-card-renderer";
 import { CoverUploadField } from "@/components/cover-upload-field";
 import { eventHasPaidPlan, type EventPlan, type PaymentStatus } from "@/lib/plans";
+import { eventAnnouncement } from "@/lib/share-links";
+import { ShareSheet } from "@/components/share-sheet";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 type EventRecord = {
   id: string;
@@ -57,6 +65,8 @@ export default function EventDashboardPage() {
   const [downloadingQr, setDownloadingQr] = useState(false);
   const [qrDialogOpen, setQrDialogOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [announcement, setAnnouncement] = useState("");
 
   const baseWebUrl = useBaseWebUrl();
   const albumUrl = event ? `${baseWebUrl}/e/${event.slug}` : "";
@@ -249,6 +259,17 @@ export default function EventDashboardPage() {
               <div className="flex gap-2">
                 <Button
                   variant="outline"
+                  size="sm"
+                  className="shrink-0 rounded-xl"
+                  onClick={() => {
+                    setAnnouncement(eventAnnouncement(event.name, albumUrl));
+                    setShareOpen(true);
+                  }}
+                >
+                  Share event
+                </Button>
+                <Button
+                  variant="outline"
                   size="icon"
                   className="shrink-0 rounded-xl"
                   onClick={() => handleCopy(albumUrl)}
@@ -389,6 +410,23 @@ export default function EventDashboardPage() {
           if (!open) markWelcomeSeen(slug);
         }}
       />
+
+      <Dialog open={shareOpen} onOpenChange={setShareOpen}>
+        <DialogContent className="max-w-lg rounded-2xl">
+          <DialogHeader>
+            <DialogTitle>Share event</DialogTitle>
+          </DialogHeader>
+          <ShareSheet
+            title={event.name}
+            url={albumUrl}
+            message={announcement}
+            onMessageChange={setAnnouncement}
+          />
+          <p className="text-xs text-muted-foreground">
+            WhatsApp, email, and Gmail open a draft. Nothing is sent until you send it yourself.
+          </p>
+        </DialogContent>
+      </Dialog>
 
       <QrDownloadDialog
         open={qrDialogOpen}

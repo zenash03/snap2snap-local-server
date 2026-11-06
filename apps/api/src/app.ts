@@ -1,6 +1,7 @@
 import "./load-env.js";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
+import { bodyLimit } from "hono/body-limit";
 import { authRoutes } from "./routes/auth.js";
 import {
   eventRoutes,
@@ -14,13 +15,22 @@ import { whopWebhookRoutes } from "./routes/whop-webhook.js";
 import { dashboardRoutes } from "./routes/dashboard.js";
 import { publicRoutes } from "./routes/public.js";
 import { adminRoutes } from "./routes/admin.js";
+import { guestIdentityRoutes } from "./routes/guest-identity.js";
+import {
+  organizerLeaderboardRoutes,
+  publicLeaderboardRoutes,
+} from "./routes/leaderboard.js";
 import { clientIp } from "./lib/client-ip.js";
 import { recordSystemLog } from "./lib/system-log.js";
 import {
   authRateLimiter,
   downloadRateLimiter,
   globalRateLimiter,
+  leaderboardRateLimiter,
   likeRateLimiter,
+  otpRequestRateLimiter,
+  otpVerifyRateLimiter,
+  publicReadRateLimiter,
   unlockRateLimiter,
   uploadRateLimiter,
 } from "./lib/rate-limit.js";
@@ -45,10 +55,18 @@ app.use(
   cors({
     origin: corsOrigin(),
     allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowHeaders: ["Content-Type", "Authorization", "X-Gallery-Token"],
+    allowHeaders: ["Content-Type", "Authorization", "X-Gallery-Token", "X-Snap-Request"],
+    credentials: true,
     maxAge: 86400,
   })
 );
+
+const tooLarge = (c: { json: (body: unknown, status: number) => Response }) =>
+  c.json({ error: "Request body is too large" }, 413);
+
+app.use("/auth/*", bodyLimit({ maxSize: 64 * 1024, onError: tooLarge }));
+app.use("/events/*", bodyLimit({ maxSize: 256 * 1024, onError: tooLarge }));
+app.use("/e/*", bodyLimit({ maxSize: 256 * 1024, onError: tooLarge }));
 
 app.use("*", globalRateLimiter);
 
@@ -74,6 +92,7 @@ app.use("/auth/google", authRateLimiter);
 app.route("/auth", authRoutes);
 app.route("/auth", googleAuthRoutes);
 app.route("/events", eventRoutes);
+app.route("/events", organizerLeaderboardRoutes);
 app.route("/qr", qrRoutes);
 app.route("/billing", billingRoutes);
 app.route("/webhooks", whopWebhookRoutes);
@@ -90,8 +109,15 @@ app.route(
     .use("/:slug/media/:id/like", likeRateLimiter)
     .use("/:slug/media/:id/download", downloadRateLimiter)
     .use("/:slug/media/:id/file", downloadRateLimiter)
+    .use("/:slug/media/:id/branded", downloadRateLimiter)
+    .use("/:slug/guest/recovery/request", otpRequestRateLimiter)
+    .use("/:slug/guest/recovery/verify", otpVerifyRateLimiter)
+    .use("/:slug/leaderboard/*", leaderboardRateLimiter)
+    .use("*", publicReadRateLimiter)
     .route("/", publicEventRoutes)
     .route("/", publicMediaUploadRoutes)
+    .route("/", guestIdentityRoutes)
+    .route("/", publicLeaderboardRoutes)
 );
 
 export default app;

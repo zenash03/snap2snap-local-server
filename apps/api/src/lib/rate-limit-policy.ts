@@ -6,6 +6,12 @@ export const RATE_LIMIT_POLICY = {
   unlockPerIpPerMinute: 8,
   likePerIpPerMinute: 60,
   downloadPerIpPerMinute: 20,
+  otpRequestPerIpPerMinute: 5,
+  otpRequestPerEmailPer10Minutes: 3,
+  otpVerifyPerIpPerMinute: 10,
+  leaderboardPerIpPerMinute: 300,
+  leaderboardPerEventPerMinute: 2000,
+  publicEventPerIpPerMinute: 600,
   /** Presign + register = 2 POSTs per file. 800 ≈ 400 files/min for the whole event. */
   uploadPerEventPerMinute: 800,
 } as const;

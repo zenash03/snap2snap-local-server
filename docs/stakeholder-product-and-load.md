@@ -34,7 +34,7 @@ There is **no WebSocket or SSE**. Guests refresh or use infinite scroll. The sli
 - Rate limits: auth/unlock tight per IP; **uploads capped per event** so a wedding hall on one public IP is not treated as one user; public gallery **GET**s skip the global IP cap
 - Edge DDoS remains **Vercel/Cloudflare**. In-process limits do not stop a volumetric attack.
 
-Guest identity is a `guestId` in `localStorage`. That is enough for POV and likes on one phone, not a legal identity.
+Guest identity is an event-scoped profile. A browser cookie keeps it across restarts. An optional email code restores the same uploads and votes on another device. `localStorage` still remembers the display name for older browsers, and it is not the session credential.
 
 Preview-only when guest download is off is intentional: the client stays light and the API does not stream originals.
 
@@ -42,7 +42,7 @@ Preview-only when guest download is off is intentional: the client stays light a
 
 `organizers` → `events` → `media` → `media_likes` / `media_download_tickets`. Also pricing plans, testimonials, FAQs (table only), guide comments, platform settings, system logs.
 
-New: `events.require_media_approval`, `media_download_tickets`. Apply with `pnpm db:push`.
+New: `events.require_media_approval`, `media_download_tickets`, competition columns, `guest_profiles`, `guest_email_otps`, `guest_sessions`, `rate_limit_buckets`. Apply with `pnpm db:push`.
 
 ## Missing vs unfamiliar
 

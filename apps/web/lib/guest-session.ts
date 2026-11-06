@@ -21,11 +21,11 @@ export function getGuestSession(slug: string): GuestSession | null {
   }
 }
 
-export function saveGuestSession(slug: string, name: string): GuestSession {
+export function saveGuestSession(slug: string, name: string, guestId?: string): GuestSession {
   const trimmedName = name.trim();
   const existing = getGuestSession(slug);
   const session: GuestSession = {
-    guestId: existing?.guestId ?? crypto.randomUUID(),
+    guestId: guestId ?? existing?.guestId ?? crypto.randomUUID(),
     name: trimmedName,
   };
 

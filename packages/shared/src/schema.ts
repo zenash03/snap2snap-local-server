@@ -7,6 +7,9 @@ import {
   integer,
   pgEnum,
   unique,
+  uniqueIndex,
+  index,
+  primaryKey,
 } from "drizzle-orm/pg-core";
 
 export const mediaTypeEnum = pgEnum("media_type", ["photo", "video"]);
@@ -97,6 +100,20 @@ export const events = pgTable("events", {
   coverOverlay: text("cover_overlay").default("none").notNull(),
   slideshowStyle: text("slideshow_style").default("classic").notNull(),
 
+  description: text("description"),
+  hashtag: text("hashtag"),
+  leaderboardEnabled: boolean("leaderboard_enabled").default(false).notNull(),
+  votingEnabled: boolean("voting_enabled").default(false).notNull(),
+  votingDeadline: timestamp("voting_deadline", { withTimezone: true }),
+  showVoteCounts: boolean("show_vote_counts").default(true).notNull(),
+  allowSelfVoting: boolean("allow_self_voting").default(false).notNull(),
+  hideAttribution: boolean("hide_attribution").default(false).notNull(),
+  winnerKind: text("winner_kind"),
+  winnerMediaId: uuid("winner_media_id"),
+  winnerGuestId: text("winner_guest_id"),
+  winnerDisplayName: text("winner_display_name"),
+  winnerAnnouncedAt: timestamp("winner_announced_at", { withTimezone: true }),
+
   plan: eventPlanEnum("plan").default("free").notNull(),
   paymentStatus: paymentStatusEnum("payment_status")
     .default("free")
@@ -134,13 +151,22 @@ export const media = pgTable("media", {
 
   likesCount: integer("likes_count").default(0).notNull(),
   status: text("status").default("approved").notNull(),
+  brandedKey: text("branded_key"),
 
   createdAt: timestamp("created_at", {
     withTimezone: true,
   })
     .defaultNow()
     .notNull(),
-});
+}, (table) => [
+  index("media_event_status_idx").on(table.eventId, table.status),
+  index("media_event_guest_idx").on(table.eventId, table.guestId),
+  index("media_event_status_likes_idx").on(
+    table.eventId,
+    table.status,
+    table.likesCount
+  ),
+]);
 
 export const mediaLikes = pgTable(
   "media_likes",
@@ -156,7 +182,96 @@ export const mediaLikes = pgTable(
       .defaultNow()
       .notNull(),
   },
-  (table) => [unique().on(table.mediaId, table.guestId)]
+  (table) => [
+    unique().on(table.mediaId, table.guestId),
+    index("media_likes_guest_idx").on(table.guestId),
+  ]
+);
+
+export const guestProfiles = pgTable(
+  "guest_profiles",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    eventId: uuid("event_id")
+      .references(() => events.id, { onDelete: "cascade" })
+      .notNull(),
+    guestId: text("guest_id").notNull(),
+    displayName: text("display_name").notNull(),
+    emailNormalized: text("email_normalized"),
+    emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("guest_profiles_event_guest_unique").on(table.eventId, table.guestId),
+    uniqueIndex("guest_profiles_event_email_unique").on(
+      table.eventId,
+      table.emailNormalized
+    ),
+    index("guest_profiles_event_idx").on(table.eventId),
+  ]
+);
+
+export const guestEmailOtps = pgTable(
+  "guest_email_otps",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    eventId: uuid("event_id")
+      .references(() => events.id, { onDelete: "cascade" })
+      .notNull(),
+    emailNormalized: text("email_normalized").notNull(),
+    otpHash: text("otp_hash").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    attempts: integer("attempts").default(0).notNull(),
+    consumedAt: timestamp("consumed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("guest_email_otps_lookup_idx").on(
+      table.eventId,
+      table.emailNormalized,
+      table.createdAt
+    ),
+  ]
+);
+
+export const guestSessions = pgTable(
+  "guest_sessions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    eventId: uuid("event_id")
+      .references(() => events.id, { onDelete: "cascade" })
+      .notNull(),
+    guestId: text("guest_id").notNull(),
+    tokenHash: text("token_hash").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("guest_sessions_token_hash_unique").on(table.tokenHash),
+    index("guest_sessions_event_guest_idx").on(table.eventId, table.guestId),
+  ]
+);
+
+export const rateLimitBuckets = pgTable(
+  "rate_limit_buckets",
+  {
+    bucketKey: text("bucket_key").notNull(),
+    windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+    hits: integer("hits").default(0).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.bucketKey, table.windowStart] }),
+    index("rate_limit_buckets_window_idx").on(table.windowStart),
+  ]
 );
 
 export const mediaDownloadTickets = pgTable("media_download_tickets", {

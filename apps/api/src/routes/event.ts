@@ -16,6 +16,20 @@ import {
   likeMediaSchema,
 } from "@app/shared/validators";
 import { count, desc, eq, lt, and, sql, or, ilike, inArray, type SQLWrapper } from "drizzle-orm";
+import { contentMatchesDeclared } from "../lib/media-sniff.js";
+import { consumeSharedRateLimit } from "../lib/distributed-rate-limit.js";
+import { RATE_LIMIT_POLICY } from "../lib/rate-limit-policy.js";
+import { deleteLike, insertLike } from "../lib/vote-store.js";
+import { invalidateTtlCache } from "../lib/ttl-cache.js";
+import {
+  competitionModeEnabled,
+  evaluateVote,
+  showSnapAttribution,
+  voteCountsVisible,
+} from "../lib/competition-rules.js";
+import { guestWriteAllowed, readGuestSession } from "../lib/guest-session.js";
+import { clientIp } from "../lib/client-ip.js";
+import { recordSystemLog } from "../lib/system-log.js";
 import { R2_BUCKET, getSignedReadUrl, getSignedUploadUrl, r2 } from "../lib/r2.js";
 import { presentGalleryMedia, presentGuestMedia } from "../lib/media-present.js";
 import { generatePhotoVariants, isPhotoMime } from "../lib/media-thumbnail.js";
@@ -275,6 +289,20 @@ export const eventRoutes = new Hono()
           coverLayout: event.coverLayout,
           coverOverlay: event.coverOverlay,
           slideshowStyle: event.slideshowStyle ?? "classic",
+          description: event.description,
+          hashtag: event.hashtag,
+          leaderboardEnabled: event.leaderboardEnabled,
+          votingEnabled: event.votingEnabled,
+          votingDeadline: event.votingDeadline,
+          showVoteCounts: event.showVoteCounts,
+          allowSelfVoting: event.allowSelfVoting,
+          hideAttribution: event.hideAttribution,
+          guestDownloadsEnabled: event.guestDownloadsEnabled,
+          requireMediaApproval: event.requireMediaApproval,
+          winnerKind: event.winnerKind,
+          winnerDisplayName: event.winnerDisplayName,
+          winnerAnnouncedAt: event.winnerAnnouncedAt,
+          winnerMediaId: event.winnerMediaId,
 
           plan: event.plan,
           paymentStatus: event.paymentStatus,
@@ -448,6 +476,37 @@ export const eventRoutes = new Hono()
           event.createdAt,
           new Date(updates.uploadsDeadline)
         );
+      }
+      if (updates.description !== undefined) patch.description = updates.description;
+      if (updates.hashtag !== undefined) patch.hashtag = updates.hashtag || null;
+      if (typeof updates.leaderboardEnabled === "boolean") {
+        patch.leaderboardEnabled = updates.leaderboardEnabled;
+      }
+      if (typeof updates.votingEnabled === "boolean") {
+        patch.votingEnabled = updates.votingEnabled;
+      }
+      if (updates.votingDeadline === null) {
+        patch.votingDeadline = null;
+      } else if (updates.votingDeadline) {
+        patch.votingDeadline = new Date(updates.votingDeadline);
+      }
+      if (typeof updates.showVoteCounts === "boolean") {
+        patch.showVoteCounts = updates.showVoteCounts;
+      }
+      if (typeof updates.allowSelfVoting === "boolean") {
+        patch.allowSelfVoting = updates.allowSelfVoting;
+      }
+      if (typeof updates.hideAttribution === "boolean") {
+        if (
+          updates.hideAttribution &&
+          !(event.plan === "pro" && event.paymentStatus === "paid")
+        ) {
+          return c.json(
+            { error: "Removing Snap2Snap attribution requires a paid Pro plan" },
+            403
+          );
+        }
+        patch.hideAttribution = updates.hideAttribution;
       }
 
       if (Object.keys(patch).length === 0) {
@@ -722,6 +781,102 @@ export const eventRoutes = new Hono()
     }
   );
 
+async function objectMatchesDeclaredType(key: string, contentType: string) {
+  try {
+    const object = await r2.send(
+      new GetObjectCommand({
+        Bucket: R2_BUCKET,
+        Key: key,
+        Range: "bytes=0-31",
+      })
+    );
+    if (!object.Body) return false;
+    const bytes = new Uint8Array(await object.Body.transformToByteArray());
+    return contentMatchesDeclared(bytes, contentType);
+  } catch {
+    return false;
+  }
+}
+
+async function applyVote(c: Context, action: "like" | "unlike", bodyGuestId?: string) {
+  const slug = c.req.param("slug") ?? "";
+  const id = c.req.param("id") ?? "";
+
+  const [event] = await db.select().from(events).where(eq(events.slug, slug));
+  if (!event) return c.json({ error: "Event not found" }, 404);
+
+  if (!(await hasGalleryAccess(c, event))) {
+    return c.json({ error: "Gallery is protected" }, 403);
+  }
+
+  const likeLimit = await consumeSharedRateLimit(
+    `like:${clientIp(c)}`,
+    RATE_LIMIT_POLICY.likePerIpPerMinute
+  );
+  if (!likeLimit.allowed) {
+    c.header("Retry-After", String(likeLimit.retryAfterSeconds));
+    return c.json({ error: "Too many like requests. Please wait a moment and try again." }, 429);
+  }
+
+  const cookieGuest = guestWriteAllowed(c)
+    ? await readGuestSession(c, event.id, event.slug)
+    : null;
+  const guestId = cookieGuest ?? bodyGuestId;
+  if (!guestId) return c.json({ error: "Guest identity is required" }, 400);
+
+  const [item] = await db.select().from(media).where(eq(media.id, id));
+  if (!item || item.eventId !== event.id) {
+    if (item) {
+      recordSystemLog({
+        level: "warn",
+        category: "cross_event_access",
+        message: "Rejected a vote for media that belongs to another event",
+        clientIp: clientIp(c),
+        eventSlug: slug,
+      });
+    }
+    return c.json({ error: "Media not found" }, 404);
+  }
+
+  const decision = evaluateVote({
+    event: {
+      votingEnabled: event.votingEnabled,
+      leaderboardEnabled: event.leaderboardEnabled,
+      votingDeadline: event.votingDeadline,
+      allowSelfVoting: event.allowSelfVoting,
+      planAllowsLikes: canUseFeature(event, "guestLikes"),
+    },
+    media: { eventId: item.eventId, status: item.status, guestId: item.guestId },
+    voterGuestId: guestId,
+    eventId: event.id,
+    now: new Date(),
+  });
+  if (!decision.ok) {
+    if (decision.code === "self_vote") {
+      recordSystemLog({
+        level: "warn",
+        category: "suspicious_vote",
+        message: "Rejected a self-vote",
+        clientIp: clientIp(c),
+        eventSlug: slug,
+      });
+    }
+    return c.json({ error: decision.error }, decision.status);
+  }
+
+  const result =
+    action === "like" ? await insertLike(item.id, guestId) : await deleteLike(item.id, guestId);
+  if (("created" in result && result.created) || ("removed" in result && result.removed)) {
+    invalidateTtlCache(`lb:${event.id}`);
+  }
+
+  const visible = voteCountsVisible(event) || !competitionModeEnabled(event);
+  return c.json({
+    likesCount: visible ? result.likesCount : null,
+    liked: result.liked,
+  });
+}
+
 export const publicEventRoutes = new Hono()
   .use("*", loadPlanCatalog)
   .get("/:slug", async (c) => {
@@ -757,6 +912,24 @@ export const publicEventRoutes = new Hono()
       requireMediaApproval:
         Boolean(event.requireMediaApproval) && canUseFeature(event, "moderation"),
       likesEnabled: canUseFeature(event, "guestLikes"),
+      description: event.description,
+      hashtag: event.hashtag,
+      leaderboardEnabled: event.leaderboardEnabled,
+      votingEnabled: event.votingEnabled,
+      votingDeadline: event.votingDeadline,
+      showVoteCounts: voteCountsVisible(event),
+      allowSelfVoting: event.allowSelfVoting,
+      attribution: showSnapAttribution(event),
+      shareable: true,
+      winner:
+        event.winnerAnnouncedAt && event.winnerKind
+          ? {
+              kind: event.winnerKind,
+              displayName: event.winnerDisplayName || "Guest",
+              announcedAt: event.winnerAnnouncedAt,
+              mediaId: event.winnerKind === "photo" ? event.winnerMediaId : null,
+            }
+          : null,
     });
   })
   .post("/:slug/media", zValidator("json", createMediaSchema), async (c) => {
@@ -785,6 +958,30 @@ export const publicEventRoutes = new Hono()
     );
     if (!grantOk) {
       return c.json({ error: "Upload authorization is invalid or expired" }, 403);
+    }
+
+    const uploadLimit = await consumeSharedRateLimit(
+      `upload:${slug}`,
+      RATE_LIMIT_POLICY.uploadPerEventPerMinute
+    );
+    if (!uploadLimit.allowed) {
+      c.header("Retry-After", String(uploadLimit.retryAfterSeconds));
+      return c.json({ error: "Too many upload requests. Please wait a moment and try again." }, 429);
+    }
+
+    const matches = await objectMatchesDeclaredType(key, contentType);
+    if (!matches) {
+      await r2
+        .send(new DeleteObjectCommand({ Bucket: R2_BUCKET, Key: key }))
+        .catch(() => undefined);
+      recordSystemLog({
+        level: "warn",
+        category: "upload_abuse",
+        message: "Rejected an upload whose file content did not match the declared type",
+        clientIp: clientIp(c),
+        eventSlug: slug,
+      });
+      return c.json({ error: "Uploaded file content does not match its type" }, 400);
     }
 
     let record;
@@ -846,7 +1043,10 @@ export const publicEventRoutes = new Hono()
   })
   .get("/:slug/media", async (c) => {
     const slug = c.req.param("slug");
-    const limit = Number(c.req.query("limit") ?? "30");
+    const requestedLimit = Number(c.req.query("limit") ?? "30");
+    const limit = Number.isFinite(requestedLimit)
+      ? Math.min(60, Math.max(1, Math.floor(requestedLimit)))
+      : 30;
     const cursor = c.req.query("cursor");
     const guestId = c.req.query("guestId");
     const filter = c.req.query("filter") ?? "all";
@@ -942,7 +1142,7 @@ export const publicEventRoutes = new Hono()
     const withUrls = await Promise.all(
       items.map(async (m) => {
         const presented = await presentGalleryMedia(m, {
-          likesCount: m.likesCount ?? 0,
+          likesCount: voteCountsVisible(event) ? (m.likesCount ?? 0) : null,
           liked: guestId ? likedIds.has(m.id) : false,
         });
         if (event.guestDownloadsEnabled || presented.type === "video") {
@@ -1016,60 +1216,10 @@ export const publicEventRoutes = new Hono()
     return c.redirect(consumed.url, 302);
   })
   .post("/:slug/media/:id/like", zValidator("json", likeMediaSchema), async (c) => {
-    const slug = c.req.param("slug");
-    const id = c.req.param("id");
-    const { guestId } = c.req.valid("json");
-
-    const [event] = await db.select().from(events).where(eq(events.slug, slug));
-    if (!event) return c.json({ error: "Event not found" }, 404);
-
-    if (!(await hasGalleryAccess(c, event))) {
-      return c.json({ error: "Gallery is protected" }, 403);
-    }
-
-    if (!canUseFeature(event, "guestLikes")) {
-      return c.json({ error: PLAN_FEATURE_ERRORS.guestLikes }, 403);
-    }
-
-    const [item] = await db
-      .select()
-      .from(media)
-      .where(and(eq(media.id, id), eq(media.eventId, event.id)));
-
-    if (!item) return c.json({ error: "Media not found" }, 404);
-
-    const [existingLike] = await db
-      .select({ id: mediaLikes.id })
-      .from(mediaLikes)
-      .where(and(eq(mediaLikes.mediaId, id), eq(mediaLikes.guestId, guestId)));
-
-    if (existingLike) {
-      return c.json({ likesCount: item.likesCount, liked: true });
-    }
-
-    try {
-      await db.insert(mediaLikes).values({ mediaId: id, guestId });
-    } catch (error) {
-      if (!isUniqueViolation(error)) throw error;
-      const [current] = await db
-        .select({ likesCount: media.likesCount })
-        .from(media)
-        .where(eq(media.id, id));
-      return c.json({
-        likesCount: current?.likesCount ?? item.likesCount,
-        liked: true,
-      });
-    }
-
-    const [updated] = await db
-      .update(media)
-      .set({
-        likesCount: sql`${media.likesCount} + 1`,
-      })
-      .where(eq(media.id, id))
-      .returning({ likesCount: media.likesCount });
-
-    return c.json({ likesCount: updated.likesCount, liked: true });
+    return applyVote(c, "like", c.req.valid("json").guestId);
+  })
+  .delete("/:slug/media/:id/like", zValidator("json", likeMediaSchema), async (c) => {
+    return applyVote(c, "unlike", c.req.valid("json").guestId);
   })
   .post("/:slug/unlock", zValidator("json", unlockEventSchema), async (c) => {
     const slug = c.req.param("slug");
@@ -1120,6 +1270,15 @@ export const publicMediaUploadRoutes = new Hono()
 
     if (!guestUploadsOpen(event)) {
       return c.json({ error: "Uploads are closed for this event" }, 400);
+    }
+
+    const uploadLimit = await consumeSharedRateLimit(
+      `upload:${slug}`,
+      RATE_LIMIT_POLICY.uploadPerEventPerMinute
+    );
+    if (!uploadLimit.allowed) {
+      c.header("Retry-After", String(uploadLimit.retryAfterSeconds));
+      return c.json({ error: "Too many upload requests. Please wait a moment and try again." }, 429);
     }
 
     const type = contentType.startsWith("video/") ? "video" : "photo";

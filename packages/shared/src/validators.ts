@@ -83,6 +83,20 @@ export const updateEventSchema = z.object({
   guestDownloadsEnabled: z.boolean().optional(),
   requireMediaApproval: z.boolean().optional(),
   uploadsDeadline: z.string().datetime().optional(),
+
+  description: z.string().trim().max(500).optional(),
+  hashtag: z
+    .string()
+    .trim()
+    .max(40)
+    .regex(/^[A-Za-z0-9_]*$/, "Hashtag can use letters, numbers, and underscores")
+    .optional(),
+  leaderboardEnabled: z.boolean().optional(),
+  votingEnabled: z.boolean().optional(),
+  votingDeadline: z.string().datetime().nullable().optional(),
+  showVoteCounts: z.boolean().optional(),
+  allowSelfVoting: z.boolean().optional(),
+  hideAttribution: z.boolean().optional(),
 });
 
 export const unlockEventSchema = z.object({
@@ -116,8 +130,50 @@ export const guestMediaQuerySchema = z.object({
 });
 
 export const likeMediaSchema = z.object({
-  guestId: z.string().min(8).max(64),
+  guestId: z.string().min(8).max(64).optional(),
 });
+
+export const guestSessionSchema = z.object({
+  displayName: z.string().trim().min(1).max(80),
+  legacyGuestId: z.string().min(8).max(64).optional(),
+});
+
+export const guestRecoveryRequestSchema = z.object({
+  email: z.string().trim().email().max(160),
+});
+
+export const guestRecoveryVerifySchema = z.object({
+  email: z.string().trim().email().max(160),
+  code: z.string().regex(/^\d{6}$/),
+});
+
+export const leaderboardQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+  offset: z.coerce.number().int().min(0).max(500).default(0),
+});
+
+export const announceWinnerSchema = z
+  .object({
+    kind: z.enum(["photo", "participant"]),
+    mediaId: z.string().uuid().optional(),
+    guestId: z.string().min(8).max(64).optional(),
+  })
+  .superRefine((body, ctx) => {
+    if (body.kind === "photo" && !body.mediaId) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Choose an approved photo to announce",
+        path: ["mediaId"],
+      });
+    }
+    if (body.kind === "participant" && !body.guestId) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Choose a participant to announce",
+        path: ["guestId"],
+      });
+    }
+  });
 
 export const createCheckoutSchema = z.object({
   plan: z.enum(["premium", "pro"]),

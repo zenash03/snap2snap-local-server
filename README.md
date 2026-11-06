@@ -49,7 +49,31 @@ All variables are listed in [`.env.example`](.env.example). Minimum required for
 | `NEXT_PUBLIC_API_URL` | Web | API base URL |
 | `NEXT_PUBLIC_BASE_WEB_URL` | Web | Public event links and QR codes |
 
-Optional: `GOOGLE_CLIENT_ID` / `NEXT_PUBLIC_GOOGLE_CLIENT_ID` for Google login; Whop keys for paid plans.
+Optional: `GOOGLE_CLIENT_ID` / `NEXT_PUBLIC_GOOGLE_CLIENT_ID` for Google login; Whop keys for paid plans. Guest email recovery needs `RESEND_API_KEY` plus `GUEST_OTP_FROM`, or `GUEST_OTP_WEBHOOK_URL`. Set `GUEST_COOKIE_SAMESITE=none` when the API origin differs from the web app.
+
+## Sharing, recovery, and leaderboards
+
+Organizers share an event from the event dashboard. The draft can be copied or opened in WhatsApp, email, or Gmail. Those links only open a compose window.
+
+Guests can share an approved photo, download the original when the event allows it, and download a separate branded JPEG. The original file in storage is not replaced. Paid Pro events can hide the Snap2Snap line.
+
+A guest can protect the same event profile with an email one-time code and restore it on another device. The code is stored only as a hash. Display names are not identities.
+
+Competition settings live under Event settings → Competition. Voting and the public leaderboard stay off until an organizer enables them. Existing events that have not turned competition mode on keep the previous like behavior. An organizer announces a winner manually. That announcement is public and does not email guests.
+
+## Abuse protection
+
+Application rate limits and request-size caps reduce abuse. They do not make the origin immune to a volumetric DDoS. Put Cloudflare in front of the deployed web and API hosts and configure it there:
+
+- Keep the Cloudflare proxy enabled so the origin IP is not the public address.
+- Turn on DDoS protection and the managed WAF ruleset.
+- Add rate-limiting rules for `/auth/*`, `/e/*/guest/recovery/*`, `/e/*/media/*/like`, and upload POSTs.
+- Use Turnstile or bot protection on organizer login and guest recovery if abuse shows up.
+- Cache only safe public GET responses. Do not cache authenticated or guest-session responses.
+- Block direct origin access with authenticated origin pulls or firewall rules where the host supports them.
+- Keep upload size limits at the edge as well as in the API (guest media is capped at 100 MB, covers at 5 MB).
+
+Sensitive routes also use a Postgres-backed counter (`rate_limit_buckets`) so more than one API instance shares a limit. Run `pnpm db:push` before relying on that table. If the table is missing, the instance falls back to a local counter and logs a warning.
 
 ## Main user flow
 

@@ -132,11 +132,16 @@ export async function apiFetch<T = unknown>(path: string, options: RequestInit =
     headers["X-Gallery-Token"] = galleryToken;
   }
 
+  if ((options.method ?? "GET").toUpperCase() !== "GET") {
+    headers["X-Snap-Request"] = "1";
+  }
+
   let res: Response;
   try {
     res = await fetch(`${API_URL}${path}`, {
       ...options,
       headers,
+      credentials: "include",
     });
   } catch {
     throw new ApiError(502, "Unable to connect to the API. Check that it is running.");

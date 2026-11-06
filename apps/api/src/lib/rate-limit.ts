@@ -30,6 +30,7 @@ function limiter(options: {
         eventSlug: c.req.param("slug"),
         metadata: { path: c.req.path, limitPerMinute: options.limit },
       });
+      c.header("Retry-After", String(Math.ceil(RATE_LIMIT_POLICY.windowMs / 1000)));
       return c.json({ error: options.message }, 429);
     },
   });
@@ -72,4 +73,33 @@ export const uploadRateLimiter = limiter({
   message: "Too many upload requests. Please wait a moment and try again.",
   skip: (c) => c.req.method !== "POST",
   key: (c) => uploadRateLimitKey(c.req.param("slug")),
+});
+
+export const otpRequestRateLimiter = limiter({
+  limit: RATE_LIMIT_POLICY.otpRequestPerIpPerMinute,
+  category: "otp_request_rate_limit",
+  message: "Too many verification requests. Please wait a moment and try again.",
+});
+
+export const otpVerifyRateLimiter = limiter({
+  limit: RATE_LIMIT_POLICY.otpVerifyPerIpPerMinute,
+  category: "otp_verify_rate_limit",
+  message: "Too many verification attempts. Please wait a moment and try again.",
+});
+
+export const leaderboardRateLimiter = limiter({
+  limit: RATE_LIMIT_POLICY.leaderboardPerIpPerMinute,
+  category: "leaderboard_rate_limit",
+  message: "Too many leaderboard requests. Please wait a moment and try again.",
+});
+
+export const publicReadRateLimiter = limiter({
+  limit: RATE_LIMIT_POLICY.publicEventPerIpPerMinute,
+  category: "public_read_rate_limit",
+  message: "Too many requests. Please wait a moment and try again.",
+  skip: (c) => {
+    if (c.req.method !== "GET") return true;
+    const path = c.req.path;
+    return path.includes("/media") || path.includes("/leaderboard") || path.includes("/guest");
+  },
 });

@@ -42,7 +42,7 @@ export async function mediaGalleryUrls(
 
 type MediaExtras = {
   status?: string;
-  likesCount?: number;
+  likesCount?: number | null;
   liked?: boolean;
 };
 
