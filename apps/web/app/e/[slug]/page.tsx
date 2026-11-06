@@ -849,6 +849,19 @@ export default function GuestEventPage() {
             Add photos
           </Button>
 
+          {(galleryUnlocked || !event.protected) && (
+            <Button
+              type="button"
+              variant={albumView === "leaderboard" ? "default" : "outline"}
+              className={cn("h-12 rounded-2xl px-4 text-sm font-bold sm:h-14", t.tileBtn)}
+              onClick={() =>
+                setAlbumView((current) => (current === "leaderboard" ? "gallery" : "leaderboard"))
+              }
+            >
+              {albumView === "leaderboard" ? "Gallery" : "Ranking"}
+            </Button>
+          )}
+
           {galleryUnlocked && event.photoWallEnabled && media.length > 0 && (
             <Button
               type="button"
@@ -938,19 +951,8 @@ export default function GuestEventPage() {
         )}
       </div>
 
-      {event.leaderboardEnabled && (
-        <div className="mx-auto mt-4 flex max-w-3xl gap-2 px-4 sm:px-6">
-          <Button type="button" variant={albumView === "gallery" ? "default" : "outline"} className="rounded-full" onClick={() => setAlbumView("gallery")}>
-            Gallery
-          </Button>
-          <Button type="button" variant={albumView === "leaderboard" ? "default" : "outline"} className="rounded-full" onClick={() => setAlbumView("leaderboard")}>
-            Leaderboard
-          </Button>
-        </div>
-      )}
-
       <section className="mx-auto mt-6 max-w-6xl px-4 sm:px-6">
-        {albumView === "leaderboard" && event.leaderboardEnabled ? (
+        {albumView === "leaderboard" ? (
           <GuestLeaderboard
             slug={slug}
             onOpenPhoto={(mediaId) => {
@@ -1046,15 +1048,29 @@ export default function GuestEventPage() {
           isLightAlbum ? "border-t border-border bg-background/95" : "border-t border-white/10 bg-[#0b0913]/95"
         )}
       >
-        <Button
-          type="button"
-          className={cn("h-12 w-full rounded-2xl text-sm font-bold", t.cta)}
-          onClick={() => setUploadPanelOpen(true)}
-          disabled={!event.uploadsEnabled}
-        >
-          <PlusIcon weight="bold" className="size-4" />
-          Add photos
-        </Button>
+        <div className="flex gap-2">
+          {(galleryUnlocked || !event.protected) && (
+            <Button
+              type="button"
+              variant={albumView === "leaderboard" ? "default" : "outline"}
+              className="h-12 flex-1 rounded-2xl text-sm font-bold"
+              onClick={() =>
+                setAlbumView((current) => (current === "leaderboard" ? "gallery" : "leaderboard"))
+              }
+            >
+              {albumView === "leaderboard" ? "Gallery" : "Ranking"}
+            </Button>
+          )}
+          <Button
+            type="button"
+            className={cn("h-12 flex-1 rounded-2xl text-sm font-bold", t.cta)}
+            onClick={() => setUploadPanelOpen(true)}
+            disabled={!event.uploadsEnabled}
+          >
+            <PlusIcon weight="bold" className="size-4" />
+            Add photos
+          </Button>
+        </div>
       </div>
 
       <GuestUploadDialog

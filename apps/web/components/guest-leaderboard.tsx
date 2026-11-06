@@ -22,10 +22,12 @@ type ParticipantRow = {
 
 export function GuestLeaderboard({
   slug,
+  apiBase = "e",
   onOpenPhoto,
 }: {
   slug: string;
-  onOpenPhoto: (mediaId: string) => void;
+  apiBase?: "e" | "events";
+  onOpenPhoto?: (mediaId: string) => void;
 }) {
   const [view, setView] = useState<"photos" | "participants">("photos");
   const [photos, setPhotos] = useState<PhotoRow[]>([]);
@@ -39,8 +41,8 @@ export function GuestLeaderboard({
       try {
         const path =
           view === "photos"
-            ? `/e/${slug}/leaderboard/photos?limit=20`
-            : `/e/${slug}/leaderboard/participants?limit=20`;
+            ? `/${apiBase}/${slug}/leaderboard/photos?limit=50`
+            : `/${apiBase}/${slug}/leaderboard/participants?limit=50`;
         const response = await apiFetch<{ items: PhotoRow[] | ParticipantRow[] }>(path);
         if (cancelled) return;
         if (view === "photos") setPhotos(response.items as PhotoRow[]);
@@ -55,7 +57,7 @@ export function GuestLeaderboard({
     return () => {
       cancelled = true;
     };
-  }, [slug, view]);
+  }, [apiBase, slug, view]);
 
   const rows = view === "photos" ? photos : participants;
 
@@ -77,7 +79,7 @@ export function GuestLeaderboard({
         <ol className="space-y-2">
           {photos.map((row) => (
             <li key={row.mediaId}>
-              <button type="button" className="flex w-full items-center gap-3 rounded-2xl border p-2 text-left" onClick={() => onOpenPhoto(row.mediaId)}>
+              <button type="button" className="flex w-full items-center gap-3 rounded-2xl border p-2 text-left" onClick={() => onOpenPhoto?.(row.mediaId)}>
                 <span className="w-8 text-center text-sm font-bold">{row.rank}</span>
                 {row.thumbnailUrl ? (
                   <img src={row.thumbnailUrl} alt="" className="size-14 rounded-lg object-cover" />

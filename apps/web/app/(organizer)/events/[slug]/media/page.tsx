@@ -3,8 +3,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import JSZip from "jszip";
-import { saveAs } from "file-saver";
 import {
   CheckCircle2,
   Clock,
@@ -32,6 +30,7 @@ import { cn } from "@/lib/utils";
 import { EventSlideshowOverlay } from "@/components/event-slideshow-overlay";
 import { LazyGalleryPhoto, GalleryViewPhoto, LazyVideo } from "@/components/lazy-media";
 import { eventHasPaidPlan, type EventPlan, type PaymentStatus } from "@/lib/plans";
+import { enqueueDownloads } from "@/lib/download-queue";
 
 type EventRecord = {
   id: string;
@@ -84,8 +83,6 @@ export default function EventMediaPage() {
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(0);
   const [slideshowOpen, setSlideshowOpen] = useState(false);
-  const [downloadingZip, setDownloadingZip] = useState(false);
-  const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
   useEffect(() => {
     const load = async () => {
@@ -136,46 +133,42 @@ export default function EventMediaPage() {
   const uploadLimit = event?.maxMediaCount ?? 100;
   const uploadPercent = Math.min(100, Math.round((uploadCount / uploadLimit) * 100));
 
-  const handleDownloadSingle = async (item: Media) => {
-    if (!event || downloadingId) return;
-    setDownloadingId(item.id);
-    try {
-      const blob = await apiFetchBlobWithProgress(
-        `/events/${event.slug}/media/${item.id}/download`
-      );
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(blob);
-      link.download = mediaFilename(item);
-      link.click();
-      URL.revokeObjectURL(link.href);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setDownloadingId(null);
-    }
+  const queueFile = (slug: string, item: Media) => ({
+    name: mediaFilename(item),
+    load: (onProgress: (percent: number) => void) =>
+      apiFetchBlobWithProgress(`/events/${slug}/media/${item.id}/download`, {}, onProgress),
+  });
+
+  const handleDownloadSingle = (item: Media) => {
+    if (!event) return;
+    enqueueDownloads({
+      label: mediaFilename(item),
+      files: [queueFile(event.slug, item)],
+    });
   };
 
   const handleDownloadAll = async () => {
-    if (!event || filteredMedia.length === 0 || downloadingZip) return;
+    if (!event) return;
     if (!(event.features?.zipDownload ?? eventHasPaidPlan(event.plan, event.paymentStatus))) {
       showErrorAlert("ZIP download is not included on this plan");
       return;
     }
-    setDownloadingZip(true);
     try {
-      const zip = new JSZip();
-      for (const item of filteredMedia) {
-        const blob = await apiFetchBlobWithProgress(
-          `/events/${event.slug}/media/${item.id}/download`
-        );
-        zip.file(mediaFilename(item), blob);
+      const latest = await apiFetch<Media[]>(`/events/${event.slug}/media`);
+      setMedia(latest);
+      const approved = latest.filter((item) => item.status === "approved" || !item.status);
+      if (approved.length === 0) {
+        showErrorAlert("There are no approved photos or videos to download yet.");
+        return;
       }
-      const content = await zip.generateAsync({ type: "blob" });
-      saveAs(content, `${event.slug}_${tab}.zip`);
+      const slug = event.slug;
+      enqueueDownloads({
+        label: `${event.name} · ${approved.length} approved`,
+        zipName: approved.length > 1 ? `${slug}_approved.zip` : undefined,
+        files: approved.map((item) => queueFile(slug, item)),
+      });
     } catch (err) {
       reportApiError(err, "Failed to download media");
-    } finally {
-      setDownloadingZip(false);
     }
   };
 
@@ -259,10 +252,9 @@ export default function EventMediaPage() {
                 size="sm"
                 className="rounded-xl"
                 onClick={handleDownloadAll}
-                disabled={filteredMedia.length === 0 || downloadingZip}
               >
                 <Download className="mr-1.5 h-4 w-4" />
-                {downloadingZip ? "Downloading…" : "Download All"}
+                Download All
               </Button>
               ) : (
                 <Link
@@ -428,7 +420,6 @@ export default function EventMediaPage() {
                       type="button"
                       className="text-[11px] text-primary hover:underline"
                       onClick={() => handleDownloadSingle(item)}
-                      disabled={downloadingId === item.id}
                     >
                       Download
                     </button>

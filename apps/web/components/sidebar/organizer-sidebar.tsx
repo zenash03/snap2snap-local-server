@@ -13,6 +13,7 @@ import {
   Settings,
   Sparkles,
   Star,
+  Trophy,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { apiFetch, reportApiError } from "@/lib/api";
@@ -165,6 +166,7 @@ export function Sidebar() {
     ? [
         { href: `/events/${eventSlug}`, label: "Home", icon: Home },
         { href: `/events/${eventSlug}/media`, label: "Photos & Videos", icon: Images },
+        { href: `/events/${eventSlug}/ranking`, label: "Ranking", icon: Trophy },
         { href: `/events/${eventSlug}/settings`, label: "Event Settings", icon: Settings },
       ]
     : [];
@@ -181,6 +183,7 @@ export function Sidebar() {
     ? [
         { href: `/events/${eventSlug}`, label: "Home", icon: Home },
         { href: `/events/${eventSlug}/media`, label: "Photos", icon: Images },
+        { href: `/events/${eventSlug}/ranking`, label: "Ranking", icon: Trophy },
         { href: `/events/${eventSlug}/settings`, label: "Settings", icon: Settings },
       ]
     : listNav;

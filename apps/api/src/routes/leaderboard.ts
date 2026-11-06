@@ -43,7 +43,7 @@ export const publicLeaderboardRoutes = new Hono()
   .get("/:slug/leaderboard/photos", zValidator("query", leaderboardQuerySchema), async (c) => {
     const slug = c.req.param("slug");
     const event = await publicEvent(slug);
-    if (!event || !event.leaderboardEnabled) return c.json({ error: "Leaderboard not found" }, 404);
+    if (!event) return c.json({ error: "Event not found" }, 404);
     if (!(await hasGalleryAccess(c, event))) return c.json({ error: "Gallery is protected" }, 403);
     const shared = await consumeSharedRateLimit(
       `leaderboard:${event.id}`,
@@ -62,7 +62,7 @@ export const publicLeaderboardRoutes = new Hono()
   .get("/:slug/leaderboard/participants", zValidator("query", leaderboardQuerySchema), async (c) => {
     const slug = c.req.param("slug");
     const event = await publicEvent(slug);
-    if (!event || !event.leaderboardEnabled) return c.json({ error: "Leaderboard not found" }, 404);
+    if (!event) return c.json({ error: "Event not found" }, 404);
     if (!(await hasGalleryAccess(c, event))) return c.json({ error: "Gallery is protected" }, 403);
     const shared = await consumeSharedRateLimit(
       `leaderboard:${event.id}`,

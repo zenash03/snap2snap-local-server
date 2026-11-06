@@ -8,6 +8,7 @@ import { getToken, logoutAndRedirectToLogin, saveOrganizer } from "@/lib/auth";
 import { fetchAuthMe } from "@/lib/auth-redirect";
 import { ApiError } from "@/lib/api";
 import { LoadingIndicator } from "@/components/loading-indicator";
+import { DownloadQueuePanel } from "@/components/download-queue-panel";
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -91,6 +92,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           </main>
         </div>
       </div>
+      <DownloadQueuePanel />
     </div>
   );
 }
