@@ -43,6 +43,6 @@ describe("event announcement sharing", () => {
   it("falls back when native sharing is unavailable", () => {
     expect(canUseNativeShare(undefined)).toBe(false);
     expect(canUseNativeShare({ share: () => undefined })).toBe(true);
-    expect(sharePlan(false).fallback).toContain("copy-link");
+    expect(sharePlan(false).fallback).toEqual(["copy"]);
   });
 });

@@ -33,6 +33,7 @@ import {
   LockKeyIcon,
   PlayIcon,
   PlusIcon,
+  RankingIcon,
 } from "@phosphor-icons/react";
 import { EventSlideshowOverlay } from "@/components/event-slideshow-overlay";
 import { LazyGalleryPhoto, GalleryViewPhoto, LazyVideo } from "@/components/lazy-media";
@@ -858,7 +859,17 @@ export default function GuestEventPage() {
                 setAlbumView((current) => (current === "leaderboard" ? "gallery" : "leaderboard"))
               }
             >
-              {albumView === "leaderboard" ? "Gallery" : "Ranking"}
+              {albumView === "leaderboard" ? (
+                <>
+                  <ImageIcon weight="bold" className="size-5" />
+                  Gallery
+                </>
+              ) : (
+                <>
+                  <RankingIcon weight="bold" className="size-5" />
+                  Ranking
+                </>
+              )}
             </Button>
           )}
 
@@ -1058,7 +1069,17 @@ export default function GuestEventPage() {
                 setAlbumView((current) => (current === "leaderboard" ? "gallery" : "leaderboard"))
               }
             >
-              {albumView === "leaderboard" ? "Gallery" : "Ranking"}
+              {albumView === "leaderboard" ? (
+                <>
+                  <ImageIcon weight="bold" className="size-4" />
+                  Gallery
+                </>
+              ) : (
+                <>
+                  <RankingIcon weight="bold" className="size-4" />
+                  Ranking
+                </>
+              )}
             </Button>
           )}
           <Button

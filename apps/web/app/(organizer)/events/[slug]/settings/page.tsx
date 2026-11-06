@@ -118,7 +118,6 @@ export default function EventSettingsPage() {
   const [saving, setSaving] = useState(false);
   const [formDescription, setFormDescription] = useState("");
   const [formHashtag, setFormHashtag] = useState("");
-  const [formLeaderboard, setFormLeaderboard] = useState(false);
   const [formVoting, setFormVoting] = useState(false);
   const [formVotingDeadline, setFormVotingDeadline] = useState("");
   const [formShowVotes, setFormShowVotes] = useState(true);
@@ -292,7 +291,6 @@ export default function EventSettingsPage() {
         setFormRequireMediaApproval(found.requireMediaApproval ?? false);
         setFormDescription(found.description ?? "");
         setFormHashtag(found.hashtag ?? "");
-        setFormLeaderboard(found.leaderboardEnabled ?? false);
         setFormVoting(found.votingEnabled ?? false);
         setFormVotingDeadline(found.votingDeadline ? found.votingDeadline.slice(0, 16) : "");
         setFormShowVotes(found.showVoteCounts ?? true);
@@ -968,7 +966,6 @@ export default function EventSettingsPage() {
                     body: JSON.stringify({
                       description: formDescription,
                       hashtag: formHashtag.replace(/^#/, ""),
-                      leaderboardEnabled: formLeaderboard,
                       votingEnabled: formVoting,
                       showVoteCounts: formShowVotes,
                       allowSelfVoting: formSelfVote,
@@ -998,7 +995,6 @@ export default function EventSettingsPage() {
                 Hashtag
                 <input className="h-10 w-full rounded-xl border px-3" value={formHashtag} onChange={(e) => setFormHashtag(e.target.value)} />
               </label>
-              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={formLeaderboard} onChange={(e) => setFormLeaderboard(e.target.checked)} /> Show leaderboard</label>
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={formVoting} onChange={(e) => setFormVoting(e.target.checked)} /> Allow voting</label>
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={formShowVotes} onChange={(e) => setFormShowVotes(e.target.checked)} /> Show vote counts</label>
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={formSelfVote} onChange={(e) => setFormSelfVote(e.target.checked)} /> Allow guests to vote for their own photos</label>

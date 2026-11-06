@@ -34,6 +34,12 @@ export function gmailShareUrl(subject: string, body: string) {
   return `https://mail.google.com/mail/?${params.toString()}`;
 }
 
+export function xShareUrl(text: string) {
+  return `https://x.com/intent/post?text=${encodeURIComponent(text)}`;
+}
+
+export const INSTAGRAM_WEB_URL = "https://www.instagram.com/";
+
 export function canUseNativeShare(nav: { share?: unknown } | null | undefined) {
   return typeof nav?.share === "function";
 }
@@ -41,7 +47,7 @@ export function canUseNativeShare(nav: { share?: unknown } | null | undefined) {
 export function sharePlan(nativeSupported: boolean) {
   return {
     native: nativeSupported,
-    fallback: ["copy-link", "copy-message"] as const,
+    fallback: ["copy"] as const,
   };
 }
 
