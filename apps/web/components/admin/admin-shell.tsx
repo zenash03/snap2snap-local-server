@@ -17,6 +17,7 @@ import { ApiError } from "@/lib/api";
 import { getToken, logoutAndRedirectToLogin } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { LoadingIndicator } from "@/components/loading-indicator";
+import { DownloadQueuePanel } from "@/components/download-queue-panel";
 import { Button } from "@/components/ui/button";
 
 const links = [
@@ -149,6 +150,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           {children}
         </main>
       </div>
+      <DownloadQueuePanel />
     </div>
   );
 }

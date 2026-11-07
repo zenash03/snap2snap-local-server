@@ -3,13 +3,14 @@
 import { FormEvent, useCallback, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Copy, Download, ExternalLink, LayoutTemplate } from "lucide-react";
+import { Copy, Download, ExternalLink, LayoutTemplate, Trash2 } from "lucide-react";
 import { saveAs } from "file-saver";
 import {
   API_URL,
   apiFetch,
   apiFetchBlobWithProgress,
   reportApiError,
+  showErrorAlert,
   showSuccessToast,
 } from "@/lib/api";
 import { formatStorageSize, formatWhen, organizerLabel } from "@/lib/admin-format";
@@ -25,6 +26,7 @@ import { cn } from "@/lib/utils";
 import { LoadingIndicator } from "@/components/loading-indicator";
 import { useAdminDetailLoad } from "@/lib/use-admin-list-load";
 import { useBaseWebUrl } from "@/lib/use-base-web-url";
+import { enqueueDownloads } from "@/lib/download-queue";
 import {
   QrDownloadDialog,
   type QrDownloadOptions,
@@ -34,6 +36,7 @@ import { renderQrCard } from "@/lib/qr-card-renderer";
 type MediaItem = {
   id: string;
   type: "photo" | "video";
+  mimeType?: string;
   fileSize: number;
   guestName: string | null;
   caption: string | null;
@@ -43,6 +46,21 @@ type MediaItem = {
   thumbnailUrl?: string | null;
   previewUrl?: string | null;
 };
+
+type EventFile = {
+  id: string;
+  mimeType: string;
+  guestName: string | null;
+  caption: string | null;
+  filename: string;
+};
+
+function fileLabel(item: { id: string; mimeType?: string; guestName: string | null; caption: string | null }) {
+  const ext = (item.mimeType ?? "application/octet-stream").split("/")[1]?.split("+")[0] || "bin";
+  const raw = item.guestName || item.caption?.slice(0, 20) || "upload";
+  const base = raw.replace(/[^\w.-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40) || "upload";
+  return `${base}-${item.id.slice(0, 8)}.${ext}`;
+}
 
 type EventDetail = {
   event: {
@@ -82,6 +100,8 @@ export default function AdminEventDetailPage() {
   const [downloadingQr, setDownloadingQr] = useState(false);
   const [copied, setCopied] = useState<"album" | "show" | null>(null);
   const [preview, setPreview] = useState<MediaItem | null>(null);
+  const [selected, setSelected] = useState<Record<string, MediaItem>>({});
+  const [deleting, setDeleting] = useState(false);
   const baseWebUrl = useBaseWebUrl();
 
   const onSuccess = useCallback((result: EventDetail) => {
@@ -170,6 +190,116 @@ export default function AdminEventDetailPage() {
       reportApiError(err, "Failed to download invitation");
     } finally {
       setQrDialogOpen(false);
+    }
+  };
+
+  const selectedItems = Object.values(selected);
+  const pageIds = detail?.media.map((item) => item.id) ?? [];
+  const allPageSelected = pageIds.length > 0 && pageIds.every((id) => selected[id]);
+
+  const toggleItem = (item: MediaItem) => {
+    setSelected((current) => {
+      const next = { ...current };
+      if (next[item.id]) delete next[item.id];
+      else next[item.id] = item;
+      return next;
+    });
+  };
+
+  const togglePage = () => {
+    if (!detail) return;
+    setSelected((current) => {
+      const next = { ...current };
+      if (allPageSelected) {
+        for (const item of detail.media) delete next[item.id];
+      } else {
+        for (const item of detail.media) next[item.id] = item;
+      }
+      return next;
+    });
+  };
+
+  const queueFiles = (eventId: string, files: { id: string; name: string }[], label: string, zipName?: string) => {
+    enqueueDownloads({
+      label,
+      zipName,
+      files: files.map((file) => ({
+        name: file.name,
+        load: (onProgress: (percent: number) => void) =>
+          apiFetchBlobWithProgress(`/admin/events/${eventId}/media/${file.id}/download`, {}, onProgress),
+      })),
+    });
+  };
+
+  const downloadSelected = () => {
+    if (!detail || selectedItems.length === 0) return;
+    queueFiles(
+      detail.event.id,
+      selectedItems.map((item) => ({ id: item.id, name: fileLabel(item) })),
+      `${detail.event.name} · ${selectedItems.length} selected`,
+      selectedItems.length > 1 ? `${detail.event.slug}-selected.zip` : undefined
+    );
+  };
+
+  const downloadEventZip = async () => {
+    if (!detail) return;
+    try {
+      const result = await apiFetch<{ items: EventFile[] }>(`/admin/events/${detail.event.id}/files`);
+      if (result.items.length === 0) {
+        showErrorAlert("This event has no photos or videos to download.");
+        return;
+      }
+      queueFiles(
+        detail.event.id,
+        result.items.map((item) => ({ id: item.id, name: item.filename || fileLabel(item) })),
+        `${detail.event.name} · ${result.items.length} files`,
+        result.items.length > 1 ? `${detail.event.slug}.zip` : undefined
+      );
+    } catch (err) {
+      reportApiError(err, "Failed to start the event download.");
+    }
+  };
+
+  const deleteSelected = async () => {
+    if (!detail || selectedItems.length === 0 || deleting) return;
+    if (!window.confirm(`Delete ${selectedItems.length} selected upload${selectedItems.length === 1 ? "" : "s"}?`)) return;
+    const ids = selectedItems.map((item) => item.id);
+    setDeleting(true);
+    try {
+      const result = await apiFetch<{ deleted: string[]; failed: string[] }>(
+        `/admin/events/${detail.event.id}/media/delete`,
+        { method: "POST", body: JSON.stringify({ ids }) }
+      );
+      const removed = new Set(result.deleted);
+      const gone = selectedItems.filter((item) => removed.has(item.id));
+      setDetail((current) => {
+        if (!current) return current;
+        return {
+          ...current,
+          media: current.media.filter((item) => !removed.has(item.id)),
+          usage: {
+            ...current.usage,
+            mediaCount: Math.max(0, current.usage.mediaCount - gone.length),
+            photoCount: Math.max(0, current.usage.photoCount - gone.filter((item) => item.type === "photo").length),
+            videoCount: Math.max(0, current.usage.videoCount - gone.filter((item) => item.type === "video").length),
+            bytes: Math.max(0, current.usage.bytes - gone.reduce((sum, item) => sum + item.fileSize, 0)),
+          },
+        };
+      });
+      setSelected((current) => {
+        const next = { ...current };
+        for (const id of result.deleted) delete next[id];
+        return next;
+      });
+      if (result.failed.length > 0) {
+        showErrorAlert(`${result.failed.length} file${result.failed.length === 1 ? "" : "s"} could not be deleted.`);
+      } else {
+        showSuccessToast("Uploads deleted");
+      }
+    } catch (err) {
+      reportApiError(err, "Failed to delete the selected uploads.");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -318,13 +448,42 @@ export default function AdminEventDetailPage() {
       />
 
       <section className="rounded-xl border bg-background p-4 sm:p-5">
-        <h2 className="text-sm font-semibold">Uploads</h2>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <h2 className="text-sm font-semibold">Uploads</h2>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => void downloadEventZip()} disabled={usage.mediaCount === 0}>
+              <Download className="h-4 w-4" />
+              Download event ZIP
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={downloadSelected} disabled={selectedItems.length === 0}>
+              <Download className="h-4 w-4" />
+              Download selected{selectedItems.length > 0 ? ` (${selectedItems.length})` : ""}
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => void deleteSelected()} disabled={selectedItems.length === 0 || deleting}>
+              <Trash2 className="h-4 w-4" />
+              {deleting ? "Deleting…" : "Delete selected"}
+            </Button>
+          </div>
+        </div>
         {detail.media.length === 0 ? (
           <p className="mt-3 text-sm text-muted-foreground">No photos or videos yet.</p>
         ) : (
-          <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          <>
+          <label className="mt-4 flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={allPageSelected} onChange={togglePage} />
+            Select this page
+          </label>
+          <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {detail.media.map((item) => (
-              <li key={item.id} className="overflow-hidden rounded-lg border">
+              <li key={item.id} className="relative overflow-hidden rounded-lg border">
+                <label className="absolute top-2 left-2 z-10 flex size-7 items-center justify-center rounded-md bg-background/90 shadow-sm">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(selected[item.id])}
+                    aria-label={`Select upload from ${item.guestName || "guest"}`}
+                    onChange={() => toggleItem(item)}
+                  />
+                </label>
                 {item.url && item.type === "photo" ? (
                   <button
                     type="button"
@@ -363,6 +522,7 @@ export default function AdminEventDetailPage() {
               </li>
             ))}
           </ul>
+          </>
         )}
         {usage.mediaCount > PAGE_SIZE ? (
           <div className="mt-4 flex items-center justify-between text-sm text-muted-foreground">

@@ -33,7 +33,6 @@ import {
   LockKeyIcon,
   PlayIcon,
   PlusIcon,
-  RankingIcon,
 } from "@phosphor-icons/react";
 import { EventSlideshowOverlay } from "@/components/event-slideshow-overlay";
 import { LazyGalleryPhoto, GalleryViewPhoto, LazyVideo } from "@/components/lazy-media";
@@ -42,7 +41,6 @@ import { GuestMyUploadsDialog } from "@/components/guest-my-uploads";
 import { getGuestSession, saveGuestSession } from "@/lib/guest-session";
 import { ShareSheet } from "@/components/share-sheet";
 import { GuestRecoveryDialog } from "@/components/guest-recovery-dialog";
-import { GuestLeaderboard } from "@/components/guest-leaderboard";
 import { eventAnnouncement, mediaPageUrl, INSTAGRAM_SHARE_NOTE } from "@/lib/share-links";
 import { useBaseWebUrl } from "@/lib/use-base-web-url";
 import {
@@ -291,7 +289,6 @@ export default function GuestEventPage() {
   const [guestName, setGuestName] = useState(initialGuest?.name ?? "");
   const [guestId, setGuestId] = useState(initialGuest?.guestId ?? "");
   const [welcomeDone, setWelcomeDone] = useState(Boolean(initialGuest));
-  const [albumView, setAlbumView] = useState<"gallery" | "leaderboard">("gallery");
   const [shareItem, setShareItem] = useState<MediaItem | null>(null);
   const [recoveryOpen, setRecoveryOpen] = useState(false);
   const baseWebUrl = useBaseWebUrl();
@@ -850,29 +847,6 @@ export default function GuestEventPage() {
             Add photos
           </Button>
 
-          {(galleryUnlocked || !event.protected) && (
-            <Button
-              type="button"
-              variant={albumView === "leaderboard" ? "default" : "outline"}
-              className={cn("h-12 rounded-2xl px-4 text-sm font-bold sm:h-14", t.tileBtn)}
-              onClick={() =>
-                setAlbumView((current) => (current === "leaderboard" ? "gallery" : "leaderboard"))
-              }
-            >
-              {albumView === "leaderboard" ? (
-                <>
-                  <ImageIcon weight="bold" className="size-5" />
-                  Gallery
-                </>
-              ) : (
-                <>
-                  <RankingIcon weight="bold" className="size-5" />
-                  Ranking
-                </>
-              )}
-            </Button>
-          )}
-
           {galleryUnlocked && event.photoWallEnabled && media.length > 0 && (
             <Button
               type="button"
@@ -963,15 +937,7 @@ export default function GuestEventPage() {
       </div>
 
       <section className="mx-auto mt-6 max-w-6xl px-4 sm:px-6">
-        {albumView === "leaderboard" ? (
-          <GuestLeaderboard
-            slug={slug}
-            onOpenPhoto={(mediaId) => {
-              const index = media.findIndex((item) => item.id === mediaId);
-              if (index >= 0) openLightbox(index);
-            }}
-          />
-        ) : galleryLocked ? (
+        {galleryLocked ? (
           <div className={cn("mx-auto max-w-sm rounded-3xl border p-6", t.surface)}>
             <div className="flex flex-col items-center gap-3 text-center">
               <span className="flex size-12 items-center justify-center rounded-full bg-primary/15 text-primary">
@@ -1060,28 +1026,6 @@ export default function GuestEventPage() {
         )}
       >
         <div className="flex gap-2">
-          {(galleryUnlocked || !event.protected) && (
-            <Button
-              type="button"
-              variant={albumView === "leaderboard" ? "default" : "outline"}
-              className="h-12 flex-1 rounded-2xl text-sm font-bold"
-              onClick={() =>
-                setAlbumView((current) => (current === "leaderboard" ? "gallery" : "leaderboard"))
-              }
-            >
-              {albumView === "leaderboard" ? (
-                <>
-                  <ImageIcon weight="bold" className="size-4" />
-                  Gallery
-                </>
-              ) : (
-                <>
-                  <RankingIcon weight="bold" className="size-4" />
-                  Ranking
-                </>
-              )}
-            </Button>
-          )}
           <Button
             type="button"
             className={cn("h-12 flex-1 rounded-2xl text-sm font-bold", t.cta)}

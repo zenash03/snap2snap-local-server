@@ -3,7 +3,9 @@ import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { zValidator } from "@hono/zod-validator";
 import { jwt } from "hono/jwt";
-import { and, count, desc, eq, gte, ilike, lte, or, sql, type SQLWrapper } from "drizzle-orm";
+import { GetObjectCommand } from "@aws-sdk/client-s3";
+import { z } from "zod";
+import { and, count, desc, eq, gte, ilike, inArray, lte, or, sql, type SQLWrapper } from "drizzle-orm";
 import { db } from "@app/shared/db";
 import {
   events,
@@ -16,7 +18,8 @@ import {
 } from "@app/shared/schema";
 import { getMaxMediaCount, limitsFromStoredPlan, storedCapabilityColumns } from "../lib/event-limits.js";
 import { refreshPlanCatalog } from "../lib/plan-catalog.js";
-import { getSignedReadUrl } from "../lib/r2.js";
+import { getSignedReadUrl, r2, R2_BUCKET } from "../lib/r2.js";
+import { deleteMediaObjects } from "../lib/media-storage.js";
 import { presentAdminMedia } from "../lib/media-present.js";
 import {
   adminEventMediaQuerySchema,
@@ -303,6 +306,22 @@ const usageColumns = {
 };
 
 const authenticate = jwt({ secret: JWT_SECRET, alg: "HS256" });
+
+const adminDeleteMediaSchema = z.object({
+  ids: z.array(z.string().uuid()).min(1).max(200),
+});
+
+function downloadFilename(item: {
+  id: string;
+  mimeType: string;
+  guestName: string | null;
+  caption: string | null;
+}) {
+  const ext = (item.mimeType || "application/octet-stream").split("/")[1]?.split("+")[0] || "bin";
+  const raw = item.guestName || item.caption?.slice(0, 20) || "upload";
+  const base = raw.replace(/[^\w.-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40) || "upload";
+  return `${base}-${item.id.slice(0, 8)}.${ext}`;
+}
 
 export const adminRoutes = new Hono()
   .use("*", async (c, next) => {
@@ -723,6 +742,98 @@ export const adminRoutes = new Hono()
       },
       media: items,
     });
+  })
+  .get("/events/:id/files", async (c) => {
+    const auth = await requireAdmin(c);
+    if (!auth.ok) return auth.error;
+
+    const id = c.req.param("id");
+    if (!isUuid(id)) return c.json({ error: "Invalid event id" }, 400);
+
+    const [event] = await db.select({ id: events.id }).from(events).where(eq(events.id, id));
+    if (!event) return c.json({ error: "Event not found" }, 404);
+
+    const rows = await db
+      .select({
+        id: media.id,
+        type: media.type,
+        mimeType: media.mimeType,
+        guestName: media.guestName,
+        caption: media.caption,
+        fileSize: media.fileSize,
+      })
+      .from(media)
+      .where(eq(media.eventId, id))
+      .orderBy(desc(media.createdAt))
+      .limit(5000);
+
+    return c.json({
+      items: rows.map((item) => ({
+        ...item,
+        filename: downloadFilename(item),
+      })),
+    });
+  })
+  .get("/events/:id/media/:mediaId/download", async (c) => {
+    const auth = await requireAdmin(c);
+    if (!auth.ok) return auth.error;
+
+    const id = c.req.param("id");
+    const mediaId = c.req.param("mediaId");
+    if (!isUuid(id) || !isUuid(mediaId)) return c.json({ error: "Invalid id" }, 400);
+
+    const [item] = await db
+      .select()
+      .from(media)
+      .where(and(eq(media.id, mediaId), eq(media.eventId, id)));
+    if (!item) return c.json({ error: "Media not found" }, 404);
+
+    const object = await r2.send(
+      new GetObjectCommand({
+        Bucket: R2_BUCKET,
+        Key: item.storageKey,
+      })
+    );
+    if (!object.Body) return c.json({ error: "File not found" }, 404);
+
+    const bytes = await object.Body.transformToByteArray();
+    const filename = downloadFilename(item);
+    return c.body(Buffer.from(bytes), 200, {
+      "Content-Type": item.mimeType,
+      "Content-Disposition": `attachment; filename="${filename}"`,
+      "Content-Length": String(bytes.byteLength),
+    });
+  })
+  .post("/events/:id/media/delete", zValidator("json", adminDeleteMediaSchema), async (c) => {
+    const auth = await requireAdmin(c);
+    if (!auth.ok) return auth.error;
+
+    const id = c.req.param("id");
+    if (!isUuid(id)) return c.json({ error: "Invalid event id" }, 400);
+
+    const { ids } = c.req.valid("json");
+    const rows = await db
+      .select()
+      .from(media)
+      .where(and(eq(media.eventId, id), inArray(media.id, ids)));
+    if (rows.length === 0) return c.json({ error: "Media not found" }, 404);
+
+    const deleted: string[] = [];
+    const failed: string[] = [];
+    for (const item of rows) {
+      try {
+        await deleteMediaObjects(item);
+        await db.delete(media).where(eq(media.id, item.id));
+        deleted.push(item.id);
+      } catch {
+        failed.push(item.id);
+      }
+    }
+
+    if (deleted.length === 0) {
+      return c.json({ error: "Failed to delete the selected files" }, 500);
+    }
+    return c.json({ deleted, failed });
   })
   .patch("/events/:id", zValidator("json", updateAdminEventPlanSchema), async (c) => {
     const auth = await requireAdmin(c);
