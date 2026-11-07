@@ -7,6 +7,7 @@ import { Copy, Download, ExternalLink, LayoutTemplate, Trash2 } from "lucide-rea
 import { saveAs } from "file-saver";
 import {
   API_URL,
+  ApiError,
   apiFetch,
   apiFetchBlobWithProgress,
   reportApiError,
@@ -45,14 +46,6 @@ type MediaItem = {
   url: string | null;
   thumbnailUrl?: string | null;
   previewUrl?: string | null;
-};
-
-type EventFile = {
-  id: string;
-  mimeType: string;
-  guestName: string | null;
-  caption: string | null;
-  filename: string;
 };
 
 function fileLabel(item: { id: string; mimeType?: string; guestName: string | null; caption: string | null }) {
@@ -219,14 +212,33 @@ export default function AdminEventDetailPage() {
     });
   };
 
-  const queueFiles = (eventId: string, files: { id: string; name: string }[], label: string, zipName?: string) => {
+  const loadOriginal = async (eventId: string, item: MediaItem, onProgress: (percent: number) => void) => {
+    try {
+      return await apiFetchBlobWithProgress(
+        `/admin/events/${eventId}/media/${item.id}/download`,
+        {},
+        onProgress
+      );
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 404 || !item.url) throw error;
+    }
+
+    const res = await fetch("/api/admin-media-file", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: item.url }),
+    });
+    if (!res.ok) throw new ApiError(res.status, "Download failed");
+    return res.blob();
+  };
+
+  const queueFiles = (eventId: string, files: MediaItem[], label: string, zipName?: string) => {
     enqueueDownloads({
       label,
       zipName,
-      files: files.map((file) => ({
-        name: file.name,
-        load: (onProgress: (percent: number) => void) =>
-          apiFetchBlobWithProgress(`/admin/events/${eventId}/media/${file.id}/download`, {}, onProgress),
+      files: files.map((item) => ({
+        name: fileLabel(item),
+        load: (onProgress: (percent: number) => void) => loadOriginal(eventId, item, onProgress),
       })),
     });
   };
@@ -235,7 +247,7 @@ export default function AdminEventDetailPage() {
     if (!detail || selectedItems.length === 0) return;
     queueFiles(
       detail.event.id,
-      selectedItems.map((item) => ({ id: item.id, name: fileLabel(item) })),
+      selectedItems,
       `${detail.event.name} · ${selectedItems.length} selected`,
       selectedItems.length > 1 ? `${detail.event.slug}-selected.zip` : undefined
     );
@@ -244,16 +256,26 @@ export default function AdminEventDetailPage() {
   const downloadEventZip = async () => {
     if (!detail) return;
     try {
-      const result = await apiFetch<{ items: EventFile[] }>(`/admin/events/${detail.event.id}/files`);
-      if (result.items.length === 0) {
+      const collected: MediaItem[] = [];
+      const limit = 60;
+      let offset = 0;
+      while (collected.length < 5000) {
+        const page = await apiFetch<EventDetail>(
+          `/admin/events/${detail.event.id}?limit=${limit}&offset=${offset}`
+        );
+        collected.push(...page.media);
+        offset += page.media.length;
+        if (page.media.length < limit || offset >= page.usage.mediaCount) break;
+      }
+      if (collected.length === 0) {
         showErrorAlert("This event has no photos or videos to download.");
         return;
       }
       queueFiles(
         detail.event.id,
-        result.items.map((item) => ({ id: item.id, name: item.filename || fileLabel(item) })),
-        `${detail.event.name} · ${result.items.length} files`,
-        result.items.length > 1 ? `${detail.event.slug}.zip` : undefined
+        collected,
+        `${detail.event.name} · ${collected.length} files`,
+        collected.length > 1 ? `${detail.event.slug}.zip` : undefined
       );
     } catch (err) {
       reportApiError(err, "Failed to start the event download.");
