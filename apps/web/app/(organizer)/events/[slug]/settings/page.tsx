@@ -62,7 +62,7 @@ type EventRecord = {
   povRevealAt: string | null;
   coverLayout: "banner" | "card";
   coverOverlay: "none" | "gradient";
-  slideshowStyle?: "classic" | "deck";
+  slideshowStyle?: "classic" | "deck" | "rain";
   coverImageUrl: string | null;
   uploadsEnabled: boolean;
   guestDownloadsEnabled: boolean;
@@ -142,7 +142,7 @@ export default function EventSettingsPage() {
   const [formCoverOverlay, setFormCoverOverlay] =
     useState<"none" | "gradient">("none");
   const [formSlideshowStyle, setFormSlideshowStyle] =
-    useState<"classic" | "deck">("classic");
+    useState<"classic" | "deck" | "rain">("classic");
   const [formUploadsEnabled, setFormUploadsEnabled] = useState(true);
   const [formRequireMediaApproval, setFormRequireMediaApproval] = useState(false);
   const [formGuestDownloadsEnabled, setFormGuestDownloadsEnabled] = useState(true);
@@ -859,6 +859,11 @@ export default function EventSettingsPage() {
                     [
                       { value: "classic" as const, label: "Classic", hint: "One photo at a time" },
                       { value: "deck" as const, label: "Deck", hint: "Stacked cards with a blurred background" },
+                      {
+                        value: "rain" as const,
+                        label: "Rain",
+                        hint: "Photos fall like rain. New uploads flip in with fireworks or flowers.",
+                      },
                     ]
                   ).map((option) => (
                     <label

@@ -546,3 +546,194 @@
     animation: none;
   }
 }
+
+.wall-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.wall-drop {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  perspective: 1100px;
+  animation-name: wall-rain;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+
+.wall-drop.is-debut {
+  z-index: 6;
+  animation-name: wall-rain-debut;
+}
+
+.wall-layer.is-paused .wall-drop,
+.wall-layer.is-paused .wall-flip,
+.wall-layer.is-paused .wall-spark,
+.wall-layer.is-paused .wall-petal,
+.wall-layer.is-paused .wall-flower-core {
+  animation-play-state: paused;
+}
+
+.wall-flip {
+  position: relative;
+  transform-style: preserve-3d;
+}
+
+.wall-flip.is-celebrate {
+  animation: wall-card-flip 0.95s cubic-bezier(0.2, 0.75, 0.2, 1) both;
+  transform-origin: center top;
+}
+
+.wall-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.05rem;
+  background: #fff;
+  padding: 0.45rem 0.45rem 0.65rem;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.38);
+}
+
+.wall-media {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  background: #111;
+}
+
+.wall-name {
+  margin: 0.4rem 0.15rem 0;
+  overflow: hidden;
+  color: #1c1917;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wall-burst {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 3;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.wall-spark {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  margin: -3px 0 0 -3px;
+  border-radius: 999px;
+  background: var(--c);
+  box-shadow: 0 0 10px var(--c);
+  animation: wall-spark 1.15s ease-out both;
+}
+
+.wall-petal {
+  position: absolute;
+  width: 16px;
+  height: 24px;
+  margin-left: -8px;
+  border-radius: 80% 80% 70% 0;
+  background: var(--petal);
+  transform-origin: center bottom;
+  animation: wall-bloom 1.35s ease-out both;
+}
+
+.wall-flower-core {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 999px;
+  background: #ffe56a;
+  box-shadow: 0 0 0 4px rgba(255, 229, 106, 0.35);
+  animation: wall-core 1.35s ease-out both;
+}
+
+@keyframes wall-rain {
+  from {
+    transform: translate3d(0, -28vh, 0) rotate(var(--tilt));
+  }
+
+  to {
+    transform: translate3d(var(--drift), 112vh, 0) rotate(var(--tilt));
+  }
+}
+
+@keyframes wall-rain-debut {
+  from {
+    transform: translate3d(0, 12vh, 0) rotate(0deg);
+  }
+
+  to {
+    transform: translate3d(var(--drift), 112vh, 0) rotate(var(--tilt));
+  }
+}
+
+@keyframes wall-card-flip {
+  0% {
+    transform: rotateY(-175deg) scale(0.92);
+  }
+
+  58% {
+    transform: rotateY(10deg) scale(1.03);
+  }
+
+  100% {
+    transform: rotateY(0deg) scale(1);
+  }
+}
+
+@keyframes wall-spark {
+  0% {
+    opacity: 1;
+    transform: translate(0, -6px) scale(1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) scale(0.35);
+  }
+}
+
+@keyframes wall-bloom {
+  0% {
+    opacity: 0;
+    transform: rotate(calc(var(--i) * 60deg)) translateY(4px) scale(0.2);
+  }
+
+  35% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: rotate(calc(var(--i) * 60deg)) translateY(-58px) scale(1);
+  }
+}
+
+@keyframes wall-core {
+  0% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+
+  30% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(-18px) scale(0.6);
+  }
+}

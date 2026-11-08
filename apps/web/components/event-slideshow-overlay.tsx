@@ -10,6 +10,7 @@ import {
   XIcon,
 } from "@phosphor-icons/react";
 import { GalleryViewPhoto, LazyGalleryPhoto } from "@/components/lazy-media";
+import { LivePhotoWall } from "@/components/live-photo-wall";
 import { apiFetch, reportApiError } from "@/lib/api";
 import {
   MEDIA_PAGE_RETRIES,
@@ -24,7 +25,7 @@ import {
 } from "@/lib/media-list";
 import { cn } from "@/lib/utils";
 
-export type SlideshowStyle = "classic" | "deck";
+export type SlideshowStyle = "classic" | "deck" | "rain";
 
 export type SlideshowMedia = {
   id: string;
@@ -58,6 +59,7 @@ type EventSlideshowOverlayProps = {
 
 const SLIDE_DURATION_MS = 4000;
 const REFRESH_INTERVAL_MS = 15000;
+const RAIN_REFRESH_INTERVAL_MS = 6000;
 const CONTROLS_HIDE_MS = 2000;
 const DECK_OFFSETS = [-2, -1, 0, 1, 2] as const;
 
@@ -69,7 +71,7 @@ function readStoredStyle(persistKey?: string): SlideshowStyle | null {
   const key = storageKey(persistKey);
   if (!key || typeof window === "undefined") return null;
   const value = sessionStorage.getItem(key);
-  return value === "classic" || value === "deck" ? value : null;
+  return value === "classic" || value === "deck" || value === "rain" ? value : null;
 }
 
 function writeStoredStyle(persistKey: string | undefined, style: SlideshowStyle) {
@@ -288,6 +290,10 @@ export function EventSlideshowOverlay({
     } else {
       setLoading(false);
     }
+  }, [open, initialIndex, defaultStyle, persistKey, controlled, loadInternalPage]);
+
+  useEffect(() => {
+    if (!open) return;
 
     const refreshTimer = setInterval(() => {
       if (controlled) {
@@ -295,19 +301,10 @@ export function EventSlideshowOverlay({
         return;
       }
       void refreshInternalNew();
-    }, REFRESH_INTERVAL_MS);
+    }, style === "rain" ? RAIN_REFRESH_INTERVAL_MS : REFRESH_INTERVAL_MS);
 
     return () => clearInterval(refreshTimer);
-  }, [
-    open,
-    initialIndex,
-    defaultStyle,
-    persistKey,
-    controlled,
-    loadInternalPage,
-    onRefreshNew,
-    refreshInternalNew,
-  ]);
+  }, [open, style, controlled, onRefreshNew, refreshInternalNew]);
 
   useEffect(() => {
     const current = media[currentIndex];
@@ -374,7 +371,7 @@ export function EventSlideshowOverlay({
   );
 
   useEffect(() => {
-    if (!open || paused || media.length === 0) return;
+    if (!open || paused || style === "rain" || media.length === 0) return;
     if (media.length <= 1 && !hasMore) return;
 
     const timer = setTimeout(() => {
@@ -382,7 +379,7 @@ export function EventSlideshowOverlay({
     }, SLIDE_DURATION_MS);
 
     return () => clearTimeout(timer);
-  }, [open, paused, media.length, currentIndex, goNext]);
+  }, [open, paused, style, media.length, currentIndex, goNext]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -426,6 +423,7 @@ export function EventSlideshowOverlay({
   if (!open) return null;
 
   const current = media[currentIndex] ?? null;
+  const footerItem = style === "rain" ? (media[0] ?? null) : current;
   const isPhoto = isPhotoItem(current);
   const blurSrc = lowResUrl(current);
 
@@ -449,7 +447,7 @@ export function EventSlideshowOverlay({
     <div
       className={cn(
         "fixed inset-0 z-[100] flex flex-col text-white",
-        style === "deck" ? "bg-[#0b1220]" : "bg-black"
+        style === "classic" ? "bg-black" : "bg-[#0b1220]"
       )}
       onPointerDown={revealControls}
     >
@@ -476,40 +474,62 @@ export function EventSlideshowOverlay({
           <XIcon weight="bold" className="size-7 sm:size-8" />
         </button>
         <span className="truncate font-semibold">
-          {eventName ? `${eventName} slideshow` : "Slideshow"}
+          {style === "rain"
+            ? eventName
+              ? `${eventName} photo wall`
+              : "Live photo wall"
+            : eventName
+              ? `${eventName} slideshow`
+              : "Slideshow"}
         </span>
         {media.length > 0 && (
           <span className="text-white/60">
-            {currentIndex + 1} / {totalCount ?? media.length}
-            {hasMore && totalCount == null ? "+" : ""}
+            {style === "rain"
+              ? `${totalCount ?? media.length}${hasMore && totalCount == null ? "+" : ""} live`
+              : `${currentIndex + 1} / ${totalCount ?? media.length}${hasMore && totalCount == null ? "+" : ""}`}
           </span>
         )}
-        <div className="ml-auto flex shrink-0 rounded-full bg-black/40 p-1 backdrop-blur-sm">
-          <button
-            type="button"
-            onClick={() => chooseStyle("classic")}
-            className={cn(
-              "rounded-full px-3 py-1.5 text-xs font-semibold",
-              style === "classic" ? "bg-white text-black" : "text-white/80 hover:text-white"
-            )}
-          >
-            Classic
-          </button>
-          <button
-            type="button"
-            onClick={() => chooseStyle("deck")}
-            className={cn(
-              "rounded-full px-3 py-1.5 text-xs font-semibold",
-              style === "deck" ? "bg-white text-black" : "text-white/80 hover:text-white"
-            )}
-          >
-            Deck
-          </button>
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          {style === "rain" && (
+            <button
+              type="button"
+              aria-label={paused ? "Play" : "Pause"}
+              onClick={togglePlayback}
+              className="inline-flex size-10 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-sm hover:bg-black/60"
+            >
+              {paused ? (
+                <PlayIcon weight="fill" className="size-5" />
+              ) : (
+                <PauseIcon weight="fill" className="size-5" />
+              )}
+            </button>
+          )}
+          <div className="flex rounded-full bg-black/40 p-1 backdrop-blur-sm">
+            {(
+              [
+                ["classic", "Classic"],
+                ["deck", "Deck"],
+                ["rain", "Rain"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => chooseStyle(value)}
+                className={cn(
+                  "rounded-full px-3 py-1.5 text-xs font-semibold",
+                  style === value ? "bg-white text-black" : "text-white/80 hover:text-white"
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
       </header>
 
       <main className="relative z-20 flex flex-1 items-center justify-center overflow-hidden">
-        {media.length > 0 && (
+        {media.length > 0 && style !== "rain" && (
           <button
             type="button"
             aria-label="Previous"
@@ -519,7 +539,7 @@ export function EventSlideshowOverlay({
             <CaretLeftIcon weight="bold" className="size-6" />
           </button>
         )}
-        {media.length > 0 && (
+        {media.length > 0 && style !== "rain" && (
           <button
             type="button"
             aria-label="Next"
@@ -532,10 +552,16 @@ export function EventSlideshowOverlay({
 
         {loading ? (
           <div className="text-sm text-gray-400">Loading slideshow…</div>
+        ) : style === "rain" && media.length === 0 ? (
+          <div className="text-center text-sm text-gray-400">
+            No media yet. New uploads will fall onto the photo wall.
+          </div>
         ) : !current ? (
           <div className="text-center text-sm text-gray-400">
             No media yet. Upload photos to start the slideshow.
           </div>
+        ) : style === "rain" ? (
+          <LivePhotoWall media={media} paused={paused} />
         ) : style === "deck" ? (
           <div className="relative h-full w-full">
             {DECK_OFFSETS.map((offset) => {
@@ -689,18 +715,19 @@ export function EventSlideshowOverlay({
 
       <footer className="relative z-30 flex flex-wrap items-center justify-between gap-2 bg-black/60 px-3 py-2 text-xs sm:text-sm">
         <div className="flex max-w-[70vw] flex-col sm:flex-row sm:items-center sm:gap-2">
-          {current?.guestName && (
+          {footerItem?.guestName && (
             <span className="font-medium">
-              {current.type === "video" ? "Video" : "Photo"} by {current.guestName}
+              {style === "rain" ? "Newest" : footerItem.type === "video" ? "Video" : "Photo"} by{" "}
+              {footerItem.guestName}
             </span>
           )}
-          {current?.caption && (
-            <span className="truncate text-gray-300">{current.caption}</span>
+          {footerItem?.caption && (
+            <span className="truncate text-gray-300">{footerItem.caption}</span>
           )}
         </div>
-        {current?.createdAt && (
+        {footerItem?.createdAt && (
           <span className="text-gray-400">
-            {new Date(current.createdAt).toLocaleString()}
+            {new Date(footerItem.createdAt).toLocaleString()}
           </span>
         )}
       </footer>

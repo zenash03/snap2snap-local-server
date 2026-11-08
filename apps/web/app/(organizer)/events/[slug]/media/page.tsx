@@ -40,7 +40,7 @@ type EventRecord = {
   paymentStatus: PaymentStatus;
   maxMediaCount: number;
   mediaCount?: number;
-  slideshowStyle?: "classic" | "deck";
+  slideshowStyle?: "classic" | "deck" | "rain";
   features?: { zipDownload: boolean; photoWall?: boolean };
 };
 
@@ -514,8 +514,8 @@ export default function EventMediaPage() {
         onClose={() => setSlideshowOpen(false)}
         mediaPath={`/events/${slug}/media`}
         eventName={event.name}
-        defaultStyle={event.slideshowStyle ?? "classic"}
-        persistKey={slug}
+        defaultStyle="rain"
+        persistKey={`${slug}-wall`}
       />
     </div>
   );

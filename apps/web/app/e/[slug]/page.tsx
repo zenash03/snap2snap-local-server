@@ -75,7 +75,7 @@ type PublicEvent = {
 
   coverLayout: "banner" | "card";
   coverOverlay: "none" | "gradient";
-  slideshowStyle?: "classic" | "deck";
+  slideshowStyle?: "classic" | "deck" | "rain";
   likesEnabled?: boolean;
   requireMediaApproval?: boolean;
   photoWallEnabled?: boolean;
