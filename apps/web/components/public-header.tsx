@@ -9,10 +9,10 @@ import { useCases } from "@/lib/use-cases-data";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 const navigation = [
-  {
-    label: "Home",
-    href: "/",
-  },
+  // {
+  //   label: "Home",
+  //   href: "/",
+  // },
   // {
   //   label: "Pricing",
   //   href: "/pricing",
@@ -197,7 +197,7 @@ export function PublicHeader() {
 
         {/* Desktop actions */}
         <div className="hidden items-center gap-2 md:flex">
-          <ThemeToggle className="rounded-full h-8 px-2.5" />
+          {/* <ThemeToggle className="rounded-full h-8 px-2.5" /> */}
           
           <Link href="/login">
             <Button
