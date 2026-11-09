@@ -27,12 +27,14 @@ import {
   CaretLeftIcon,
   CaretRightIcon,
   CheckIcon,
+  DownloadSimpleIcon,
   FunnelSimpleIcon,
   HeartIcon,
   ImageIcon,
   LockKeyIcon,
   PlayIcon,
   PlusIcon,
+  ShareNetworkIcon,
 } from "@phosphor-icons/react";
 import { EventSlideshowOverlay } from "@/components/event-slideshow-overlay";
 import { LazyGalleryPhoto, GalleryViewPhoto, LazyVideo } from "@/components/lazy-media";
@@ -172,7 +174,6 @@ function MediaTile({
   aspectClass,
   onOpen,
   onLike,
-  onShare,
 }: {
   item: MediaItem;
   light: boolean;
@@ -183,7 +184,6 @@ function MediaTile({
   aspectClass?: string;
   onOpen: () => void;
   onLike: () => void;
-  onShare: () => void;
 }) {
   const [broken, setBroken] = useState(false);
   const isPhoto = item.type === "photo" || item.mimeType.startsWith("image/");
@@ -230,14 +230,6 @@ function MediaTile({
             onError={() => setBroken(true)}
           />
         )}
-      </button>
-
-      <button
-        type="button"
-        onClick={onShare}
-        className="absolute right-2 top-2 rounded-full bg-black/50 px-2.5 py-1 text-[11px] font-medium text-white"
-      >
-        Share
       </button>
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-gradient-to-t from-black/75 via-black/30 to-transparent p-2.5 pt-10">
@@ -975,7 +967,6 @@ export default function GuestEventPage() {
                     aspectClass={MASONRY_ASPECTS[idx % MASONRY_ASPECTS.length]}
                     onOpen={() => openLightbox(idx)}
                     onLike={() => handleLike(item)}
-                    onShare={() => setShareItem(item)}
                   />
                 </div>
               ))}
@@ -1100,11 +1091,13 @@ export default function GuestEventPage() {
                 <Button
                   type="button"
                   variant="outline"
-                  className={cn("h-12 rounded-full border px-5", t.tileBtn)}
+                  aria-label="Download"
+                  className={cn("h-12 gap-2 rounded-full border px-3 sm:px-5", t.tileBtn)}
                   disabled={downloading}
                   onClick={() => handleDownload(currentLightboxItem)}
                 >
-                  {downloading ? "Saving…" : "Download"}
+                  <DownloadSimpleIcon weight="bold" className="size-5" />
+                  <span className="hidden sm:inline">{downloading ? "Saving…" : "Download"}</span>
                 </Button>
               )}
               {likesEnabled && votingOpen && (
@@ -1128,6 +1121,18 @@ export default function GuestEventPage() {
               <span className={cn("text-xs tabular-nums", t.muted)}>
                 {media.length > 0 ? `${lightboxIndex + 1} / ${media.length}` : "0 / 0"}
               </span>
+              {currentLightboxItem && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  aria-label="Share"
+                  className={cn("h-12 gap-2 rounded-full border px-3 sm:px-5", t.tileBtn)}
+                  onClick={() => setShareItem(currentLightboxItem)}
+                >
+                  <ShareNetworkIcon weight="bold" className="size-5" />
+                  <span className="hidden sm:inline">Share</span>
+                </Button>
+              )}
             </div>
 
             <Button
@@ -1153,9 +1158,8 @@ export default function GuestEventPage() {
         onLoadMore={(options) => loadMedia(false, options)}
         eventName={event.name}
         initialIndex={slideshowStartIndex}
-        defaultStyle={
-          event.slideshowStyle === "deck" || event.slideshowStyle === "rain" ? "deck" : "classic"
-        }
+        variant="slideshow"
+        defaultStyle={event.slideshowStyle === "deck" ? "deck" : "classic"}
         lockStyle
       />
 

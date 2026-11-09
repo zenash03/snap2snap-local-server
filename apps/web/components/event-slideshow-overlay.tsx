@@ -55,7 +55,9 @@ type EventSlideshowOverlayProps = {
   initialIndex?: number;
   defaultStyle?: SlideshowStyle;
   persistKey?: string;
-  /** Guests cannot change style or open the rain wall. */
+  /** Slideshow is the guest album. The live photo wall is a separate screen. */
+  variant?: "slideshow" | "wall";
+  /** Guests cannot change the slideshow style. */
   lockStyle?: boolean;
 };
 
@@ -134,9 +136,12 @@ function neighborIndex(
   return wrapIndex(index, length);
 }
 
-function visibleStyle(style: SlideshowStyle, lockStyle: boolean): SlideshowStyle {
-  if (lockStyle && style === "rain") return "deck";
-  return style;
+function visibleStyle(
+  style: SlideshowStyle,
+  variant: "slideshow" | "wall"
+): SlideshowStyle {
+  if (variant === "wall") return "rain";
+  return style === "rain" ? "deck" : style;
 }
 
 function lowResUrl(item: SlideshowMedia | null) {
@@ -157,6 +162,7 @@ export function EventSlideshowOverlay({
   initialIndex = 0,
   defaultStyle = "classic",
   persistKey,
+  variant = "slideshow",
   lockStyle = false,
 }: EventSlideshowOverlayProps) {
   const controlled = items !== undefined;
@@ -287,7 +293,12 @@ export function EventSlideshowOverlay({
     setPaused(false);
     setControlsVisible(true);
     setInteractionAt(Date.now());
-    setStyle(visibleStyle(lockStyle ? defaultStyle : (readStoredStyle(persistKey) ?? defaultStyle), lockStyle));
+    setStyle(
+      visibleStyle(
+        variant === "wall" ? "rain" : lockStyle ? defaultStyle : (readStoredStyle(persistKey) ?? defaultStyle),
+        variant
+      )
+    );
     pendingAdvanceRef.current = false;
     currentIdRef.current = null;
 
@@ -300,11 +311,16 @@ export function EventSlideshowOverlay({
 
   useEffect(() => {
     if (!open) return;
-    setStyle(visibleStyle(lockStyle ? defaultStyle : (readStoredStyle(persistKey) ?? defaultStyle), lockStyle));
-  }, [open, defaultStyle, persistKey, lockStyle]);
+    setStyle(
+      visibleStyle(
+        variant === "wall" ? "rain" : lockStyle ? defaultStyle : (readStoredStyle(persistKey) ?? defaultStyle),
+        variant
+      )
+    );
+  }, [open, defaultStyle, persistKey, lockStyle, variant]);
 
   useEffect(() => {
-    if (!open || lockStyle || style !== "rain") return;
+    if (!open || variant !== "wall" || style !== "rain") return;
 
     const refreshTimer = setInterval(() => {
       if (controlled) {
@@ -315,7 +331,7 @@ export function EventSlideshowOverlay({
     }, RAIN_REFRESH_INTERVAL_MS);
 
     return () => clearInterval(refreshTimer);
-  }, [open, lockStyle, style, controlled, onRefreshNew, refreshInternalNew]);
+  }, [open, variant, style, controlled, onRefreshNew, refreshInternalNew]);
 
   useEffect(() => {
     const current = media[currentIndex];
@@ -442,9 +458,9 @@ export function EventSlideshowOverlay({
   const showNext = () => goNext(true);
 
   const chooseStyle = (next: SlideshowStyle) => {
-    if (lockStyle) return;
+    if (lockStyle || variant === "wall") return;
     revealControls();
-    const resolved = visibleStyle(next, lockStyle);
+    const resolved = visibleStyle(next, variant);
     setStyle(resolved);
     writeStoredStyle(persistKey, resolved);
   };
@@ -517,13 +533,12 @@ export function EventSlideshowOverlay({
               )}
             </button>
           )}
-          {!lockStyle && (
+          {variant === "slideshow" && !lockStyle && (
           <div className="flex rounded-full bg-black/40 p-1 backdrop-blur-sm">
             {(
               [
                 ["classic", "Classic"],
                 ["deck", "Deck"],
-                ["rain", "Rain"],
               ] as const
             ).map(([value, label]) => (
               <button

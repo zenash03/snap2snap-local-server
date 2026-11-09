@@ -304,47 +304,6 @@ export function PublicHeader() {
                 </span>
               </Link>
 
-              <button
-                type="button"
-                onClick={() => setMobileUseCasesOpen((open) => !open)}
-                aria-expanded={mobileUseCasesOpen}
-                className={cn(
-                  "flex items-center justify-between rounded-2xl px-4 py-3 text-sm transition",
-                  useCasesActive
-                    ? "bg-primary/10 font-bold text-foreground"
-                    : "text-muted-foreground hover:bg-accent hover:text-foreground"
-                )}
-              >
-                <span>Use cases</span>
-                <span
-                  className={cn(
-                    "text-xs transition-transform",
-                    mobileUseCasesOpen && "rotate-180"
-                  )}
-                >
-                  ▾
-                </span>
-              </button>
-
-              {mobileUseCasesOpen && (
-                <div className="mb-1 grid grid-cols-2 gap-1 px-2 duration-200 animate-in fade-in-0 slide-in-from-top-2">
-                  {useCases.map((useCase) => (
-                    <Link
-                      key={useCase.slug}
-                      href={`/for/${useCase.slug}`}
-                      onClick={closeMobileMenu}
-                      className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground"
-                    >
-                      <span
-                        className="h-2 w-2 shrink-0 rounded-full"
-                        style={{ backgroundColor: useCase.accent }}
-                      />
-                      {useCase.navLabel}
-                    </Link>
-                  ))}
-                </div>
-              )}
-
               {otherLinks.map((item) => {
                 const active = isActivePath(pathname, item.href);
 

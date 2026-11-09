@@ -70,7 +70,8 @@ export default function EventSlideshowPage() {
       onClose={handleClose}
       mediaPath={slug ? `/events/${slug}/media` : ""}
       eventName={eventName}
-      defaultStyle={readyStyle}
+      variant="wall"
+      defaultStyle="rain"
       persistKey={slug ? `${slug}-wall` : undefined}
     />
   );

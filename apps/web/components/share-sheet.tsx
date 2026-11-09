@@ -29,7 +29,7 @@ function Action({
   onClick?: () => void;
   children: ReactNode;
 }) {
-  const className = "flex w-16 flex-col items-center gap-1.5 text-[11px] font-medium text-muted-foreground";
+  const className = "flex w-full flex-col items-center gap-1.5 text-[11px] font-medium text-muted-foreground";
   if (href) {
     return (
       <a className={className} href={href} target="_blank" rel="noreferrer" aria-label={label}>
@@ -103,7 +103,7 @@ export function ShareSheet({
         readOnly={!onMessageChange}
         onChange={(event) => onMessageChange?.(event.target.value)}
       />
-      <div className="flex flex-wrap justify-center gap-3">
+      <div className="grid grid-cols-5 justify-items-center gap-2">
         <Action label={copied ? "Copied" : "Copy"} onClick={() => void copyAnnouncement()}>
           <Mark className="border bg-background text-foreground">
             <Link2 className="size-5" />

@@ -35,7 +35,10 @@ const EMPTY_CAPABILITIES: PlanCapabilities = {
   uploadWindowMonths: 1,
 };
 
-const CAPABILITY_FIELDS: { key: keyof Omit<PlanCapabilities, "maxMediaCount">; label: string }[] = [
+const CAPABILITY_FIELDS: {
+  key: keyof Omit<PlanCapabilities, "maxMediaCount" | "uploadWindowMonths">;
+  label: string;
+}[] = [
   { key: "moderation", label: "Content moderation" },
   { key: "passwordProtection", label: "Password-protected gallery" },
   { key: "customization", label: "Custom cover and colors" },
