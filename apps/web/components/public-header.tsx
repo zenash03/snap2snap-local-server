@@ -13,18 +13,18 @@ const navigation = [
     label: "Home",
     href: "/",
   },
-  {
-    label: "Pricing",
-    href: "/pricing",
-  },
-  {
-    label: "Stories",
-    href: "/stories",
-  },
-  {
-    label: "Guides",
-    href: "/guides",
-  },
+  // {
+  //   label: "Pricing",
+  //   href: "/pricing",
+  // },
+  // {
+  //   label: "Stories",
+  //   href: "/stories",
+  // },
+  // {
+  //   label: "Guides",
+  //   href: "/guides",
+  // },
 ];
 
 function isActivePath(pathname: string, href: string) {
@@ -115,7 +115,7 @@ export function PublicHeader() {
             />
           </Link>
 
-          <div
+          {/* <div
             className="relative"
             onMouseEnter={openUseCases}
             onMouseLeave={scheduleCloseUseCases}
@@ -166,7 +166,7 @@ export function PublicHeader() {
                 ))}
               </div>
             )}
-          </div>
+          </div> */}
 
           {otherLinks.map((item) => {
             const active = isActivePath(pathname, item.href);
