@@ -275,6 +275,10 @@ export const updateAdminEventPlanSchema = z.object({
   plan: z.enum(["free", "premium", "pro"]),
 });
 
+export const adminDeleteMediaSchema = z.object({
+  ids: z.array(z.string().uuid()).min(1).max(200),
+});
+
 export const planCapabilitiesSchema = z.object({
   maxMediaCount: z.number().int().min(1).max(100_000),
   moderation: z.boolean(),

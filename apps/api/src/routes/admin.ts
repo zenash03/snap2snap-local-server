@@ -4,7 +4,6 @@ import { HTTPException } from "hono/http-exception";
 import { zValidator } from "@hono/zod-validator";
 import { jwt } from "hono/jwt";
 import { GetObjectCommand } from "@aws-sdk/client-s3";
-import { z } from "zod";
 import { and, count, desc, eq, gte, ilike, inArray, lte, or, sql, type SQLWrapper } from "drizzle-orm";
 import { db } from "@app/shared/db";
 import {
@@ -22,6 +21,7 @@ import { getSignedReadUrl, r2, R2_BUCKET } from "../lib/r2.js";
 import { deleteMediaObjects } from "../lib/media-storage.js";
 import { presentAdminMedia } from "../lib/media-present.js";
 import {
+  adminDeleteMediaSchema,
   adminEventMediaQuerySchema,
   adminEventsQuerySchema,
   adminOrganizersQuerySchema,
@@ -306,10 +306,6 @@ const usageColumns = {
 };
 
 const authenticate = jwt({ secret: JWT_SECRET, alg: "HS256" });
-
-const adminDeleteMediaSchema = z.object({
-  ids: z.array(z.string().uuid()).min(1).max(200),
-});
 
 function downloadFilename(item: {
   id: string;
