@@ -9,10 +9,10 @@ import { useCases } from "@/lib/use-cases-data";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 const navigation = [
-  // {
-  //   label: "Home",
-  //   href: "/",
-  // },
+  {
+    label: "Home",
+    href: "/",
+  },
   // {
   //   label: "Pricing",
   //   href: "/pricing",
