@@ -55,13 +55,13 @@ type EventSlideshowOverlayProps = {
   initialIndex?: number;
   defaultStyle?: SlideshowStyle;
   persistKey?: string;
+  /** Guests cannot change style or open the rain wall. */
+  lockStyle?: boolean;
 };
 
 const SLIDE_DURATION_MS = 4000;
-const REFRESH_INTERVAL_MS = 15000;
 const RAIN_REFRESH_INTERVAL_MS = 6000;
 const CONTROLS_HIDE_MS = 2000;
-const DECK_OFFSETS = [-2, -1, 0, 1, 2] as const;
 
 function storageKey(persistKey?: string) {
   return persistKey ? `eventphoto_slideshow_style_${persistKey}` : null;
@@ -134,6 +134,11 @@ function neighborIndex(
   return wrapIndex(index, length);
 }
 
+function visibleStyle(style: SlideshowStyle, lockStyle: boolean): SlideshowStyle {
+  if (lockStyle && style === "rain") return "deck";
+  return style;
+}
+
 function lowResUrl(item: SlideshowMedia | null) {
   if (!item) return "";
   return item.thumbnailUrl || item.previewUrl || "";
@@ -152,6 +157,7 @@ export function EventSlideshowOverlay({
   initialIndex = 0,
   defaultStyle = "classic",
   persistKey,
+  lockStyle = false,
 }: EventSlideshowOverlayProps) {
   const controlled = items !== undefined;
   const [internalMedia, setInternalMedia] = useState<SlideshowMedia[]>([]);
@@ -281,7 +287,7 @@ export function EventSlideshowOverlay({
     setPaused(false);
     setControlsVisible(true);
     setInteractionAt(Date.now());
-    setStyle(readStoredStyle(persistKey) ?? defaultStyle);
+    setStyle(visibleStyle(lockStyle ? defaultStyle : (readStoredStyle(persistKey) ?? defaultStyle), lockStyle));
     pendingAdvanceRef.current = false;
     currentIdRef.current = null;
 
@@ -290,10 +296,15 @@ export function EventSlideshowOverlay({
     } else {
       setLoading(false);
     }
-  }, [open, initialIndex, defaultStyle, persistKey, controlled, loadInternalPage]);
+  }, [open, initialIndex, controlled, loadInternalPage]);
 
   useEffect(() => {
     if (!open) return;
+    setStyle(visibleStyle(lockStyle ? defaultStyle : (readStoredStyle(persistKey) ?? defaultStyle), lockStyle));
+  }, [open, defaultStyle, persistKey, lockStyle]);
+
+  useEffect(() => {
+    if (!open || lockStyle || style !== "rain") return;
 
     const refreshTimer = setInterval(() => {
       if (controlled) {
@@ -301,10 +312,10 @@ export function EventSlideshowOverlay({
         return;
       }
       void refreshInternalNew();
-    }, style === "rain" ? RAIN_REFRESH_INTERVAL_MS : REFRESH_INTERVAL_MS);
+    }, RAIN_REFRESH_INTERVAL_MS);
 
     return () => clearInterval(refreshTimer);
-  }, [open, style, controlled, onRefreshNew, refreshInternalNew]);
+  }, [open, lockStyle, style, controlled, onRefreshNew, refreshInternalNew]);
 
   useEffect(() => {
     const current = media[currentIndex];
@@ -431,9 +442,11 @@ export function EventSlideshowOverlay({
   const showNext = () => goNext(true);
 
   const chooseStyle = (next: SlideshowStyle) => {
+    if (lockStyle) return;
     revealControls();
-    setStyle(next);
-    writeStoredStyle(persistKey, next);
+    const resolved = visibleStyle(next, lockStyle);
+    setStyle(resolved);
+    writeStoredStyle(persistKey, resolved);
   };
 
   const togglePlayback = () => {
@@ -504,6 +517,7 @@ export function EventSlideshowOverlay({
               )}
             </button>
           )}
+          {!lockStyle && (
           <div className="flex rounded-full bg-black/40 p-1 backdrop-blur-sm">
             {(
               [
@@ -525,6 +539,7 @@ export function EventSlideshowOverlay({
               </button>
             ))}
           </div>
+          )}
         </div>
       </header>
 
@@ -564,21 +579,25 @@ export function EventSlideshowOverlay({
           <LivePhotoWall media={media} paused={paused} />
         ) : style === "deck" ? (
           <div className="relative h-full w-full">
-            {DECK_OFFSETS.map((offset) => {
+            {(() => {
+              const seen = new Set<number>();
+              return ([0, -1, 1, -2, 2] as const).map((offset) => {
               const neighbor = neighborIndex(
                 currentIndex,
                 offset,
                 media.length,
                 !hasMore
               );
-              const item = neighbor >= 0 ? media[neighbor] : null;
+              if (neighbor < 0 || seen.has(neighbor)) return null;
+              seen.add(neighbor);
+              const item = media[neighbor];
               if (!item) return null;
               const abs = Math.abs(offset);
               const isCenter = offset === 0;
               const photo = isPhotoItem(item);
               return (
                 <button
-                  key={`${item.id}-${offset}`}
+                  key={item.id}
                   type="button"
                   tabIndex={isCenter ? 0 : -1}
                   aria-label={isCenter ? "Current slide" : "Show this slide"}
@@ -590,15 +609,15 @@ export function EventSlideshowOverlay({
                     revealControls();
                     if (neighbor >= 0) setCurrentIndex(neighbor);
                   }}
-                  className="absolute top-1/2 left-1/2 overflow-hidden rounded-[1.75rem] bg-black/30 shadow-[0_24px_60px_rgba(0,0,0,0.45)] transition-transform duration-500 ease-out"
+                  className="deck-card absolute top-1/2 left-1/2 overflow-hidden rounded-[1.75rem] bg-black/30 shadow-[0_24px_60px_rgba(0,0,0,0.45)]"
                   style={{
                     width: "min(72vw, 28rem)",
                     height: "min(68vh, 36rem)",
                     zIndex: 10 - abs,
-                    transform: `translate(-50%, -50%) translateX(${offset * 62}%) scale(${
-                      isCenter ? 1 : abs === 1 ? 0.82 : 0.68
-                    })`,
-                    opacity: media.length === 1 && !isCenter ? 0 : abs === 2 ? 0.7 : 1,
+                    transform: `translate(-50%, -50%) translateX(${offset * 68}%) scale(${
+                      isCenter ? 1 : abs === 1 ? 0.84 : 0.7
+                    }) rotate(${offset * -6}deg)`,
+                    opacity: media.length === 1 && !isCenter ? 0 : abs === 2 ? 0.72 : 1,
                   }}
                 >
                   {photo ? (
@@ -646,7 +665,8 @@ export function EventSlideshowOverlay({
                   )}
                 </button>
               );
-            })}
+            });
+            })()}
             <button
               type="button"
               aria-label={paused ? "Play" : "Pause"}

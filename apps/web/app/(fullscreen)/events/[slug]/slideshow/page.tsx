@@ -1,14 +1,19 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { EventSlideshowOverlay } from "@/components/event-slideshow-overlay";
+import {
+  EventSlideshowOverlay,
+  type SlideshowStyle,
+} from "@/components/event-slideshow-overlay";
 import { apiFetch, showErrorAlert } from "@/lib/api";
 
 export default function EventSlideshowPage() {
   const params = useParams();
   const router = useRouter();
   const slug = params?.slug as string;
+  const [readyStyle, setReadyStyle] = useState<SlideshowStyle | null>(null);
+  const [eventName, setEventName] = useState("Event");
 
   const handleClose = () => {
     if (typeof window !== "undefined" && window.history.length > 1) {
@@ -22,25 +27,50 @@ export default function EventSlideshowPage() {
 
   useEffect(() => {
     if (!slug) return;
-    void apiFetch<{ slug: string; features?: { photoWall?: boolean } }[]>("/events")
+    let cancelled = false;
+    void apiFetch<
+      {
+        slug: string;
+        name: string;
+        slideshowStyle?: SlideshowStyle;
+        features?: { photoWall?: boolean };
+      }[]
+    >("/events")
       .then((events) => {
+        if (cancelled) return;
         const found = events.find((event) => event.slug === slug);
-        const allowed = found?.features?.photoWall;
-        if (allowed === false) {
+        if (found?.features?.photoWall === false) {
           showErrorAlert("Live photo wall is not included on this plan.");
           router.replace(`/events/${slug}/settings?tab=plan`);
+          return;
         }
+        if (found?.name) setEventName(found.name);
+        const style = found?.slideshowStyle;
+        setReadyStyle(style === "deck" || style === "rain" || style === "classic" ? style : "classic");
       })
-      .catch(() => undefined);
-  }, [slug]);
+      .catch(() => {
+        if (!cancelled) setReadyStyle("classic");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [slug, router]);
+
+  if (!readyStyle) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-[#0b1220] text-sm text-white/70">
+        Loading photo wall…
+      </div>
+    );
+  }
 
   return (
     <EventSlideshowOverlay
       open
       onClose={handleClose}
       mediaPath={slug ? `/events/${slug}/media` : ""}
-      eventName="Event"
-      defaultStyle="rain"
+      eventName={eventName}
+      defaultStyle={readyStyle}
       persistKey={slug ? `${slug}-wall` : undefined}
     />
   );

@@ -276,6 +276,7 @@ export const planCapabilitiesSchema = z.object({
   pov: z.boolean(),
   revealDate: z.boolean(),
   photoWall: z.boolean(),
+  uploadWindowMonths: z.number().int().min(1).max(36),
 });
 
 export const pricingPlanFieldsSchema = z.object({

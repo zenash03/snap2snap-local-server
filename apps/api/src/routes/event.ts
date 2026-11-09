@@ -53,10 +53,11 @@ import {
 } from "@aws-sdk/client-s3";
 import crypto from "node:crypto";
 import {
-  addOneMonth,
   canUseFeature,
   clampUploadsDeadline,
   effectiveUploadsDeadline,
+  getUploadWindowMonths,
+  maxUploadsDeadline,
   featureFlags,
   getMaxMediaCount,
   guestUploadsOpen,
@@ -172,10 +173,15 @@ export const eventRoutes = new Hono()
       }
 
       const createdAt = new Date();
-      const uploadsDeadline = clampUploadsDeadline(
+      const windowSubject = {
         createdAt,
-        body.uploadsDeadline ? new Date(body.uploadsDeadline) : addOneMonth(createdAt)
-      );
+        eventDate: body.eventDate ? new Date(body.eventDate) : null,
+        plan: "free" as const,
+        paymentStatus: "free" as const,
+      };
+      const uploadsDeadline = body.uploadsDeadline
+        ? clampUploadsDeadline(windowSubject, new Date(body.uploadsDeadline))
+        : maxUploadsDeadline(windowSubject);
 
       const [event] = await db
         .insert(events)
@@ -473,7 +479,12 @@ export const eventRoutes = new Hono()
       }
       if (updates.uploadsDeadline) {
         patch.uploadsDeadline = clampUploadsDeadline(
-          event.createdAt,
+          {
+            createdAt: event.createdAt,
+            eventDate: updates.eventDate ? new Date(updates.eventDate) : event.eventDate,
+            plan: event.plan,
+            paymentStatus: event.paymentStatus,
+          },
           new Date(updates.uploadsDeadline)
         );
       }
@@ -906,7 +917,9 @@ export const publicEventRoutes = new Hono()
       povRevealAt: event.povRevealAt,
       coverLayout: event.coverLayout,
       coverOverlay: event.coverOverlay,
-      slideshowStyle: event.slideshowStyle ?? "classic",
+      slideshowStyle:
+        event.slideshowStyle === "rain" ? "deck" : (event.slideshowStyle ?? "classic"),
+      uploadWindowMonths: getUploadWindowMonths(event),
       photoWallEnabled: canUseFeature(event, "photoWall"),
       moderationEnabled: canUseFeature(event, "moderation"),
       requireMediaApproval:

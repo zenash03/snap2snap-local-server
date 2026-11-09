@@ -340,6 +340,7 @@ export const pricingPlans = pgTable("pricing_plans", {
   allowPov: boolean("allow_pov"),
   allowRevealDate: boolean("allow_reveal_date"),
   allowPhotoWall: boolean("allow_photo_wall"),
+  uploadWindowMonths: integer("upload_window_months"),
 
   createdAt: timestamp("created_at", { withTimezone: true })
     .defaultNow()

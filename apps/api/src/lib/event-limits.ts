@@ -28,6 +28,7 @@ export type PlanLimits = {
   pov: boolean;
   revealDate: boolean;
   photoWall: boolean;
+  uploadWindowMonths: number;
 };
 
 export type StoredPlanCapabilities = {
@@ -40,6 +41,7 @@ export type StoredPlanCapabilities = {
   allowPov: boolean | null;
   allowRevealDate: boolean | null;
   allowPhotoWall: boolean | null;
+  uploadWindowMonths: number | null;
 };
 
 export const EVENT_LIMITS = {
@@ -53,6 +55,7 @@ export const EVENT_LIMITS = {
     pov: false,
     revealDate: false,
     photoWall: false,
+    uploadWindowMonths: 1,
   },
   premium: {
     maxMediaCount: 1000,
@@ -64,6 +67,7 @@ export const EVENT_LIMITS = {
     pov: false,
     revealDate: false,
     photoWall: true,
+    uploadWindowMonths: 1,
   },
   pro: {
     maxMediaCount: 5000,
@@ -75,6 +79,7 @@ export const EVENT_LIMITS = {
     pov: true,
     revealDate: true,
     photoWall: true,
+    uploadWindowMonths: 1,
   },
 } as const satisfies Record<string, PlanLimits>;
 
@@ -90,6 +95,7 @@ const EMPTY_LIMITS: PlanLimits = {
   pov: false,
   revealDate: false,
   photoWall: false,
+  uploadWindowMonths: 1,
 };
 
 let activeCatalog: Record<string, PlanLimits> | null = null;
@@ -115,6 +121,7 @@ export function limitsFromStoredPlan(
     pov: Boolean(row.allowPov),
     revealDate: Boolean(row.allowRevealDate),
     photoWall: row.allowPhotoWall ?? fallback.photoWall,
+    uploadWindowMonths: row.uploadWindowMonths ?? fallback.uploadWindowMonths,
   };
 }
 
@@ -129,6 +136,7 @@ export function storedCapabilityColumns(limits: PlanLimits): StoredPlanCapabilit
     allowPov: limits.pov,
     allowRevealDate: limits.revealDate,
     allowPhotoWall: limits.photoWall,
+    uploadWindowMonths: limits.uploadWindowMonths,
   };
 }
 
@@ -181,7 +189,13 @@ export function featureFlags(event: PlanSubject) {
     revealDate: canUseFeature(event, "revealDate"),
     photoWall: canUseFeature(event, "photoWall"),
     maxMediaCount: getMaxMediaCount(event),
+    uploadWindowMonths: getUploadWindowMonths(event),
   };
+}
+
+export function getUploadWindowMonths(event: PlanSubject) {
+  const plan = planIsEntitled(event) ? event.plan : "free";
+  return limitsFor(plan).uploadWindowMonths;
 }
 
 export function getInitialMediaStatus(event: PlanSubject): "approved" | "pending" {
@@ -191,25 +205,46 @@ export function getInitialMediaStatus(event: PlanSubject): "approved" | "pending
   return "approved";
 }
 
-export function addOneMonth(from: Date) {
+export function addMonths(from: Date, months: number) {
   const next = new Date(from.getTime());
-  next.setUTCMonth(next.getUTCMonth() + 1);
+  next.setUTCMonth(next.getUTCMonth() + months);
   return next;
 }
 
-export function effectiveUploadsDeadline(event: {
+export function addOneMonth(from: Date) {
+  return addMonths(from, 1);
+}
+
+type UploadWindowEvent = {
   createdAt: Date;
-  uploadsDeadline: Date | null;
-}) {
-  const cap = addOneMonth(event.createdAt);
+  eventDate?: Date | null;
+  uploadsDeadline?: Date | null;
+  plan?: string;
+  paymentStatus?: string;
+};
+
+function uploadAnchor(event: UploadWindowEvent) {
+  return event.eventDate ?? event.createdAt;
+}
+
+export function maxUploadsDeadline(event: UploadWindowEvent) {
+  const months = getUploadWindowMonths({
+    plan: event.plan ?? "free",
+    paymentStatus: event.paymentStatus ?? "free",
+  });
+  return addMonths(uploadAnchor(event), months);
+}
+
+export function effectiveUploadsDeadline(event: UploadWindowEvent) {
+  const cap = maxUploadsDeadline(event);
   if (!event.uploadsDeadline || event.uploadsDeadline.getTime() > cap.getTime()) {
     return cap;
   }
   return event.uploadsDeadline;
 }
 
-export function clampUploadsDeadline(createdAt: Date, requested: Date) {
-  const cap = addOneMonth(createdAt);
+export function clampUploadsDeadline(event: UploadWindowEvent, requested: Date) {
+  const cap = maxUploadsDeadline(event);
   return requested.getTime() > cap.getTime() ? cap : requested;
 }
 

@@ -27,7 +27,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { EventSlideshowOverlay } from "@/components/event-slideshow-overlay";
 import { LazyGalleryPhoto, GalleryViewPhoto, LazyVideo } from "@/components/lazy-media";
 import { eventHasPaidPlan, type EventPlan, type PaymentStatus } from "@/lib/plans";
 import { enqueueDownloads } from "@/lib/download-queue";
@@ -82,7 +81,6 @@ export default function EventMediaPage() {
 
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(0);
-  const [slideshowOpen, setSlideshowOpen] = useState(false);
 
   useEffect(() => {
     const load = async () => {
@@ -265,15 +263,12 @@ export default function EventMediaPage() {
                 </Link>
               )}
               {canPhotoWall ? (
-              <Button
-                variant="outline"
-                size="sm"
-                className="rounded-xl"
-                onClick={() => setSlideshowOpen(true)}
-                disabled={tabCounts.published === 0}
+              <Link
+                href={`/events/${event.slug}/slideshow`}
+                className="inline-flex h-8 items-center justify-center rounded-xl border px-3 text-sm font-medium hover:bg-muted"
               >
-                Start slideshow
-              </Button>
+                Open photo wall
+              </Link>
               ) : (
                 <Link
                   href={`/events/${event.slug}/settings?tab=plan`}
@@ -509,14 +504,6 @@ export default function EventMediaPage() {
         </DialogContent>
       </Dialog>
 
-      <EventSlideshowOverlay
-        open={slideshowOpen}
-        onClose={() => setSlideshowOpen(false)}
-        mediaPath={`/events/${slug}/media`}
-        eventName={event.name}
-        defaultStyle="rain"
-        persistKey={`${slug}-wall`}
-      />
     </div>
   );
 }

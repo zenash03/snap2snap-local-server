@@ -152,6 +152,23 @@ describe("upload window", () => {
     ).toBe(addOneMonth(createdAt).toISOString());
   });
 
+  it("uses the plan window counted from the event date", () => {
+    setActivePlanCatalog({
+      premium: { ...EVENT_LIMITS.premium, uploadWindowMonths: 3 },
+    });
+    const eventDate = new Date("2026-11-23T00:00:00.000Z");
+    expect(
+      effectiveUploadsDeadline({
+        createdAt,
+        eventDate,
+        uploadsDeadline: new Date("2027-06-01T00:00:00.000Z"),
+        plan: "premium",
+        paymentStatus: "paid",
+      }).toISOString()
+    ).toBe(new Date("2027-02-23T00:00:00.000Z").toISOString());
+    setActivePlanCatalog(null);
+  });
+
   it("keeps an earlier due date chosen by the organizer", () => {
     const sooner = new Date("2026-01-20T00:00:00.000Z");
     expect(

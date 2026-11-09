@@ -43,6 +43,7 @@ type EventFeatures = {
   revealDate: boolean;
   photoWall: boolean;
   maxMediaCount: number;
+  uploadWindowMonths?: number;
 };
 
 type EventRecord = {
@@ -88,9 +89,9 @@ function dateInputValue(iso: string) {
   return local.toISOString().slice(0, 10);
 }
 
-function addOneMonth(from: Date) {
+function addMonths(from: Date, months: number) {
   const next = new Date(from.getTime());
-  next.setUTCMonth(next.getUTCMonth() + 1);
+  next.setUTCMonth(next.getUTCMonth() + months);
   return next;
 }
 
@@ -472,8 +473,16 @@ export default function EventSettingsPage() {
   const canReveal = event.features?.revealDate ?? eventHasProPlan(event.plan, event.paymentStatus);
   const canPhotoWall = event.features?.photoWall ?? hasPaid;
   const canModerate = event.features?.moderation ?? hasPaid;
-  const uploadCap = event.createdAt
-    ? dateInputValue(addOneMonth(new Date(event.createdAt)).toISOString())
+  const uploadMonths = event.features?.uploadWindowMonths ?? 1;
+  const uploadAnchor = formDate
+    ? new Date(formDate)
+    : event.eventDate
+      ? new Date(event.eventDate)
+      : event.createdAt
+        ? new Date(event.createdAt)
+        : null;
+  const uploadCap = uploadAnchor
+    ? dateInputValue(addMonths(uploadAnchor, uploadMonths).toISOString())
     : undefined;
 
   return (
@@ -549,7 +558,8 @@ export default function EventSettingsPage() {
                   required
                 />
                 <p className="text-xs text-muted-foreground">
-                  Guests can upload until this date. The latest date is one month after the event was created.
+                  Guests can upload until this date. The latest date is {uploadMonths}{" "}
+                  {uploadMonths === 1 ? "month" : "months"} after the event date.
                 </p>
               </div>
 
@@ -852,7 +862,7 @@ export default function EventSettingsPage() {
               <div className="space-y-2">
                 <p className="text-sm font-medium">Slideshow style</p>
                 <p className="text-xs text-muted-foreground">
-                  Guests can still switch styles while the slideshow is open.
+                  Guests see the style you save. Rain stays on your photo wall screen, and guests see Deck instead.
                 </p>
                 <div className="grid gap-2 sm:grid-cols-2">
                   {(

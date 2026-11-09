@@ -49,7 +49,6 @@ import {
   appendUniqueById,
   isRetryableMediaError,
   mediaPageRetryDelayMs,
-  prependNewerById,
   waitMs,
   type LoadMoreOptions,
 } from "@/lib/media-list";
@@ -65,6 +64,7 @@ type PublicEvent = {
   guestDownloadsEnabled?: boolean;
   uploadsDeadline?: string | null;
   uploadsClosedByDeadline?: boolean;
+  uploadWindowMonths?: number;
   protected: boolean;
 
   primaryColor: string;
@@ -313,7 +313,6 @@ export default function GuestEventPage() {
   const mediaCursorRef = useRef<string | null>(null);
   const mediaHasMoreRef = useRef(false);
   const moreInFlightRef = useRef<Promise<boolean> | null>(null);
-  const newerInFlightRef = useRef<Promise<void> | null>(null);
   const morePausedRef = useRef(false);
 
   // Lightbox state
@@ -459,31 +458,6 @@ export default function GuestEventPage() {
     },
     [slug, galleryUnlocked, guestId, galleryFilter]
   );
-
-  const refreshNewMedia = useCallback(async () => {
-    if (!slug || !galleryUnlocked) return;
-    if (newerInFlightRef.current) return newerInFlightRef.current;
-
-    newerInFlightRef.current = (async () => {
-      try {
-        const query = new URLSearchParams();
-        query.set("limit", String(MEDIA_PAGE_SIZE));
-        if (guestId) query.set("guestId", guestId);
-        if (galleryFilter !== "all") query.set("filter", galleryFilter);
-
-        const res = await apiFetch(`/e/${slug}/media?${query.toString()}`);
-        const { items, totalCount } = res as MediaResponse;
-        setMedia((prev) => prependNewerById(prev, items));
-        if (typeof totalCount === "number") setMediaTotalCount(totalCount);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        newerInFlightRef.current = null;
-      }
-    })();
-
-    return newerInFlightRef.current;
-  }, [slug, galleryUnlocked, guestId, galleryFilter]);
 
   useEffect(() => {
     if (!slug || !event || !galleryUnlocked) return;
@@ -823,7 +797,8 @@ export default function GuestEventPage() {
               day: "numeric",
               year: "numeric",
             })}
-            . Guests can upload for at most one month.
+            . The upload window is {event.uploadWindowMonths ?? 1}{" "}
+            {(event.uploadWindowMonths ?? 1) === 1 ? "month" : "months"} after the event date.
           </p>
         )}
 
@@ -1172,11 +1147,12 @@ export default function GuestEventPage() {
         hasMore={mediaHasMore}
         totalCount={mediaTotalCount}
         onLoadMore={(options) => loadMedia(false, options)}
-        onRefreshNew={refreshNewMedia}
         eventName={event.name}
         initialIndex={slideshowStartIndex}
-        defaultStyle={event.slideshowStyle ?? "classic"}
-        persistKey={slug}
+        defaultStyle={
+          event.slideshowStyle === "deck" || event.slideshowStyle === "rain" ? "deck" : "classic"
+        }
+        lockStyle
       />
 
       <Dialog open={Boolean(shareItem)} onOpenChange={(open) => !open && setShareItem(null)}>

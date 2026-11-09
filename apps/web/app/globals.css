@@ -547,6 +547,19 @@
   }
 }
 
+.deck-card {
+  transition:
+    transform 720ms cubic-bezier(0.22, 0.8, 0.24, 1),
+    opacity 720ms ease;
+  animation: deck-card-in 720ms ease;
+}
+
+@keyframes deck-card-in {
+  from {
+    opacity: 0;
+  }
+}
+
 .wall-layer {
   position: absolute;
   inset: 0;

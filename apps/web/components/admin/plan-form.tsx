@@ -19,6 +19,7 @@ type PlanCapabilities = {
   pov: boolean;
   revealDate: boolean;
   photoWall: boolean;
+  uploadWindowMonths: number;
 };
 
 const EMPTY_CAPABILITIES: PlanCapabilities = {
@@ -31,6 +32,7 @@ const EMPTY_CAPABILITIES: PlanCapabilities = {
   pov: false,
   revealDate: false,
   photoWall: false,
+  uploadWindowMonths: 1,
 };
 
 const CAPABILITY_FIELDS: { key: keyof Omit<PlanCapabilities, "maxMediaCount">; label: string }[] = [
@@ -142,6 +144,15 @@ export function PlanForm({ planId }: { planId?: string }) {
       return;
     }
 
+    if (
+      !Number.isInteger(capabilities.uploadWindowMonths) ||
+      capabilities.uploadWindowMonths < 1 ||
+      capabilities.uploadWindowMonths > 36
+    ) {
+      showErrorAlert("Upload window must be a whole number of months from 1 to 36.");
+      return;
+    }
+
     const body = {
       name: name.trim(),
       priceCents,
@@ -158,6 +169,7 @@ export function PlanForm({ planId }: { planId?: string }) {
       capabilities: {
         ...capabilities,
         maxMediaCount: Number(capabilities.maxMediaCount),
+        uploadWindowMonths: Number(capabilities.uploadWindowMonths),
       },
     };
 
@@ -263,6 +275,21 @@ export function PlanForm({ planId }: { planId?: string }) {
             setCapabilities((current) => ({
               ...current,
               maxMediaCount: Number(event.target.value),
+            }))
+          }
+          required
+        />
+      </Field>
+      <Field label="Upload window (months from the event date)">
+        <Input
+          inputMode="numeric"
+          min={1}
+          max={36}
+          value={String(capabilities.uploadWindowMonths)}
+          onChange={(event) =>
+            setCapabilities((current) => ({
+              ...current,
+              uploadWindowMonths: Number(event.target.value),
             }))
           }
           required
