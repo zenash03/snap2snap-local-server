@@ -62,6 +62,8 @@ type PublicEvent = {
   coverImageUrl: string | null;
   uploadsEnabled: boolean;
   guestDownloadsEnabled?: boolean;
+  useFrame?: boolean;
+  allowOriginalDownload?: boolean;
   uploadsDeadline?: string | null;
   uploadsClosedByDeadline?: boolean;
   uploadWindowMonths?: number;
@@ -632,6 +634,8 @@ export default function GuestEventPage() {
   const votingOpen = !competition || event.votingEnabled !== false;
   const showCounts = event.showVoteCounts !== false;
   const downloadsEnabled = event.guestDownloadsEnabled !== false;
+  const framesEnabled = Boolean(event.useFrame);
+  const originalsEnabled = downloadsEnabled && (!framesEnabled || event.allowOriginalDownload !== false);
   const galleryFilters = GALLERY_FILTERS.filter(
     (option) => option.value !== "liked" || likesEnabled
   );
@@ -1167,7 +1171,30 @@ export default function GuestEventPage() {
               message={eventAnnouncement(event.name, mediaPageUrl(baseWebUrl, slug, shareItem.id))}
               extra={
                 <div className="space-y-2">
-                  {downloadsEnabled && (
+                  {downloadsEnabled && framesEnabled && shareItem.type === "photo" && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="rounded-xl"
+                      onClick={async () => {
+                        try {
+                          const framed = await apiFetch<{ status: string; url?: string | null }>(
+                            `/e/${slug}/media/${shareItem.id}/framed`
+                          );
+                          if (framed.status !== "ready" || !framed.url) {
+                            showErrorAlert("The framed photo is still being prepared. Try again in a moment.");
+                            return;
+                          }
+                          window.open(framed.url, "_blank", "noopener,noreferrer");
+                        } catch (error) {
+                          reportApiError(error, "Could not prepare the framed photo");
+                        }
+                      }}
+                    >
+                      Download framed photo
+                    </Button>
+                  )}
+                  {originalsEnabled && (
                     <Button type="button" variant="outline" className="rounded-xl" onClick={() => handleDownload(shareItem)}>
                       Download original
                     </Button>

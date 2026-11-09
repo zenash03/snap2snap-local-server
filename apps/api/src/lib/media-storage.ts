@@ -15,6 +15,7 @@ export async function deleteMediaObjects(item: {
   storageKey: string;
   thumbnailKey: string | null;
   previewKey?: string | null;
+  framedKey?: string | null;
 }) {
   try {
     await deleteR2Object(item.storageKey);
@@ -29,6 +30,14 @@ export async function deleteMediaObjects(item: {
       await deleteR2Object(thumbKey);
     } catch (err) {
       console.error("Failed to delete thumbnail from R2", thumbKey, err);
+    }
+  }
+
+  if (item.framedKey && item.framedKey !== item.storageKey) {
+    try {
+      await deleteR2Object(item.framedKey);
+    } catch (err) {
+      console.error("Failed to delete framed photo from R2", item.framedKey, err);
     }
   }
 

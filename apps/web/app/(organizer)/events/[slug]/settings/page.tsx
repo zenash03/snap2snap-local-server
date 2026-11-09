@@ -76,6 +76,11 @@ type EventRecord = {
   showVoteCounts?: boolean;
   allowSelfVoting?: boolean;
   hideAttribution?: boolean;
+  useFrame?: boolean;
+  frameKind?: "none" | "snap2snap" | "custom";
+  frameKey?: string | null;
+  frameImageUrl?: string | null;
+  allowOriginalDownload?: boolean;
   winnerDisplayName?: string | null;
   winnerAnnouncedAt?: string | null;
   plan: EventPlan;
@@ -124,6 +129,10 @@ export default function EventSettingsPage() {
   const [formShowVotes, setFormShowVotes] = useState(true);
   const [formSelfVote, setFormSelfVote] = useState(false);
   const [formHideAttribution, setFormHideAttribution] = useState(false);
+  const [formUseFrame, setFormUseFrame] = useState(false);
+  const [formFrameKind, setFormFrameKind] = useState<"snap2snap" | "custom">("snap2snap");
+  const [formAllowOriginal, setFormAllowOriginal] = useState(true);
+  const [uploadingFrame, setUploadingFrame] = useState(false);
   const [winnerNote, setWinnerNote] = useState<string | null>(null);
   const baseWebUrl = useBaseWebUrl();
 
@@ -297,6 +306,9 @@ export default function EventSettingsPage() {
         setFormShowVotes(found.showVoteCounts ?? true);
         setFormSelfVote(found.allowSelfVoting ?? false);
         setFormHideAttribution(found.hideAttribution ?? false);
+        setFormUseFrame(found.useFrame ?? false);
+        setFormFrameKind(found.frameKind === "custom" ? "custom" : "snap2snap");
+        setFormAllowOriginal(found.allowOriginalDownload ?? true);
         setWinnerNote(found.winnerDisplayName ?? null);
         if (found.uploadsDeadline) {
           setFormUploadsDeadline(dateInputValue(found.uploadsDeadline));
@@ -385,6 +397,70 @@ export default function EventSettingsPage() {
       reportApiError(err, "Failed to save appearance");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleSaveFrame = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!event) return;
+    setSaving(true);
+    try {
+      const updated = await apiFetch<EventRecord>(`/events/${slug}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          useFrame: formUseFrame,
+          frameKind: formUseFrame ? formFrameKind : "none",
+          allowOriginalDownload: formAllowOriginal,
+          frameKey: formFrameKind === "custom" ? event.frameKey ?? null : null,
+        }),
+      });
+      setEvent((prev) => (prev ? { ...prev, ...updated } : updated));
+      showSuccessToast("Photo frame saved", "New photos use this frame. Existing photos update when a guest opens them.");
+    } catch (err) {
+      reportApiError(err, "Failed to save the photo frame");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleFrameFile = async (file: File | undefined) => {
+    if (!file || !event) return;
+    if (file.type !== "image/png") {
+      showErrorAlert("Upload a PNG frame with a transparent center.");
+      return;
+    }
+    setUploadingFrame(true);
+    try {
+      const presign = await apiFetch<{ uploadUrl: string; key: string }>(`/events/${slug}/frame-url`, {
+        method: "POST",
+        body: JSON.stringify({ contentType: "image/png", fileSize: file.size }),
+      });
+      const put = await fetch(presign.uploadUrl, {
+        method: "PUT",
+        headers: { "Content-Type": "image/png" },
+        body: file,
+      });
+      if (!put.ok) {
+        showErrorAlert("The frame could not be uploaded.");
+        return;
+      }
+      const updated = await apiFetch<EventRecord>(`/events/${slug}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          useFrame: true,
+          frameKind: "custom",
+          frameKey: presign.key,
+          allowOriginalDownload: formAllowOriginal,
+        }),
+      });
+      setFormUseFrame(true);
+      setFormFrameKind("custom");
+      setEvent((prev) => (prev ? { ...prev, ...updated } : updated));
+      showSuccessToast("Frame uploaded", "Guest photos will use this frame.");
+    } catch (err) {
+      reportApiError(err, "Failed to upload the frame");
+    } finally {
+      setUploadingFrame(false);
     }
   };
 
@@ -836,6 +912,85 @@ export default function EventSettingsPage() {
               </div>
               <Button type="submit" disabled={saving || !canCustomize} className="rounded-xl">
                 {saving ? "Saving…" : "Save appearance"}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+
+      {tab === "appearance" && (
+        <Card className="rounded-2xl">
+          <CardHeader>
+            <CardTitle className="text-base">Photo frame</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form className="space-y-4" onSubmit={handleSaveFrame}>
+              <p className="text-sm text-muted-foreground">
+                A frame sits on top of the original photo, like a Twibbon. The original file is kept. Guests see and share the framed photo.
+              </p>
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={formUseFrame} onChange={(e) => setFormUseFrame(e.target.checked)} />
+                Use a photo frame
+              </label>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <label className="flex items-start gap-2 rounded-xl border p-3 text-sm">
+                  <input
+                    type="radio"
+                    name="frame-kind"
+                    checked={formFrameKind === "snap2snap"}
+                    onChange={() => setFormFrameKind("snap2snap")}
+                  />
+                  <span>
+                    <span className="block font-medium">Snap2Snap template</span>
+                    <span className="block text-xs text-muted-foreground">
+                      Logo and Snap2Snap at the top right. The uploader&apos;s name sits on the bottom.
+                    </span>
+                  </span>
+                </label>
+                <label className="flex items-start gap-2 rounded-xl border p-3 text-sm">
+                  <input
+                    type="radio"
+                    name="frame-kind"
+                    checked={formFrameKind === "custom"}
+                    onChange={() => setFormFrameKind("custom")}
+                  />
+                  <span>
+                    <span className="block font-medium">Upload a PNG frame</span>
+                    <span className="block text-xs text-muted-foreground">
+                      Use a transparent center so the photo shows through.
+                    </span>
+                  </span>
+                </label>
+              </div>
+              {formFrameKind === "custom" && (
+                <div className="space-y-2">
+                  {event.frameImageUrl ? (
+                    <img src={event.frameImageUrl} alt="Uploaded frame" className="h-36 rounded-xl border bg-[repeating-conic-gradient(#ddd_0_12px,#fff_0_24px)] object-contain" />
+                  ) : (
+                    <p className="text-xs text-muted-foreground">No frame uploaded yet.</p>
+                  )}
+                  <label className="inline-flex cursor-pointer items-center rounded-xl border px-3 py-2 text-sm">
+                    {uploadingFrame ? "Uploading…" : "Choose PNG"}
+                    <input
+                      type="file"
+                      accept="image/png"
+                      className="sr-only"
+                      disabled={uploadingFrame}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = "";
+                        void handleFrameFile(file);
+                      }}
+                    />
+                  </label>
+                </div>
+              )}
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={formAllowOriginal} onChange={(e) => setFormAllowOriginal(e.target.checked)} />
+                Guests can also download the original photo
+              </label>
+              <Button type="submit" disabled={saving} className="rounded-xl">
+                {saving ? "Saving…" : "Save photo frame"}
               </Button>
             </form>
           </CardContent>

@@ -97,6 +97,15 @@ export const updateEventSchema = z.object({
   showVoteCounts: z.boolean().optional(),
   allowSelfVoting: z.boolean().optional(),
   hideAttribution: z.boolean().optional(),
+  useFrame: z.boolean().optional(),
+  frameKind: z.enum(["none", "snap2snap", "custom"]).optional(),
+  frameKey: z.string().trim().min(1).max(300).nullable().optional(),
+  allowOriginalDownload: z.boolean().optional(),
+});
+
+export const frameUploadSchema = z.object({
+  contentType: z.literal("image/png"),
+  fileSize: z.number().int().positive().max(8 * 1024 * 1024),
 });
 
 export const unlockEventSchema = z.object({

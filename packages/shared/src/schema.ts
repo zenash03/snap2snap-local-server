@@ -108,6 +108,10 @@ export const events = pgTable("events", {
   showVoteCounts: boolean("show_vote_counts").default(true).notNull(),
   allowSelfVoting: boolean("allow_self_voting").default(false).notNull(),
   hideAttribution: boolean("hide_attribution").default(false).notNull(),
+  useFrame: boolean("use_frame").default(false).notNull(),
+  frameKind: text("frame_kind").default("none").notNull(),
+  frameKey: text("frame_key"),
+  allowOriginalDownload: boolean("allow_original_download").default(true).notNull(),
   winnerKind: text("winner_kind"),
   winnerMediaId: uuid("winner_media_id"),
   winnerGuestId: text("winner_guest_id"),
@@ -152,6 +156,7 @@ export const media = pgTable("media", {
   likesCount: integer("likes_count").default(0).notNull(),
   status: text("status").default("approved").notNull(),
   brandedKey: text("branded_key"),
+  framedKey: text("framed_key"),
 
   createdAt: timestamp("created_at", {
     withTimezone: true,

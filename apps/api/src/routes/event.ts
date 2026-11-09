@@ -6,6 +6,7 @@ import { db } from "@app/shared/db";
 import { media, events, mediaLikes } from "@app/shared/schema";
 import {
   coverUploadSchema,
+  frameUploadSchema,
   createEventSchema,
   updateEventSchema,
   uploadMediaUrlSchema,
@@ -45,6 +46,7 @@ import {
   issueDownloadTicket,
 } from "../lib/download-tickets.js";
 import { scheduleBackground } from "../lib/schedule-background.js";
+import { ensureFramedPhoto, frameStamp, framedObjectKey } from "../lib/framed-photo.js";
 import { hashPassword, verifyPassword } from "../lib/password.js";
 import {
   DeleteObjectCommand,
@@ -303,6 +305,11 @@ export const eventRoutes = new Hono()
           showVoteCounts: event.showVoteCounts,
           allowSelfVoting: event.allowSelfVoting,
           hideAttribution: event.hideAttribution,
+          useFrame: event.useFrame,
+          frameKind: event.frameKind,
+          frameKey: event.frameKey,
+          frameImageUrl: await getSignedReadUrl(event.frameKey),
+          allowOriginalDownload: event.allowOriginalDownload,
           guestDownloadsEnabled: event.guestDownloadsEnabled,
           requireMediaApproval: event.requireMediaApproval,
           winnerKind: event.winnerKind,
@@ -345,6 +352,33 @@ export const eventRoutes = new Hono()
         ContentLength: fileSize,
       });
       const uploadUrl = await getSignedUploadUrl(command);
+
+      return c.json({ uploadUrl, key });
+    }
+  )
+  .post(
+    "/:slug/frame-url",
+    jwt({ secret: JWT_SECRET, alg: "HS256" }),
+    zValidator("json", frameUploadSchema),
+    async (c) => {
+      const { sub: organizerId } = c.get("jwtPayload") as { sub: string };
+      const slug = c.req.param("slug");
+      const { contentType, fileSize } = c.req.valid("json");
+
+      const [event] = await db.select().from(events).where(eq(events.slug, slug));
+      if (!event || event.organizerId !== organizerId) {
+        return c.json({ error: "Event not found" }, 404);
+      }
+
+      const key = `events/${event.id}/frame-${Date.now()}.png`;
+      const uploadUrl = await getSignedUploadUrl(
+        new PutObjectCommand({
+          Bucket: R2_BUCKET,
+          Key: key,
+          ContentType: contentType,
+          ContentLength: fileSize,
+        })
+      );
 
       return c.json({ uploadUrl, key });
     }
@@ -518,6 +552,18 @@ export const eventRoutes = new Hono()
           );
         }
         patch.hideAttribution = updates.hideAttribution;
+      }
+      if (typeof updates.useFrame === "boolean") patch.useFrame = updates.useFrame;
+      if (updates.frameKind) patch.frameKind = updates.frameKind;
+      if (updates.frameKey !== undefined) patch.frameKey = updates.frameKey;
+      if (typeof updates.allowOriginalDownload === "boolean") {
+        patch.allowOriginalDownload = updates.allowOriginalDownload;
+      }
+      const nextUseFrame = typeof updates.useFrame === "boolean" ? updates.useFrame : event.useFrame;
+      const nextKind = updates.frameKind ?? event.frameKind;
+      const nextKey = updates.frameKey !== undefined ? updates.frameKey : event.frameKey;
+      if (nextUseFrame && nextKind === "custom" && !nextKey) {
+        return c.json({ error: "Upload a PNG frame before turning on a custom frame" }, 400);
       }
 
       if (Object.keys(patch).length === 0) {
@@ -909,6 +955,8 @@ export const publicEventRoutes = new Hono()
       uploadsDeadline: effectiveUploadsDeadline(event).toISOString(),
       uploadsClosedByDeadline: event.uploadsEnabled && !uploadsOpen,
       guestDownloadsEnabled: event.guestDownloadsEnabled,
+      useFrame: event.useFrame,
+      allowOriginalDownload: event.allowOriginalDownload,
       protected: event.protected,
       primaryColor: event.primaryColor,
       backgroundVariant: event.backgroundVariant,
@@ -1027,6 +1075,22 @@ export const publicEventRoutes = new Hono()
               previewKey: variants.previewKey,
             })
             .where(eq(media.id, record.id));
+        })
+      );
+    }
+
+    if (record.type === "photo" && isPhotoMime(contentType) && event.useFrame) {
+      scheduleBackground(
+        c,
+        ensureFramedPhoto({
+          mediaId: record.id,
+          storageKey: key,
+          previewKey: null,
+          framedKey: null,
+          fileSize,
+          guestName: guestName ?? null,
+          frameKind: event.frameKind,
+          frameKey: event.frameKey,
         })
       );
     }
@@ -1158,6 +1222,30 @@ export const publicEventRoutes = new Hono()
           likesCount: voteCountsVisible(event) ? (m.likesCount ?? 0) : null,
           liked: guestId ? likedIds.has(m.id) : false,
         });
+        if (event.useFrame && m.type === "photo") {
+          const expected = framedObjectKey(m.storageKey, frameStamp(event.frameKind, event.frameKey));
+          if (m.framedKey === expected) {
+            const framedUrl = await getSignedReadUrl(m.framedKey);
+            if (framedUrl) {
+              presented.url = framedUrl;
+              presented.previewUrl = framedUrl;
+            }
+          } else {
+            scheduleBackground(
+              c,
+              ensureFramedPhoto({
+                mediaId: m.id,
+                storageKey: m.storageKey,
+                previewKey: m.previewKey,
+                framedKey: m.framedKey,
+                fileSize: m.fileSize,
+                guestName: m.guestName,
+                frameKind: event.frameKind,
+                frameKey: event.frameKey,
+              })
+            );
+          }
+        }
         if (event.guestDownloadsEnabled || presented.type === "video") {
           return presented;
         }
@@ -1175,6 +1263,37 @@ export const publicEventRoutes = new Hono()
 
     return c.json({ items: withUrls, nextCursor, totalCount });
   })
+  .get("/:slug/media/:id/framed", async (c) => {
+    const slug = c.req.param("slug");
+    const id = c.req.param("id");
+    const [event] = await db.select().from(events).where(eq(events.slug, slug));
+    if (!event) return c.json({ error: "Event not found" }, 404);
+    if (!event.useFrame) return c.json({ error: "This event is not using a photo frame" }, 400);
+    if (!event.guestDownloadsEnabled) {
+      return c.json({ error: "Downloads are turned off for this event" }, 403);
+    }
+    if (!(await hasGalleryAccess(c, event))) {
+      return c.json({ error: "Gallery is protected" }, 403);
+    }
+    const [item] = await db
+      .select()
+      .from(media)
+      .where(and(eq(media.id, id), eq(media.eventId, event.id), eq(media.status, "approved")));
+    if (!item || item.type !== "photo") return c.json({ error: "Media not found" }, 404);
+
+    const framedKey = await ensureFramedPhoto({
+      mediaId: item.id,
+      storageKey: item.storageKey,
+      previewKey: item.previewKey,
+      framedKey: item.framedKey,
+      fileSize: item.fileSize,
+      guestName: item.guestName,
+      frameKind: event.frameKind,
+      frameKey: event.frameKey,
+    });
+    if (!framedKey) return c.json({ status: "pending" }, 202);
+    return c.json({ status: "ready", url: await getSignedReadUrl(framedKey) });
+  })
   .get("/:slug/media/:id/download", async (c) => {
     const slug = c.req.param("slug");
     const id = c.req.param("id");
@@ -1184,6 +1303,9 @@ export const publicEventRoutes = new Hono()
 
     if (!event.guestDownloadsEnabled) {
       return c.json({ error: "Downloads are turned off for this event" }, 403);
+    }
+    if (event.useFrame && !event.allowOriginalDownload) {
+      return c.json({ error: "Original downloads are turned off for this event" }, 403);
     }
 
     if (!(await hasGalleryAccess(c, event))) {
@@ -1214,6 +1336,9 @@ export const publicEventRoutes = new Hono()
 
     if (!event.guestDownloadsEnabled) {
       return c.json({ error: "Downloads are turned off for this event" }, 403);
+    }
+    if (event.useFrame && !event.allowOriginalDownload) {
+      return c.json({ error: "Original downloads are turned off for this event" }, 403);
     }
 
     const consumed = await consumeDownloadTicket({
