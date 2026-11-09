@@ -23,8 +23,12 @@ export function frameStamp(frameKind: string, frameKey: string | null) {
   return "snap2snap";
 }
 
+export const SNAP_FRAME_WIDTH = 1080;
+export const SNAP_FRAME_HEIGHT = 1350;
+const FRAME_MAX_EDGE = 1600;
+
 export function framedObjectKey(storageKey: string, stamp: string) {
-  return `${storageKey}.frame-${stamp}.jpg`;
+  return `${storageKey}.frame-${stamp}-cover.jpg`;
 }
 
 async function readObject(key: string) {
@@ -54,6 +58,44 @@ function templateOverlay(width: number, height: number, uploaderName: string) {
   </svg>`);
 }
 
+async function frameLayout(input: {
+  frameKind: string;
+  frameKey: string | null;
+  guestName: string | null;
+}) {
+  if (input.frameKind === "custom" && input.frameKey) {
+    const bytes = await readObject(input.frameKey);
+    if (!bytes) return null;
+    const meta = await sharp(bytes).metadata();
+    const sourceWidth = meta.width ?? SNAP_FRAME_WIDTH;
+    const sourceHeight = meta.height ?? SNAP_FRAME_HEIGHT;
+    const scale = Math.min(1, FRAME_MAX_EDGE / Math.max(sourceWidth, sourceHeight));
+    const width = Math.max(1, Math.round(sourceWidth * scale));
+    const height = Math.max(1, Math.round(sourceHeight * scale));
+    const overlay =
+      scale === 1
+        ? bytes
+        : await sharp(bytes).resize(width, height).png().toBuffer();
+    return { width, height, overlay };
+  }
+
+  return {
+    width: SNAP_FRAME_WIDTH,
+    height: SNAP_FRAME_HEIGHT,
+    overlay: templateOverlay(SNAP_FRAME_WIDTH, SNAP_FRAME_HEIGHT, input.guestName || "Guest"),
+  };
+}
+
+export async function framePreviewPng(input: {
+  frameKind: string;
+  frameKey: string | null;
+  guestName: string | null;
+}) {
+  const layout = await frameLayout(input);
+  if (!layout) return null;
+  return sharp(layout.overlay).png().toBuffer();
+}
+
 export async function ensureFramedPhoto(input: {
   mediaId: string;
   storageKey: string;
@@ -79,28 +121,16 @@ export async function ensureFramedPhoto(input: {
   const source = await readObject(sourceKey);
   if (!source) return null;
 
-  const rotated = sharp(source).rotate();
-  const meta = await rotated.metadata();
-  const width = meta.width ?? 1080;
-  const height = meta.height ?? 1080;
-  const overlays: sharp.OverlayOptions[] = [];
+  const layout = await frameLayout(input);
+  if (!layout) return null;
 
-  if (input.frameKind === "custom" && input.frameKey) {
-    const frameBytes = await readObject(input.frameKey);
-    if (!frameBytes) return null;
-    const frame = await sharp(frameBytes).resize(width, height, { fit: "fill" }).png().toBuffer();
-    overlays.push({ input: frame, top: 0, left: 0 });
-  } else {
-    overlays.push({
-      input: templateOverlay(width, height, input.guestName || "Guest"),
-      top: 0,
-      left: 0,
-    });
-  }
-
-  const output = await sharp(source)
+  const photo = await sharp(source)
     .rotate()
-    .composite(overlays)
+    .resize(layout.width, layout.height, { fit: "cover", position: "centre" })
+    .toBuffer();
+
+  const output = await sharp(photo)
+    .composite([{ input: layout.overlay, top: 0, left: 0 }])
     .jpeg({ quality: 84, mozjpeg: true })
     .toBuffer();
 

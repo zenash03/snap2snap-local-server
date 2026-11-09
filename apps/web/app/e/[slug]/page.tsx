@@ -1024,6 +1024,11 @@ export default function GuestEventPage() {
         povMaxPerGuest={event.povMaxPerGuest}
         requireMediaApproval={Boolean(event.requireMediaApproval)}
         light={isLightAlbum}
+        framePreviewUrl={
+          framesEnabled
+            ? `${API_URL}/e/${slug}/frame-preview?name=${encodeURIComponent(guestName || "Guest")}`
+            : null
+        }
         onUploaded={() => {
           setMyUploadsRefreshKey((key) => key + 1);
           loadMedia(true);

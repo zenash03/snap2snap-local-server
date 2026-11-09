@@ -46,7 +46,7 @@ import {
   issueDownloadTicket,
 } from "../lib/download-tickets.js";
 import { scheduleBackground } from "../lib/schedule-background.js";
-import { ensureFramedPhoto, frameStamp, framedObjectKey } from "../lib/framed-photo.js";
+import { ensureFramedPhoto, framePreviewPng, frameStamp, framedObjectKey } from "../lib/framed-photo.js";
 import { hashPassword, verifyPassword } from "../lib/password.js";
 import {
   DeleteObjectCommand,
@@ -956,6 +956,7 @@ export const publicEventRoutes = new Hono()
       uploadsClosedByDeadline: event.uploadsEnabled && !uploadsOpen,
       guestDownloadsEnabled: event.guestDownloadsEnabled,
       useFrame: event.useFrame,
+      frameKind: event.frameKind,
       allowOriginalDownload: event.allowOriginalDownload,
       protected: event.protected,
       primaryColor: event.primaryColor,
@@ -1262,6 +1263,21 @@ export const publicEventRoutes = new Hono()
         : null;
 
     return c.json({ items: withUrls, nextCursor, totalCount });
+  })
+  .get("/:slug/frame-preview", async (c) => {
+    const slug = c.req.param("slug");
+    const [event] = await db.select().from(events).where(eq(events.slug, slug));
+    if (!event || !event.useFrame) return c.json({ error: "Frame not found" }, 404);
+    const png = await framePreviewPng({
+      frameKind: event.frameKind,
+      frameKey: event.frameKey,
+      guestName: (c.req.query("name") || "Guest").slice(0, 40),
+    });
+    if (!png) return c.json({ error: "Frame not found" }, 404);
+    return c.body(png, 200, {
+      "Content-Type": "image/png",
+      "Cache-Control": "private, max-age=60",
+    });
   })
   .get("/:slug/media/:id/framed", async (c) => {
     const slug = c.req.param("slug");

@@ -48,6 +48,7 @@ type GuestUploadDialogProps = {
   povMaxPerGuest: number;
   requireMediaApproval?: boolean;
   light: boolean;
+  framePreviewUrl?: string | null;
   /** Called after at least one file finished uploading. */
   onUploaded: () => void;
 };
@@ -91,6 +92,7 @@ export function GuestUploadDialog({
   povMaxPerGuest,
   requireMediaApproval = false,
   light,
+  framePreviewUrl = null,
   onUploaded,
 }: GuestUploadDialogProps) {
   const t = guestTheme(light);
@@ -376,6 +378,7 @@ export function GuestUploadDialog({
                 <GuestCameraCapture
                   active={open}
                   light={light}
+                  framePreviewUrl={framePreviewUrl}
                   disabled={uploading || queueFull}
                   onCapture={(file) => void addFiles([file])}
                 />
@@ -420,9 +423,14 @@ export function GuestUploadDialog({
                         key={item.id}
                         className={cn("flex gap-3 rounded-2xl border p-2.5", t.soft)}
                       >
-                        <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-black/40">
+                        <div className="relative flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-black/40">
                           {item.previewUrl ? (
-                            <img src={item.previewUrl} alt="" className="size-full object-cover" />
+                            <>
+                              <img src={item.previewUrl} alt="" className="size-full object-cover" />
+                              {framePreviewUrl && item.file.type.startsWith("image/") && (
+                                <img src={framePreviewUrl} alt="" className="pointer-events-none absolute inset-0 size-full object-cover" />
+                              )}
+                            </>
                           ) : item.status === "preparing" ? (
                             <span className="px-1 text-center text-[10px] text-white/70">
                               Converting…

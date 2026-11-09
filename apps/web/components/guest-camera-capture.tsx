@@ -12,6 +12,7 @@ type GuestCameraCaptureProps = {
   active: boolean;
   disabled?: boolean;
   light?: boolean;
+  framePreviewUrl?: string | null;
   onCapture: (file: File) => void;
 };
 
@@ -29,6 +30,7 @@ export function GuestCameraCapture({
   active,
   disabled = false,
   light = false,
+  framePreviewUrl = null,
   onCapture,
 }: GuestCameraCaptureProps) {
   const t = guestTheme(light);
@@ -43,6 +45,7 @@ export function GuestCameraCapture({
   const [flash, setFlash] = useState(false);
   const [facing, setFacing] = useState<FacingMode>("environment");
   const [error, setError] = useState<string | null>(null);
+  const [frameAspect, setFrameAspect] = useState(1080 / 1350);
 
   activeRef.current = active;
 
@@ -164,7 +167,10 @@ export function GuestCameraCapture({
       )}
 
       {/* The <video> stays mounted (visually hidden) so the stream can attach before it is shown. */}
-      <div className="relative">
+      <div
+        className={cn("relative overflow-hidden bg-black", live && "w-full rounded-3xl")}
+        style={live ? { aspectRatio: frameAspect } : undefined}
+      >
         <video
           ref={videoRef}
           autoPlay
@@ -173,12 +179,23 @@ export function GuestCameraCapture({
           aria-label="Camera preview"
           className={cn(
             "bg-black object-cover",
-            live
-              ? "aspect-[3/4] w-full rounded-3xl sm:aspect-video"
-              : "pointer-events-none absolute h-px w-px opacity-0",
+            live ? "size-full" : "pointer-events-none absolute h-px w-px opacity-0",
             live && facing === "user" && "-scale-x-100"
           )}
         />
+        {live && framePreviewUrl && (
+          <img
+            src={framePreviewUrl}
+            alt=""
+            className="pointer-events-none absolute inset-0 size-full"
+            onLoad={(event) => {
+              const image = event.currentTarget;
+              if (image.naturalWidth > 0 && image.naturalHeight > 0) {
+                setFrameAspect(image.naturalWidth / image.naturalHeight);
+              }
+            }}
+          />
+        )}
         {live && (
           <div
             aria-hidden
