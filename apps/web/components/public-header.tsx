@@ -9,22 +9,22 @@ import { useCases } from "@/lib/use-cases-data";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 const navigation = [
-  {
-    label: "Home",
-    href: "/",
-  },
-  {
-    label: "Pricing",
-    href: "/pricing",
-  },
-  {
-    label: "Stories",
-    href: "/stories",
-  },
-  {
-    label: "Guides",
-    href: "/guides",
-  },
+  // {
+  //   label: "Home",
+  //   href: "/",
+  // },
+  // {
+  //   label: "Pricing",
+  //   href: "/pricing",
+  // },
+  // {
+  //   label: "Stories",
+  //   href: "/stories",
+  // },
+  // {
+  //   label: "Guides",
+  //   href: "/guides",
+  // },
 ];
 
 function isActivePath(pathname: string, href: string) {
@@ -115,7 +115,7 @@ export function PublicHeader() {
             />
           </Link>
 
-          <div
+          {/* <div
             className="relative"
             onMouseEnter={openUseCases}
             onMouseLeave={scheduleCloseUseCases}
@@ -166,7 +166,7 @@ export function PublicHeader() {
                 ))}
               </div>
             )}
-          </div>
+          </div> */}
 
           {otherLinks.map((item) => {
             const active = isActivePath(pathname, item.href);
@@ -197,7 +197,7 @@ export function PublicHeader() {
 
         {/* Desktop actions */}
         <div className="hidden items-center gap-2 md:flex">
-          <ThemeToggle className="rounded-full h-8 px-2.5" />
+          {/* <ThemeToggle className="rounded-full h-8 px-2.5" /> */}
           
           <Link href="/login">
             <Button
