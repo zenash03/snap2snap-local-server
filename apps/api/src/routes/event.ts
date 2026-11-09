@@ -1274,7 +1274,7 @@ export const publicEventRoutes = new Hono()
       guestName: (c.req.query("name") || "Guest").slice(0, 40),
     });
     if (!png) return c.json({ error: "Frame not found" }, 404);
-    return c.body(png, 200, {
+    return c.body(Uint8Array.from(png), 200, {
       "Content-Type": "image/png",
       "Cache-Control": "private, max-age=60",
     });
