@@ -1,10 +1,21 @@
+import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { DigitalAlbumVisual } from "./digital-album-visual";
 
 export type AllYouNeedItem = {
   icon: LucideIcon;
   title: string;
   text: string;
+};
+
+export type Occasion = {
+  slug: string;
+  navLabel: string;
+  subheadline: string;
+  /** optional photo for this occasion; falls back to the shared GRID_PHOTOS */
+  imageSrc?: string;
 };
 
 /* ─── Tones ──────────────────────────────────────────────────────────────── */
@@ -78,17 +89,19 @@ const GRID_PHOTOS: { src: string; alt: string }[] = [
    Desktop (4 columns):
 
      ┌───────────┬────┬────┐
-     │   HERO    │ P1 │ F  │
+     │   HERO    │ O1 │ F  │
      │  (2 × 2)  ├────┼────┤
      │           │ F  │ F  │
      ├────┬──────┴────┼────┤
-     │ F  │  P2 wide  │ F  │
+     │ F  │ O2 (wide) │ F  │
      ├────┼────┬──────┼────┤
-     │ P3 │ F  │  F   │ P4 │
+     │ O3 │ F  │  F   │ O4 │
      └────┴────┴──────┴────┘
 
-   Features fill their slots in the order of the `items` prop,
-   so put the most important item first: it becomes the hero tile.
+   F  = feature tile, filled in the order of `items`.
+   O# = occasion tile, filled in the order of `occasions`.
+        If there are fewer occasions than slots, the spare slots
+        show a plain photo instead.
    ─────────────────────────────────────────────────────────────────────────── */
 
 type Slot =
@@ -126,9 +139,60 @@ function PhotoTile({ photo, span }: { photo: number; span?: string }) {
         decoding="async"
         className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105 motion-reduce:transition-none"
       />
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-transparent" />
-      <div className="pointer-events-none absolute inset-0 rounded-[inherit] ring-1 ring-inset ring-black/5" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent" />
+      <div className="pointer-events-none absolute inset-0 rounded-[inherit] ring-1 ring-inset ring-white/10" />
     </div>
+  );
+}
+
+function OccasionTile({
+  occasion,
+  photo,
+  span,
+}: {
+  occasion: Occasion;
+  photo: number;
+  span?: string;
+}) {
+  const src = occasion.imageSrc ?? GRID_PHOTOS[photo % GRID_PHOTOS.length].src;
+
+  return (
+    <Link
+      href={`/for/${occasion.slug}`}
+      aria-label={`Learn more about ${occasion.navLabel}`}
+      className={cn(
+        TILE,
+        "group block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-950",
+        span,
+      )}
+    >
+      <img
+        src={encodeURI(src)}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105 motion-reduce:transition-none"
+      />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/5" />
+
+      <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4 md:p-6">
+        <div className="min-w-0">
+          <h3 className="text-balance text-2xl font-black leading-none tracking-[-0.04em] text-white md:text-[clamp(1.75rem,2.4vw,2.75rem)]">
+            {occasion.navLabel}
+          </h3>
+          <p className="mt-2 line-clamp-2 text-xs leading-5 text-white/75 md:text-sm md:leading-6">
+            {occasion.subheadline}
+          </p>
+        </div>
+
+        <span
+          aria-hidden="true"
+          className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white text-neutral-950 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 motion-reduce:transition-none md:size-10"
+        >
+          <ArrowUpRight className="size-4 md:size-5" strokeWidth={2} />
+        </span>
+      </div>
+    </Link>
   );
 }
 
@@ -145,23 +209,37 @@ function FeatureTile({
 }) {
   const { bg, fg, muted, chipBg, chipFg } = TONES[tone];
   const Icon = item.icon;
+  const isDigitalAlbum = hero && item.title === "Digital album";
 
   return (
     <div
       className={cn(
         TILE,
-        "flex flex-col justify-between",
+        "group flex flex-col justify-between transition-shadow duration-300 hover:shadow-[0_0_0_2px_rgba(255,255,255,0.18)] motion-reduce:transition-none",
         hero ? "p-6 md:p-9" : "p-5 md:p-7",
         span,
       )}
       style={{ backgroundColor: bg }}
     >
+      {/* Subtle noise texture overlay */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 opacity-[0.035]"
+        style={{
+          backgroundImage:
+            "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")",
+        }}
+      />
+
+      {/* Digital album animation — fills the centre of the hero tile */}
+      {isDigitalAlbum && <DigitalAlbumVisual />}
+
       <div
         className={cn(
           "relative flex items-center justify-center",
-          hero
-            ? "h-14 w-14 rounded-2xl md:h-16 md:w-16"
-            : "h-11 w-11 rounded-xl md:h-12 md:w-12 md:rounded-2xl",
+          hero ? "h-14 w-14 rounded-2xl md:h-16 md:w-16" : "h-11 w-11 rounded-xl md:h-12 md:w-12 md:rounded-2xl",
+          // hide icon when the illustration is running
+          isDigitalAlbum && "opacity-0 pointer-events-none",
         )}
         style={{ backgroundColor: chipBg }}
       >
@@ -173,6 +251,16 @@ function FeatureTile({
       </div>
 
       <div className="relative">
+        {/* Small eyebrow label for the hero tile */}
+        {isDigitalAlbum && (
+          <span
+            className="mb-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest"
+            style={{ backgroundColor: chipBg, color: chipFg }}
+          >
+            <span className="size-1.5 rounded-full bg-current opacity-80" />
+            Digital album
+          </span>
+        )}
         <h3
           className={cn(
             "text-balance font-bold leading-tight tracking-tight",
@@ -200,14 +288,31 @@ function FeatureTile({
 
 /* ─── Bento grid ─────────────────────────────────────────────────────────── */
 
-function BentoGrid({ items }: { items: AllYouNeedItem[] }) {
+function BentoGrid({
+  items,
+  occasions,
+}: {
+  items: AllYouNeedItem[];
+  occasions: readonly Occasion[];
+}) {
   let featureIdx = 0;
 
   return (
     <div className="grid auto-rows-[12.5rem] grid-flow-dense grid-cols-2 gap-3 md:auto-rows-[14rem] md:grid-cols-4 md:gap-4 lg:auto-rows-[16rem]">
       {LAYOUT.map((slot, i) => {
         if (slot.kind === "photo") {
-          return <PhotoTile key={`photo-${i}`} photo={slot.photo} span={slot.span} />;
+          const occasion = occasions[slot.photo];
+
+          return occasion ? (
+            <OccasionTile
+              key={`occasion-${occasion.slug}`}
+              occasion={occasion}
+              photo={slot.photo}
+              span={slot.span}
+            />
+          ) : (
+            <PhotoTile key={`photo-${i}`} photo={slot.photo} span={slot.span} />
+          );
         }
 
         const item = items[featureIdx++];
@@ -261,14 +366,17 @@ export function AllYouNeedGrid({
   heading,
   subtext,
   items,
+  occasions = [],
   className,
   variant = "classic",
 }: {
   heading: string;
   subtext: string;
   items: AllYouNeedItem[];
+  /** bento only: occasion links shown in the photo tiles (max 4 by default layout) */
+  occasions?: readonly Occasion[];
   className?: string;
-  /** "bento" = mixed photo + feature grid (landing)
+  /** "bento" = feature tiles + occasion photo tiles (landing)
    *  "classic" = uniform icon cards (default, shared pages) */
   variant?: "classic" | "bento";
 }) {
@@ -286,7 +394,7 @@ export function AllYouNeedGrid({
 
         <div className="mt-12 sm:mt-14">
           {variant === "bento" ? (
-            <BentoGrid items={items} />
+            <BentoGrid items={items} occasions={occasions} />
           ) : (
             <ClassicCards items={items} />
           )}

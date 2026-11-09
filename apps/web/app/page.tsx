@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
-import { Camera, MessageSquare, MonitorPlay, Sparkles, Star } from "lucide-react";
+import { ArrowRight, Camera, Check, Images, MessageSquare, MonitorPlay, QrCode, Sparkles, Star, Upload } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { PublicHeader } from "@/components/public-header";
@@ -20,6 +20,7 @@ import {
   defaultTestimonials,
 } from "@/lib/marketing-content";
 import { getPublicStats } from "@/lib/public-stats";
+import { LandingHowItWorks } from "@/components/landing-page/landing-how-it-works";
 
 const processSteps = [
   {
@@ -118,232 +119,160 @@ export default async function LandingPage() {
   const stats = await getPublicStats();
 
   return (
-    <div className="landing-shell min-h-screen overflow-hidden bg-background text-foreground">
+    <div className="landing-shell min-h-screen overflow-x-clip bg-background text-foreground">
       <PublicHeader />
 
       <main>
         {/* ─── HERO — full-bleed, dark/purple, editorial collage ─── */}
         <section
-          className="landing-brand-block relative overflow-hidden bg-gradient-to-br from-[#642AEE] via-[#5A23DB] to-[#3D15A0] px-6 py-16 text-white sm:px-12 sm:py-20 lg:px-24 lg:py-28"
-          aria-label="Hero"
+          id="top"
+          aria-labelledby="hero-title"
+          className="mx-auto grid max-w-7xl items-center gap-10 px-5 pb-16 pt-10 sm:px-8 sm:pb-20 sm:pt-14 lg:grid-cols-[0.92fr_1.08fr] lg:gap-14 lg:pb-24 lg:pt-16"
         >
-          {/* Decorative glows */}
-          <div className="pointer-events-none absolute -right-32 -top-32 h-[600px] w-[600px] rounded-full bg-[#C2F22C]/8 blur-[120px]" />
-          <div className="pointer-events-none absolute -left-32 bottom-0 h-[500px] w-[500px] rounded-full bg-black/30 blur-[100px]" />
+          {/* ── Left: copy ── */}
+          <div className="relative z-[1]">
 
-          <div className="relative z-10 mx-auto grid max-w-7xl gap-12 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
-            {/* Left: copy */}
-            <div>
-              <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/10 px-4 py-2 text-xs font-semibold text-white/90">
-                <span className="flex text-[var(--highlight)]">
-                  {Array.from({ length: 5 }).map((_, i) => (
-                    <Star key={i} className="h-3.5 w-3.5 fill-current" />
-                  ))}
-                </span>
-                Loved by hosts everywhere
-              </div>
-
-              <h1 className="mt-6 text-[clamp(3rem,8vw+1rem,7rem)] font-black leading-[0.9] tracking-[-0.05em] text-white">
-                Easily collect photos from every guest at{" "}
-                <span className="text-[var(--highlight)]">your event.</span>
-              </h1>
-
-              <p className="mt-7 max-w-xl text-base leading-7 text-[var(--brand-surface-muted)] sm:text-lg">
-                Gather every photo and video from your guests into a stunning
-                digital album, ready to share in a live slideshow — no apps,
-                no hassle, so simple even grandma will use it.
-              </p>
-
-              <div className="mt-8 flex flex-col gap-4 sm:flex-row sm:items-center">
-                {/* Primary CTA — buttonVariants avoids the <Link><Button> nesting issue */}
-                <Link
-                  href="/dashboard"
-                  className={cn(
-                    buttonVariants({ size: "lg" }),
-                    "w-full rounded-full bg-[var(--highlight)] px-8 py-5 text-sm font-bold text-[var(--highlight-foreground)] shadow-lg transition-transform hover:scale-105 hover:bg-[var(--highlight-hover)] active:scale-100 sm:w-auto"
-                  )}
-                >
-                  Create your event
-                  <span className="ml-2">↗</span>
-                </Link>
-
-                {/* Secondary — plain text link, not a button */}
-                <a
-                  href="#how-it-works"
-                  className="inline-flex items-center justify-center gap-2 py-3 text-sm font-semibold text-white/80 transition-colors hover:text-[var(--highlight)]"
-                >
-                  How it works
-                  <span className="text-[var(--highlight)]">↓</span>
-                </a>
-              </div>
-
-              <div className="mt-9 flex flex-wrap gap-x-6 gap-y-2 text-xs font-medium text-[var(--brand-surface-muted)]">
-                <span className="flex items-center gap-1.5">
-                  <span className="font-bold text-[var(--highlight)]">✓</span> No guest app
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <span className="font-bold text-[var(--highlight)]">✓</span> Original-quality files
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <span className="font-bold text-[var(--highlight)]">✓</span> One-time event pricing
-                </span>
-              </div>
+            {/* Eyebrow pill */}
+            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.05] px-3 py-1.5 text-[10px] font-semibold tracking-[0.08em] text-white/85 sm:text-[11px]">
+              <span aria-hidden="true" className="size-2 rounded-full bg-[var(--highlight)]" />
+              Free to start · no guest app required
             </div>
 
-            {/* Right: photo collage — steep angles, polaroid borders */}
-            <div className="relative h-[440px] w-full sm:h-[500px] lg:h-[560px]">
-              {/* Center phone — floats vertically */}
-              <div className="landing-float absolute left-1/2 top-1/2 z-10 w-[52%] max-w-[220px] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-[2rem] border-4 border-white shadow-2xl">
-                <Image
-                  src="/images/Hero Sections.webp"
-                  alt="Guest upload app on phone"
-                  width={440}
-                  height={880}
-                  priority
-                  className="h-auto w-full object-cover"
-                />
+            {/* Headline */}
+            <h1
+              id="hero-title"
+              className="max-w-[12ch] text-[clamp(2.75rem,6.2vw,4.5rem)] font-semibold leading-[0.97] tracking-[-0.065em] text-white"
+            >
+              Every guest&apos;s photos,
+              <span className="mt-1 block font-normal italic tracking-[-0.055em] text-[var(--highlight)]">
+                in one album.
+              </span>
+            </h1>
+
+            {/* Description */}
+            <p className="mt-6 max-w-[31rem] text-base leading-7 text-white/75 sm:text-lg sm:leading-8">
+              Guests scan a QR code and upload from their phone. Nothing to
+              install, nothing to sign up for. You get one shared album and a
+              live slideshow.
+            </p>
+
+            {/* CTAs */}
+            <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
+              <Link
+                href={"/login"}
+                className="group inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[var(--highlight)] px-6 text-sm font-bold text-[var(--highlight-foreground)] transition-colors hover:bg-[var(--highlight-hover)]"
+              >
+                Create your event
+                <ArrowRight aria-hidden="true" className="size-4 transition-transform group-hover:translate-x-1" />
+              </Link>
+              <a
+                href="#how-it-works"
+                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold text-white/85 transition-colors hover:bg-white/10 hover:text-white"
+              >
+                How it works ↓
+              </a>
+            </div>
+
+            {/* Assurances */}
+            <ul className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-white/75">
+              {[
+                "No need Install App",
+                "Original-quality files",
+                "One-time pricing, no subscription",
+              ].map((assurance) => (
+                <li key={assurance} className="inline-flex items-center gap-1.5">
+                  <Check aria-hidden="true" className="size-3.5 text-[var(--highlight)]" />
+                  {assurance}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* ── Right: single photo with overlays ── */}
+          <div className="relative mx-auto w-full max-w-[640px] lg:ml-auto">
+            {/* Decorative blobs */}
+            <div aria-hidden="true" className="absolute -right-5 -top-5 size-24 rounded-full bg-[#642AEE]/45 sm:-right-7 sm:-top-7 sm:size-36" />
+            <div aria-hidden="true" className="absolute -bottom-6 -left-5 size-28 rounded-full border border-[var(--highlight)]/45 sm:-bottom-8 sm:-left-8 sm:size-40" />
+
+            {/* Photo card */}
+            <div className="relative aspect-[0.96] overflow-hidden rounded-[2rem] bg-[#302837] shadow-[0_30px_80px_-28px_rgba(0,0,0,0.75)] sm:aspect-[1.12] sm:rounded-[2.5rem]">
+              <Image
+                src="/images/Event photo sharing made easy.webp"
+                alt="Guest gallery on a phone — photos from a real event"
+                fill
+                priority
+                sizes="(max-width: 768px) 100vw, 54vw"
+                className="object-cover"
+              />
+
+              {/* Gradient scrim */}
+              <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-[#101010]/75 via-transparent to-[#101010]/15" />
+
+              {/* Top floating badge — guest flow steps */}
+              <div
+                role="group"
+                aria-label="How guests join"
+                className="absolute left-3 right-3 top-3 rounded-2xl border border-white/20 bg-[#16111d]/85 p-3 text-white shadow-lg backdrop-blur-md sm:left-5 sm:right-auto sm:top-5 sm:w-[18rem]"
+              >
+                <p className="mb-2 text-[9px] font-bold uppercase tracking-[0.16em] text-white/65">
+                  How guests join
+                </p>
+                <div className="flex items-center justify-between gap-1.5">
+                  {[
+                    { Icon: QrCode, label: "Scan QR" },
+                    { Icon: Upload, label: "Upload" },
+                    { Icon: Images, label: "Gallery" },
+                  ].map(({ Icon, label }) => (
+                    <span key={label} className="inline-flex items-center gap-1.5 text-[10px] font-semibold sm:text-xs">
+                      <Icon aria-hidden="true" className="size-3.5 text-[var(--highlight)]" />
+                      {label}
+                    </span>
+                  ))}
+                </div>
               </div>
 
-              {/* Top-left: QR card, steep left lean */}
-              <div className="landing-float landing-float-delay absolute left-[2%] top-[6%] z-20 w-[40%] max-w-[160px] -rotate-[18deg] overflow-hidden rounded-2xl border-4 border-white shadow-xl transition-transform duration-500 hover:rotate-0 hover:scale-105">
-                <Image
-                  src="/images/share with your guest.webp"
-                  alt="QR code table card"
-                  width={320}
-                  height={320}
-                  className="aspect-square h-auto w-full object-cover"
-                />
-              </div>
-
-              {/* Top-right: gallery view, steep right lean */}
-              <div className="absolute right-[2%] top-[4%] z-20 w-[40%] max-w-[150px] rotate-[22deg] overflow-hidden rounded-2xl border-4 border-white shadow-xl transition-transform duration-500 hover:rotate-0 hover:scale-105">
-                <Image
-                  src="/images/Enjoy all captured moments.webp"
-                  alt="Photo gallery view"
-                  width={300}
-                  height={300}
-                  className="aspect-square h-auto w-full object-cover"
-                />
-              </div>
-
-              {/* Bottom-right: slideshow, moderate right lean */}
-              <div className="landing-float absolute bottom-[6%] right-[0%] z-20 w-[48%] max-w-[190px] rotate-[14deg] overflow-hidden rounded-2xl border-4 border-white shadow-xl transition-transform duration-500 hover:rotate-0 hover:scale-105">
-                <Image
-                  src="/images/Display it all on a live slideshow.webp"
-                  alt="Live event slideshow on TV"
-                  width={380}
-                  height={285}
-                  className="aspect-[4/3] h-auto w-full object-cover"
-                />
-              </div>
-
-              {/* Bottom-left: creation form, steep left lean */}
-              <div className="absolute bottom-[8%] left-[3%] z-20 w-[38%] max-w-[145px] -rotate-[12deg] overflow-hidden rounded-2xl border-4 border-white/80 shadow-lg transition-transform duration-500 hover:rotate-0 hover:scale-105">
-                <Image
-                  src="/images/Create your event.webp"
-                  alt="Event creation form"
-                  width={290}
-                  height={290}
-                  className="aspect-square h-auto w-full object-cover"
-                />
+              {/* Bottom caption overlay */}
+              <div className="absolute bottom-5 left-5 right-5 text-white sm:bottom-7 sm:left-7 sm:right-7">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/75">
+                  Shared album
+                </p>
+                <p className="mt-2 max-w-[18rem] text-2xl font-medium leading-tight tracking-[-0.04em] sm:text-3xl">
+                  Every angle, from every guest.
+                </p>
               </div>
             </div>
           </div>
         </section>
 
-        {/* ─── MARQUEE — dark bg, keeps existing token classes ─── */}
-        <div className="landing-marquee-mask overflow-hidden border-b border-white/10 bg-background py-5">
-          <div className="flex w-max landing-marquee">
-            {[1, 2].map((copy) => (
-              <div key={copy} className="flex shrink-0 items-center gap-12 px-6">
-                {marqueeItems.map((item, i) => (
-                  <div
-                    key={`m${copy}-${i}`}
-                    className="flex items-center gap-2.5 text-xs font-bold uppercase tracking-wider text-white/50"
-                  >
-                    <Star className="h-3 w-3 fill-[var(--highlight)] text-[var(--highlight)]" />
-                    <span>{item}</span>
-                  </div>
-                ))}
-              </div>
-            ))}
+        <section>
+          <div className="landing-marquee-mask overflow-hidden border-b border-white/10 bg-background py-5">
+            <div className="flex w-max landing-marquee">
+              {[1, 2].map((copy) => (
+                <div key={copy} className="flex shrink-0 items-center gap-12 px-6">
+                  {marqueeItems.map((item, i) => (
+                    <div
+                      key={`m${copy}-${i}`}
+                      className="flex items-center gap-2.5 text-[13px] font-bold uppercase tracking-wider text-white/70"
+                    >
+                      <Star className="h-3 w-3 fill-[var(--highlight)] text-[var(--highlight)]" />
+                      <span>{item}</span>
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
+        </section>
 
-        {/* ─── PROCESS STEPS — light section ─── */}
-        <ProcessStepsStrip
-          steps={processSteps}
-          className="landing-section-light"
-        />
+        <LandingHowItWorks />
 
-        {/* ─── FEATURE HIGHLIGHT — light section ─── */}
-        <FeatureHighlight
-          heading="Event photo sharing made easy"
-          subtext="Collect & share photos and videos with your guests in a breeze — setup is a breeze, and sharing is even easier."
-          features={highlightFeatures}
-          mockupLabel="Screenshot: shared gallery view with a grid of guest uploads"
-          mockupSrc="/images/Event photo sharing made easy.webp"
-          className="landing-section-light"
-        />
-
-        {/* ─── HOW IT WORKS — staggered card row, dark bg ─── */}
-        <HowItWorksFlow
-          heading="Hassle-free for you and your guests."
-          subtext="From setup to the final download, here's the whole flow."
-          steps={howItWorksSteps}
-          variant="cards"
-        />
-
-        {/* ─── ALL YOU NEED — light section, bento grid ─── */}
         <AllYouNeedGrid
+          variant="bento"
           heading="All you need for a perfect event"
           subtext="From digital albums to QR code templates — we've got it all covered."
           items={allYouNeedFeatures}
-          className="landing-section-light"
-          variant="bento"
+          occasions={homeUseCases}  
         />
-
-        {/* ─── FOR ANY OCCASION — editorial rows, dark bg ─── */}
-        <section className="landing-reveal mx-auto max-w-5xl px-4 py-20 sm:px-6 lg:px-8 lg:py-28">
-          <div className="mx-auto max-w-2xl text-center">
-            <div className="text-xs font-bold uppercase tracking-[0.2em] text-white/40">
-              For any occasion
-            </div>
-            <h2 className="mt-4 text-[clamp(2rem,4vw+1rem,3.75rem)] font-black leading-[1.05] tracking-tight text-white">
-              Weddings, parties, conferences.{" "}
-              <span className="text-[var(--highlight)]">Bring them on.</span>
-            </h2>
-          </div>
-
-          <div className="mt-14 divide-y divide-white/10">
-            {homeUseCases.map((useCase) => (
-              <Link
-                key={useCase.slug}
-                href={`/for/${useCase.slug}`}
-                className="group relative block py-10 md:py-12"
-                aria-label={`Learn more about ${useCase.navLabel}`}
-              >
-                {/* Lime underline expands on hover */}
-                <span className="absolute bottom-0 left-0 h-[2px] w-0 bg-[var(--highlight)] transition-[width] duration-500 ease-out group-hover:w-full" />
-
-                <div className="flex items-end justify-between gap-6">
-                  <div>
-                    <h3 className="text-[clamp(2.5rem,5vw+0.5rem,5rem)] font-black leading-none tracking-[-0.04em] text-white transition-colors duration-300 group-hover:text-[var(--highlight)]">
-                      {useCase.navLabel}
-                    </h3>
-                    <p className="mt-2 text-base text-white/50 transition-colors duration-300 group-hover:text-white/70">
-                      {useCase.subheadline}
-                    </p>
-                  </div>
-
-                  <div className="shrink-0 translate-x-[-8px] opacity-0 transition-all duration-300 group-hover:translate-x-0 group-hover:opacity-100">
-                    <span className="text-3xl font-black text-[var(--highlight)]">→</span>
-                  </div>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </section>
 
         {/* ─── STATS / CTA BANNER — full-bleed purple, no SocialProofPan ─── */}
         <section
@@ -416,31 +345,33 @@ export default async function LandingPage() {
         />
 
         {/* ─── COMPARISON — dark bg ─── */}
-        <ComparisonList
-          heading="We take event photo sharing"
-          emphasis="seriously"
-          subtext="Don't settle for less — ensure a seamless and easy photo experience for you and your guests."
-          collageLabel="Photo collage: mix of guest-uploaded event photos"
-          collageSrc="/images/We take event photo sharing seriously.webp"
-          oursLabel="Snap2Snap"
-          oursPoints={[
-            "Effortless and smooth experience",
-            "Beautifully designed digital albums",
-            "Fast, live uploads",
-            "Unlimited guests & participants",
-            "Extensive customization options",
-            "Set up and go — pay only for what you use",
-          ]}
-          othersPoints={[
-            "Complex and tedious user interface",
-            "Dated design with a generic look",
-            "No live slideshow",
-            "Limited guests & participants",
-            "Limited or no customization",
-            "Locked into a monthly plan",
-          ]}
-          cta={{ label: "Create your event", href: "/dashboard" }}
-        />
+        <div className="hidden">
+          <ComparisonList
+            heading="We take event photo sharing"
+            emphasis="seriously"
+            subtext="Don't settle for less — ensure a seamless and easy photo experience for you and your guests."
+            collageLabel="Photo collage: mix of guest-uploaded event photos"
+            collageSrc="/images/We take event photo sharing seriously.webp"
+            oursLabel="Snap2Snap"
+            oursPoints={[
+              "Effortless and smooth experience",
+              "Beautifully designed digital albums",
+              "Fast, live uploads",
+              "Unlimited guests & participants",
+              "Extensive customization options",
+              "Set up and go — pay only for what you use",
+            ]}
+            othersPoints={[
+              "Complex and tedious user interface",
+              "Dated design with a generic look",
+              "No live slideshow",
+              "Limited guests & participants",
+              "Limited or no customization",
+              "Locked into a monthly plan",
+            ]}
+            cta={{ label: "Create your event", href: "/dashboard" }}
+          />
+        </div>
 
         {/* ─── FAQ — dark bg ─── */}
         <FaqSplit

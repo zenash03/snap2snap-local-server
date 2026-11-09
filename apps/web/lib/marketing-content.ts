@@ -28,23 +28,9 @@ export const allYouNeedFeatures: AllYouNeedItem[] = [
 export const defaultTestimonials: Testimonial[] = [
   {
     quote:
-      "Our photographer can't be everywhere — this gave us so many candid photos we wouldn't have gotten otherwise.",
-    name: "Mary S.",
-    location: "United States",
-  },
-  {
-    quote:
-      "We tested a few photo-sharing apps and eventually went with this one. Everyone liked it and we got great feedback from all participants.",
-    name: "Sara M.",
-    location: "Canada",
-    photoLabel: "Photo: guest holding phone at the event",
-    photoSrc: "/images/guest holding phone at the event.webp",
-  },
-  {
-    quote:
-      "Made our event so much more memorable. The live slideshow was a hit among our guests, who loved seeing their photos pop up.",
-    name: "Robin W.",
-    location: "United Kingdom",
+      "I really like this web app. Everyone can use it so easily at my wedding. Thank you, Snap2Snap!",
+    name: "Surya",
+    location: "Indonesia",
   },
 ];
 
