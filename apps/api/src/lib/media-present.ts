@@ -1,7 +1,6 @@
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import type { media } from "@app/shared/schema";
-import { previewStorageKey, thumbnailStorageKey } from "./media-thumbnail.js";
 import { r2, R2_BUCKET, SIGNED_URL_EXPIRES_IN } from "./r2.js";
 
 type MediaRow = typeof media.$inferSelect;
@@ -29,13 +28,10 @@ export async function mediaGalleryUrls(
     return { url, thumbnailUrl: url, previewUrl: url };
   }
 
-  const thumbKey = row.thumbnailKey ?? thumbnailStorageKey(row.storageKey);
-  const previewKey = row.previewKey ?? previewStorageKey(row.storageKey);
-
-  const [thumbnailUrl, previewUrl] = await Promise.all([
-    signedKey(thumbKey),
-    signedKey(previewKey),
-  ]);
+  const thumbnailUrl = row.thumbnailKey
+    ? await signedKey(row.thumbnailKey)
+    : url;
+  const previewUrl = row.previewKey ? await signedKey(row.previewKey) : url;
 
   return { url, thumbnailUrl, previewUrl };
 }

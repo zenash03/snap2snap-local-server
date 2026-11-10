@@ -3,7 +3,6 @@ import sharp from "sharp";
 import { eq } from "drizzle-orm";
 import { db } from "@app/shared/db";
 import { media } from "@app/shared/schema";
-import { previewStorageKey } from "./media-thumbnail.js";
 import { r2, R2_BUCKET } from "./r2.js";
 
 function escapeXml(value: string) {
@@ -117,7 +116,7 @@ export async function ensureFramedPhoto(input: {
   const sourceKey =
     input.fileSize <= 12 * 1024 * 1024
       ? input.storageKey
-      : (input.previewKey ?? previewStorageKey(input.storageKey));
+      : (input.previewKey ?? input.storageKey);
   const source = await readObject(sourceKey);
   if (!source) return null;
 

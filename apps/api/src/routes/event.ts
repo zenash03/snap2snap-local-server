@@ -33,7 +33,8 @@ import { clientIp } from "../lib/client-ip.js";
 import { recordSystemLog } from "../lib/system-log.js";
 import { R2_BUCKET, getSignedReadUrl, getSignedUploadUrl, r2 } from "../lib/r2.js";
 import { presentGalleryMedia, presentGuestMedia } from "../lib/media-present.js";
-import { generatePhotoVariants, isPhotoMime } from "../lib/media-thumbnail.js";
+import { isPhotoMime } from "../lib/media-thumbnail.js";
+import { schedulePhotoVariantsIfNeeded } from "../lib/ensure-photo-variants.js";
 import { deleteMediaObjects } from "../lib/media-storage.js";
 import {
   GuestUploadRejectedError,
@@ -697,12 +698,13 @@ export const eventRoutes = new Hono()
       .orderBy(media.createdAt);
 
     const items = await Promise.all(
-      rows.map((m) =>
-        presentGalleryMedia(m, {
+      rows.map((m) => {
+        schedulePhotoVariantsIfNeeded(c, m);
+        return presentGalleryMedia(m, {
           status: m.status,
           likesCount: m.likesCount ?? 0,
-        })
-      )
+        });
+      })
     );
 
     return c.json(items);
@@ -761,7 +763,10 @@ export const eventRoutes = new Hono()
         .orderBy(desc(media.createdAt));
 
       const items = await Promise.all(
-        rows.map((m) => presentGalleryMedia(m, { status: m.status }))
+        rows.map((m) => {
+          schedulePhotoVariantsIfNeeded(c, m);
+          return presentGalleryMedia(m, { status: m.status });
+        })
       );
 
       return c.json(items);
@@ -1065,19 +1070,7 @@ export const publicEventRoutes = new Hono()
     }
 
     if (record.type === "photo" && isPhotoMime(contentType)) {
-      scheduleBackground(
-        c,
-        generatePhotoVariants(key).then(async (variants) => {
-          if (!variants.thumbnailKey && !variants.previewKey) return;
-          await db
-            .update(media)
-            .set({
-              thumbnailKey: variants.thumbnailKey,
-              previewKey: variants.previewKey,
-            })
-            .where(eq(media.id, record.id));
-        })
-      );
+      schedulePhotoVariantsIfNeeded(c, record);
     }
 
     if (record.type === "photo" && isPhotoMime(contentType) && event.useFrame) {
@@ -1112,9 +1105,10 @@ export const publicEventRoutes = new Hono()
       .orderBy(desc(media.createdAt));
 
     const withUrls = await Promise.all(
-      items.map((m) =>
-        presentGuestMedia(m, { allowDownload: event.guestDownloadsEnabled })
-      )
+      items.map((m) => {
+        schedulePhotoVariantsIfNeeded(c, m);
+        return presentGuestMedia(m, { allowDownload: event.guestDownloadsEnabled });
+      })
     );
 
     return c.json({ items: withUrls });
@@ -1219,6 +1213,7 @@ export const publicEventRoutes = new Hono()
 
     const withUrls = await Promise.all(
       items.map(async (m) => {
+        schedulePhotoVariantsIfNeeded(c, m);
         const presented = await presentGalleryMedia(m, {
           likesCount: voteCountsVisible(event) ? (m.likesCount ?? 0) : null,
           liked: guestId ? likedIds.has(m.id) : false,

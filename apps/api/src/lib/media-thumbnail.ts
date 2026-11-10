@@ -17,34 +17,47 @@ export function isPhotoMime(mimeType: string) {
   return mimeType.startsWith("image/");
 }
 
+async function readOriginalBytes(storageKey: string) {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const object = await r2.send(
+        new GetObjectCommand({
+          Bucket: R2_BUCKET,
+          Key: storageKey,
+        })
+      );
+      if (!object.Body) return null;
+      return Buffer.from(await object.Body.transformToByteArray());
+    } catch (err) {
+      lastError = err;
+      if (attempt < 2) {
+        await new Promise((resolve) => setTimeout(resolve, 350 * (attempt + 1)));
+      }
+    }
+  }
+  throw lastError;
+}
+
+function resizeToJpeg(bytes: Buffer, maxWidth: number, quality: number) {
+  return sharp(bytes, { failOn: "none" })
+    .rotate()
+    .resize({ width: maxWidth, withoutEnlargement: true })
+    .jpeg({ quality, mozjpeg: true })
+    .toBuffer();
+}
+
 export async function generatePhotoVariants(storageKey: string): Promise<{
   thumbnailKey: string | null;
   previewKey: string | null;
 }> {
   try {
-    const object = await r2.send(
-      new GetObjectCommand({
-        Bucket: R2_BUCKET,
-        Key: storageKey,
-      })
-    );
-
-    if (!object.Body) return { thumbnailKey: null, previewKey: null };
-
-    const bytes = Buffer.from(await object.Body.transformToByteArray());
-    const base = sharp(bytes).rotate();
+    const bytes = await readOriginalBytes(storageKey);
+    if (!bytes?.length) return { thumbnailKey: null, previewKey: null };
 
     const [thumb, preview] = await Promise.all([
-      base
-        .clone()
-        .resize({ width: THUMB_MAX_WIDTH, withoutEnlargement: true })
-        .jpeg({ quality: 80, mozjpeg: true })
-        .toBuffer(),
-      base
-        .clone()
-        .resize({ width: PREVIEW_MAX_WIDTH, withoutEnlargement: true })
-        .jpeg({ quality: 82, mozjpeg: true })
-        .toBuffer(),
+      resizeToJpeg(bytes, THUMB_MAX_WIDTH, 80),
+      resizeToJpeg(bytes, PREVIEW_MAX_WIDTH, 82),
     ]);
 
     const thumbnailKey = thumbnailStorageKey(storageKey);
