@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 
 type FooterLink = {
   label: string;
@@ -58,49 +59,71 @@ const footerGroups: FooterGroup[] = [
 
 export function SiteFooter() {
   return (
-    <footer className="relative border-t border-border bg-background/70 px-4 py-16 sm:px-6 lg:px-8 overflow-hidden">
-      {/* Playful Floating SVG Stickers/Stickers */}
-      <div className="absolute right-[5%] top-[10%] hidden lg:flex items-center justify-center h-16 w-16 rounded-full bg-[var(--brand-lime)] text-[var(--brand-black-2)] shadow-md border-2 border-[var(--brand-black-1)] -rotate-12 select-none pointer-events-none hover:rotate-0 transition-transform duration-300 font-black text-sm uppercase tracking-wider">
-        Snap!
-      </div>
+    <footer className="relative overflow-hidden border-t border-border bg-background px-4 pt-16 text-foreground sm:px-6 lg:px-8">
+      <div className="relative z-10 mx-auto max-w-7xl">
+        {/* CTA card */}
+        <div className="relative overflow-hidden rounded-[2rem] border border-border bg-card px-6 py-10 sm:px-10 sm:py-12">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-10 -top-12 size-40 rounded-full bg-primary/25 blur-2xl sm:size-56 dark:bg-[#642AEE]/45"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-10 right-24 hidden size-28 rounded-full border border-primary/40 sm:block dark:border-[var(--highlight)]/45"
+          />
 
-      <div className="absolute left-[3%] bottom-[12%] hidden md:flex items-center justify-center h-14 w-14 rounded-2xl bg-primary text-primary-foreground shadow-md border-2 border-white/20 rotate-6 select-none pointer-events-none hover:scale-110 transition-transform duration-300">
-        <svg className="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
-          <circle cx="12" cy="13" r="4"/>
-        </svg>
-      </div>
+          <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-3xl font-semibold leading-[1] tracking-[-0.05em] text-foreground sm:text-4xl">
+                Ready to collect every snap?
+                <span className="mt-1 block font-normal italic text-primary dark:text-[var(--highlight)]">
+                  Set up in two minutes.
+                </span>
+              </h2>
+              <p className="mt-3 max-w-md text-sm leading-6 text-muted-foreground">
+                Free to start. No guest app, no sign-up for your guests.
+              </p>
+            </div>
 
-      <div className="absolute right-[15%] bottom-[15%] hidden lg:flex items-center justify-center h-12 w-12 rounded-full bg-[var(--brand-lime)] text-[var(--brand-black-2)] shadow-sm border-2 border-[var(--brand-black-1)] -rotate-6 select-none pointer-events-none hover:rotate-6 transition-transform duration-300">
-        <svg className="w-6 h-6 fill-current" viewBox="0 0 24 24">
-          <path d="M12 .587l3.668 7.431 8.2 1.192-5.934 5.787 1.4 8.168L12 18.896l-7.334 3.857 1.4-8.168L.132 9.21l8.2-1.192z"/>
-        </svg>
-      </div>
+            <Link
+              href="/login"
+              className="group inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-[var(--highlight)] px-7 text-sm font-bold text-[var(--highlight-foreground)] transition-colors hover:bg-[var(--highlight-hover)]"
+            >
+              Create your event
+              <ArrowRight
+                aria-hidden="true"
+                className="size-4 transition-transform group-hover:translate-x-1"
+              />
+            </Link>
+          </div>
+        </div>
 
-      <div className="mx-auto max-w-7xl relative z-10">
-        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-6">
-          <div className="lg:col-span-1">
-            <Link href="/" className="flex items-center gap-3">
+        {/* Links */}
+        <div className="mt-14 grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:grid-cols-[1.5fr_repeat(5,1fr)]">
+          <div className="col-span-2 sm:col-span-3 lg:col-span-1">
+            <Link href="/" className="group inline-flex items-center gap-2.5" aria-label="Snap2Snap home">
               <img
                 src="/snap2snap-logo.svg"
                 alt="Snap2Snap logo"
                 width={40}
                 height={40}
-                className="h-10 w-10 rounded-2xl"
+                className="h-10 w-10 rounded-full border border-border transition-transform duration-300 group-hover:-rotate-6"
               />
-              <div className="text-base font-bold tracking-tight text-foreground">
+              <span className="text-base font-semibold tracking-[-0.03em] text-foreground">
                 Snap2Snap
-              </div>
+              </span>
             </Link>
             <p className="mt-4 max-w-xs text-sm leading-6 text-muted-foreground">
-              Every snap, shared. Collect photos and videos from your
-              guests with one link.
+              <span className="italic text-primary dark:text-[var(--highlight)]">
+                Every snap, shared.
+              </span>{" "}
+              Collect photos and videos from your guests with one link.
             </p>
           </div>
 
           {footerGroups.map((group) => (
-            <div key={group.title}>
-              <div className="text-xs font-bold uppercase tracking-[0.15em] text-muted-foreground/80">
+            <nav key={group.title} aria-label={group.title}>
+              <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground/80">
                 {group.title}
               </div>
               <ul className="mt-4 space-y-3">
@@ -108,21 +131,33 @@ export function SiteFooter() {
                   <li key={link.href}>
                     <Link
                       href={link.href}
-                      className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+                      className="text-sm text-muted-foreground transition-colors hover:text-primary dark:hover:text-[var(--highlight)]"
                     >
                       {link.label}
                     </Link>
                   </li>
                 ))}
               </ul>
-            </div>
+            </nav>
           ))}
         </div>
 
-        <div className="mt-10 flex flex-col gap-3 border-t border-border pt-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-          <span>© {new Date().getFullYear()} Snap2Snap</span>
-          <span>Every snap, shared.</span>
+        {/* Bottom bar */}
+        <div className="mt-14 flex flex-col gap-3 border-t border-border pt-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+          <span>© {new Date().getFullYear()} Snap2Snap. All rights reserved.</span>
+          <span className="inline-flex items-center gap-2">
+            <span aria-hidden="true" className="size-1.5 rounded-full bg-primary dark:bg-[var(--highlight)]" />
+            Made for every celebration
+          </span>
         </div>
+      </div>
+
+      {/* Giant faded wordmark */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none mt-6 select-none text-center text-[clamp(4rem,19vw,16rem)] font-semibold leading-[0.8] tracking-[-0.07em] text-foreground/[0.05] [margin-bottom:-0.12em]"
+      >
+        Snap2Snap
       </div>
     </footer>
   );

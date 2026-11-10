@@ -21,6 +21,7 @@ import {
 } from "@/lib/marketing-content";
 import { getPublicStats } from "@/lib/public-stats";
 import { LandingHowItWorks } from "@/components/landing-page/landing-how-it-works";
+import { HeroTiltCard } from "@/components/landing-page/hero-tilt-card";
 
 const processSteps = [
   {
@@ -134,7 +135,11 @@ export default async function LandingPage() {
 
             {/* Eyebrow pill */}
             <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.05] px-3 py-1.5 text-[10px] font-semibold tracking-[0.08em] text-white/85 sm:text-[11px]">
-              <span aria-hidden="true" className="size-2 rounded-full bg-[var(--highlight)]" />
+              <span aria-hidden="true" className="relative flex size-2.5 ">
+                <span className="absolute inline-flex size-full animate-ping rounded-full bg-[var(--highlight)] opacity-75" />
+                <span className="absolute inline-flex size-full animate-pulse rounded-full bg-[var(--highlight)] opacity-60 blur-[2px]" />
+                <span className="relative inline-flex size-2.5 rounded-full bg-[var(--highlight)]" />
+              </span>
               Free to start · no guest app required
             </div>
 
@@ -189,59 +194,7 @@ export default async function LandingPage() {
           </div>
 
           {/* ── Right: single photo with overlays ── */}
-          <div className="relative mx-auto w-full max-w-[640px] lg:ml-auto">
-            {/* Decorative blobs */}
-            <div aria-hidden="true" className="absolute -right-5 -top-5 size-24 rounded-full bg-[#642AEE]/45 sm:-right-7 sm:-top-7 sm:size-36" />
-            <div aria-hidden="true" className="absolute -bottom-6 -left-5 size-28 rounded-full border border-[var(--highlight)]/45 sm:-bottom-8 sm:-left-8 sm:size-40" />
-
-            {/* Photo card */}
-            <div className="relative aspect-[0.96] overflow-hidden rounded-[2rem] bg-[#302837] shadow-[0_30px_80px_-28px_rgba(0,0,0,0.75)] sm:aspect-[1.12] sm:rounded-[2.5rem]">
-              <Image
-                src="/images/Event photo sharing made easy.webp"
-                alt="Guest gallery on a phone — photos from a real event"
-                fill
-                priority
-                sizes="(max-width: 768px) 100vw, 54vw"
-                className="object-cover"
-              />
-
-              {/* Gradient scrim */}
-              <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-[#101010]/75 via-transparent to-[#101010]/15" />
-
-              {/* Top floating badge — guest flow steps */}
-              <div
-                role="group"
-                aria-label="How guests join"
-                className="absolute left-3 right-3 top-3 rounded-2xl border border-white/20 bg-[#16111d]/85 p-3 text-white shadow-lg backdrop-blur-md sm:left-5 sm:right-auto sm:top-5 sm:w-[18rem]"
-              >
-                <p className="mb-2 text-[9px] font-bold uppercase tracking-[0.16em] text-white/65">
-                  How guests join
-                </p>
-                <div className="flex items-center justify-between gap-1.5">
-                  {[
-                    { Icon: QrCode, label: "Scan QR" },
-                    { Icon: Upload, label: "Upload" },
-                    { Icon: Images, label: "Gallery" },
-                  ].map(({ Icon, label }) => (
-                    <span key={label} className="inline-flex items-center gap-1.5 text-[10px] font-semibold sm:text-xs">
-                      <Icon aria-hidden="true" className="size-3.5 text-[var(--highlight)]" />
-                      {label}
-                    </span>
-                  ))}
-                </div>
-              </div>
-
-              {/* Bottom caption overlay */}
-              <div className="absolute bottom-5 left-5 right-5 text-white sm:bottom-7 sm:left-7 sm:right-7">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/75">
-                  Shared album
-                </p>
-                <p className="mt-2 max-w-[18rem] text-2xl font-medium leading-tight tracking-[-0.04em] sm:text-3xl">
-                  Every angle, from every guest.
-                </p>
-              </div>
-            </div>
-          </div>
+          <HeroTiltCard />
         </section>
 
         <section>
