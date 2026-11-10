@@ -94,7 +94,9 @@ export const publicLeaderboardRoutes = new Hono()
         .where(and(eq(media.id, event.winnerMediaId), eq(media.eventId, event.id)))
         .limit(1);
       if (item && item.status === "approved") {
-        thumbnailUrl = await getSignedReadUrl(item.thumbnailKey ?? `${item.storageKey}.thumb.jpg`);
+        thumbnailUrl = await getSignedReadUrl(
+          item.thumbnailKey ?? item.storageKey
+        );
       }
     }
     return c.json({

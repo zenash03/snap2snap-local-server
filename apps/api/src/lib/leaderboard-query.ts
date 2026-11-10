@@ -2,7 +2,6 @@ import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@app/shared/db";
 import { media } from "@app/shared/schema";
 import { getSignedReadUrl } from "./r2.js";
-import { previewStorageKey, thumbnailStorageKey } from "./media-thumbnail.js";
 import { voteCountsVisible } from "./competition-rules.js";
 
 type EventShape = {
@@ -46,8 +45,8 @@ export async function photoLeaderboard(event: EventShape, limit: number, offset:
   const items = await Promise.all(
     asRows(result).map(async (row) => {
       const storageKey = String(row.storage_key);
-      const thumbKey = (row.thumbnail_key as string | null) ?? thumbnailStorageKey(storageKey);
-      const previewKey = (row.preview_key as string | null) ?? previewStorageKey(storageKey);
+      const thumbKey = (row.thumbnail_key as string | null) ?? storageKey;
+      const previewKey = (row.preview_key as string | null) ?? storageKey;
       const thumbnailUrl = await getSignedReadUrl(thumbKey);
       return {
         rank: Number(row.rank),
@@ -111,7 +110,7 @@ export async function participantLeaderboard(
       .orderBy(desc(media.likesCount));
     for (const photo of photos) {
       if (!photo.guestId || previews.has(photo.guestId)) continue;
-      const key = photo.thumbnailKey ?? thumbnailStorageKey(photo.storageKey);
+      const key = photo.thumbnailKey ?? photo.storageKey;
       previews.set(photo.guestId, await getSignedReadUrl(key));
     }
   }
