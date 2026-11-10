@@ -149,6 +149,10 @@ function lowResUrl(item: SlideshowMedia | null) {
   return item.thumbnailUrl || item.previewUrl || "";
 }
 
+function newestFirst(items: SlideshowMedia[]) {
+  return [...items].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+}
+
 export function EventSlideshowOverlay({
   open,
   onClose,
@@ -215,8 +219,9 @@ export function EventSlideshowOverlay({
                 mediaPath,
                 initial ? null : cursorRef.current
               );
+              const items = variant === "wall" ? newestFirst(page.items) : page.items;
               setInternalMedia((prev) =>
-                initial ? page.items : appendUniqueById(prev, page.items)
+                initial ? items : appendUniqueById(prev, items)
               );
               cursorRef.current = page.nextCursor;
               hasMoreRef.current = !page.complete && Boolean(page.nextCursor);
@@ -253,7 +258,7 @@ export function EventSlideshowOverlay({
       });
       return promise;
     },
-    [controlled, mediaPath]
+    [controlled, mediaPath, variant]
   );
 
   const refreshInternalNew = useCallback(async () => {
@@ -264,7 +269,8 @@ export function EventSlideshowOverlay({
     newerInFlightRef.current = (async () => {
       try {
         const page = await fetchMediaPage(mediaPath, null);
-        setInternalMedia((prev) => prependNewerById(prev, page.items));
+        const items = variant === "wall" ? newestFirst(page.items) : page.items;
+        setInternalMedia((prev) => prependNewerById(prev, items));
       } catch (err) {
         console.error(err);
       } finally {
@@ -273,7 +279,7 @@ export function EventSlideshowOverlay({
     })();
 
     return newerInFlightRef.current;
-  }, [controlled, mediaPath]);
+  }, [controlled, mediaPath, variant]);
 
   const requestMore = useCallback(
     async (force = false) => {
