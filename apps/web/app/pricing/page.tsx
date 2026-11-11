@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import { ArrowRight, Check, ShieldCheck } from "lucide-react";
 import { PublicHeader } from "@/components/public-header";
 import { SiteFooter } from "@/components/site-footer";
 import { FaqSplit } from "@/components/marketing/faq-split";
+import { cn } from "@/lib/utils";
 
 type Plan = {
   name: string;
@@ -90,106 +91,169 @@ const faqs = [
 
 export default function PricingPage() {
   return (
-    <div className="min-h-screen overflow-hidden bg-background text-foreground">
+    <div className="landing-shell min-h-screen overflow-x-clip bg-background text-foreground">
       <PublicHeader />
 
       <main>
-        <section className="px-4 pb-10 pt-16 text-center sm:px-6 sm:pt-24 lg:px-8">
-          <h1 className="text-5xl leading-tight sm:text-6xl">Pricing</h1>
-          <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-muted-foreground sm:text-lg">
-            Choose the plan that fits best for your event.
+        {/* ─── HERO ─── */}
+        <section
+          aria-labelledby="pricing-title"
+          className="mx-auto max-w-4xl px-5 pb-12 pt-14 text-center sm:px-8 sm:pt-20"
+        >
+          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.05] px-3 py-1.5 text-[10px] font-semibold tracking-[0.08em] text-white/85 sm:text-[11px]">
+            <span aria-hidden="true" className="relative flex size-2.5">
+              <span className="absolute inline-flex size-full animate-ping rounded-full bg-[var(--highlight)] opacity-75" />
+              <span className="relative inline-flex size-2.5 rounded-full bg-[var(--highlight)]" />
+            </span>
+            One-time pricing, no subscription
+          </div>
+
+          <h1
+            id="pricing-title"
+            className="text-[clamp(2.75rem,6.2vw,4.5rem)] font-semibold leading-[0.97] tracking-[-0.065em] text-white"
+          >
+            Pay once for your event.
+            <span className="mt-1 block font-normal italic tracking-[-0.055em] text-[var(--highlight)]">
+              Keep every moment.
+            </span>
+          </h1>
+
+          <p className="mx-auto mt-6 max-w-xl text-base leading-7 text-white/75 sm:text-lg sm:leading-8">
+            Start free, and upgrade only for the events that need more room or
+            more control.
           </p>
 
-          <div className="mx-auto mt-8 max-w-xl rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-5 py-4 text-sm text-foreground">
-            <span className="font-semibold">✅ Money-back guarantee.</span>{" "}
-            If you end up not using it for your event, for whatever reason,
-            you&apos;ll get your money back according to our fair refund
-            policy.
-          </div>
+          <p className="mx-auto mt-6 inline-flex max-w-xl items-start gap-2 text-left text-sm leading-6 text-white/75">
+            <ShieldCheck
+              aria-hidden="true"
+              className="mt-0.5 size-4 shrink-0 text-[var(--highlight)]"
+            />
+            <span>
+              <span className="font-semibold text-white">Money-back guarantee.</span>{" "}
+              If you end up not using it for your event, you&apos;ll get your
+              money back under our fair refund policy.
+            </span>
+          </p>
         </section>
 
-        <section className="mx-auto max-w-7xl px-4 pb-24 sm:px-6 lg:px-8 lg:pb-32">
-          <div className="grid gap-6 lg:grid-cols-3">
+        {/* ─── PLANS ─── */}
+        <section className="mx-auto max-w-6xl px-5 pb-24 sm:px-8 lg:pb-32">
+          <div className="grid gap-5 lg:grid-cols-3 lg:items-stretch">
             {plans.map((plan) => (
               <div
                 key={plan.name}
-                className="relative rounded-[2rem] border border-border bg-card p-7 shadow-sm sm:p-8"
+                className={cn(
+                  "relative flex flex-col rounded-[2rem] border p-7 sm:p-8",
+                  plan.featured
+                    ? "border-white/10 bg-brand-surface text-white"
+                    : "border-border bg-card text-card-foreground"
+                )}
               >
                 {plan.featured && (
-                  <div className="absolute -top-3 right-7 rounded-full bg-primary px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.15em] text-primary-foreground">
-                    🔥 Most popular
+                  <div className="absolute right-7 top-0 -translate-y-1/2 rounded-full bg-[var(--highlight)] px-3 py-1 text-[11px] font-bold text-[var(--highlight-foreground)]">
+                    Most popular
                   </div>
                 )}
 
-                <div className="flex items-center justify-between gap-3">
-                  <h2 className="text-xl font-semibold text-foreground">
-                    {plan.name}
-                  </h2>
-                </div>
+                <h2 className="text-lg font-semibold tracking-[-0.02em]">
+                  {plan.name}
+                </h2>
 
-                <div className="mt-6 text-5xl font-semibold tracking-tight text-foreground">
-                  {plan.price}
+                <div className="mt-5 flex items-baseline gap-2">
+                  <span className="text-6xl font-semibold leading-none tracking-[-0.06em]">
+                    {plan.price}
+                  </span>
                 </div>
-                <div className="mt-2 text-xs text-muted-foreground">
+                <div
+                  className={cn(
+                    "mt-2 text-xs",
+                    plan.featured ? "text-white/60" : "text-muted-foreground"
+                  )}
+                >
                   {plan.billingNote}
                 </div>
 
-                <p className="mt-4 min-h-12 text-sm leading-6 text-muted-foreground">
+                <p
+                  className={cn(
+                    "mt-5 min-h-12 text-sm leading-6",
+                    plan.featured ? "text-white/75" : "text-muted-foreground"
+                  )}
+                >
                   {plan.description}
                 </p>
 
-                <ul className="mt-6 space-y-3 text-sm text-foreground/85">
+                <ul className="mt-6 flex-1 space-y-3 text-sm">
                   {plan.features.map((feature) => (
-                    <li key={feature} className="flex gap-2">
-                      <span className="text-emerald-600">✓</span>
-                      <span>{feature}</span>
+                    <li key={feature} className="flex items-start gap-2.5">
+                      <Check
+                        aria-hidden="true"
+                        className={cn(
+                          "mt-0.5 size-4 shrink-0",
+                          plan.featured
+                            ? "text-[var(--highlight)]"
+                            : "text-primary dark:text-[var(--highlight)]"
+                        )}
+                      />
+                      <span className={plan.featured ? "text-white/85" : "text-foreground/85"}>
+                        {feature}
+                      </span>
                     </li>
                   ))}
                 </ul>
 
-                <Link href="/dashboard" className="mt-8 block">
-                  <Button
-                    className={`w-full rounded-full ${
-                      plan.featured
-                        ? "bg-primary text-primary-foreground hover:bg-[var(--primary-hover)]"
-                        : ""
-                    }`}
-                    variant={plan.featured ? "default" : "outline"}
-                  >
-                    {plan.name === "Free"
-                      ? "Start free"
-                      : `Choose ${plan.name}`}
-                  </Button>
+                <Link
+                  href="/dashboard"
+                  className={cn(
+                    "group mt-8 inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-6 text-sm font-bold transition-colors",
+                    plan.featured
+                      ? "bg-[var(--highlight)] text-[var(--highlight-foreground)] hover:bg-[var(--highlight-hover)]"
+                      : "border border-border bg-background text-foreground hover:bg-muted"
+                  )}
+                >
+                  {plan.name === "Free" ? "Start free" : `Choose ${plan.name}`}
+                  <ArrowRight
+                    aria-hidden="true"
+                    className="size-4 transition-transform group-hover:translate-x-1"
+                  />
                 </Link>
               </div>
             ))}
           </div>
         </section>
 
+        {/* ─── FAQ ─── */}
         <FaqSplit
           heading="Frequently asked questions"
           note="Still have a question about pricing? Reach out through the chat bubble in the corner."
           faqs={faqs}
         />
 
-        <section className="px-4 pb-20 sm:px-6 lg:px-8 lg:pb-28">
-          <div className="mx-auto max-w-7xl rounded-[2.5rem] bg-brand-deep-navy px-6 py-14 text-center text-brand-off-white sm:px-10 sm:py-20">
-            <h2 className="text-4xl font-semibold tracking-[-0.05em] sm:text-5xl">
-              Your next event deserves every perspective.
+        {/* ─── CTA BANNER ─── */}
+        <section
+          className="bg-brand-surface px-6 py-20 text-white sm:px-12 sm:py-28 lg:px-24"
+          aria-label="Create your event"
+        >
+          <div className="mx-auto max-w-4xl text-center">
+            <h2 className="text-[clamp(2rem,5vw+0.5rem,4.5rem)] font-black leading-[0.95] tracking-[-0.04em] text-white">
+              Your next event deserves{" "}
+              <span className="text-[var(--highlight)]">every perspective.</span>
             </h2>
-            <p className="mx-auto mt-5 max-w-xl text-sm leading-7 text-brand-off-white/55 sm:text-base">
+            <p className="mx-auto mt-5 max-w-lg text-base leading-7 text-[var(--brand-surface-muted)]">
               Create your gallery, share the QR code, and let the memories come
               to you.
             </p>
-            <Link href="/dashboard" className="mt-8 inline-block">
-              <Button
-                size="lg"
-                className="rounded-full bg-primary px-7 text-primary-foreground hover:bg-[var(--primary-hover)]"
+            <div className="mt-10 flex justify-center">
+              <Link
+                href="/dashboard"
+                className="group inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[var(--highlight)] px-8 text-sm font-bold text-[var(--highlight-foreground)] shadow-lg transition-transform hover:scale-105 hover:bg-[var(--highlight-hover)]"
               >
                 Create your event
-                <span className="ml-2">↗</span>
-              </Button>
-            </Link>
+                <ArrowRight
+                  aria-hidden="true"
+                  className="size-4 transition-transform group-hover:translate-x-1"
+                />
+              </Link>
+            </div>
           </div>
         </section>
       </main>
