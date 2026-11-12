@@ -12,30 +12,39 @@ export const metadata: Metadata = {
 
 export default function GuidesPage() {
   return (
-    <div className="guide-page-shell min-h-screen overflow-hidden text-foreground">
-      <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden opacity-60">
-        <div className="absolute -left-48 -top-48 h-[34rem] w-[34rem] rounded-full bg-primary/10 blur-3xl" />
-        <div className="absolute -right-48 top-40 h-[34rem] w-[34rem] rounded-full bg-brand-ivory-white blur-3xl" />
-      </div>
-
+    <div className="landing-shell min-h-screen overflow-x-clip bg-background text-foreground">
       <PublicHeader />
 
       <main>
-        <section className="mx-auto max-w-4xl px-4 pb-14 pt-20 text-center sm:px-6 sm:pt-28 lg:px-8">
-          <div className="text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground">
+        <section
+          aria-labelledby="guides-title"
+          className="mx-auto flex max-w-4xl flex-col items-center px-5 pb-12 pt-14 text-center sm:px-8 sm:pt-20"
+        >
+          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-border bg-muted/50 px-3 py-1.5 text-[10px] font-semibold tracking-[0.08em] text-foreground sm:text-[11px]">
+            <span aria-hidden="true" className="relative flex size-2.5">
+              <span className="absolute inline-flex size-full animate-ping rounded-full bg-[var(--highlight)] opacity-75" />
+              <span className="relative inline-flex size-2.5 rounded-full bg-[var(--highlight)]" />
+            </span>
             Guides
           </div>
-          <h1 className="mx-auto mt-5 max-w-3xl text-5xl leading-[0.98] sm:text-6xl">
+
+          <h1
+            id="guides-title"
+            className="text-[clamp(2.75rem,6.2vw,4.5rem)] font-semibold leading-[0.97] tracking-[-0.065em]"
+          >
             Get more out of
-            <span className="block text-muted-foreground">every event.</span>
+            <span className="mt-1 block font-normal italic tracking-[-0.055em] text-primary dark:text-[var(--highlight)]">
+              every event.
+            </span>
           </h1>
-          <p className="mx-auto mt-6 max-w-xl text-base leading-7 text-muted-foreground sm:text-lg">
+
+          <p className="mt-6 max-w-xl text-base leading-7 text-muted-foreground sm:text-lg sm:leading-8">
             Short, practical guides for setting up moderation, QR cards, POV
             mode, privacy, and upload timelines.
           </p>
         </section>
 
-        <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
+        <section className="mx-auto max-w-6xl px-5 pb-24 sm:px-8 lg:pb-32">
           <GuidesGrid guides={guides} />
         </section>
       </main>

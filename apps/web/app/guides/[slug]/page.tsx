@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Button } from "@/components/ui/button";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { GuideArticleLayout } from "@/components/guide-article-layout";
 import { GuideComments } from "@/components/guide-comments";
 import { PublicHeader } from "@/components/public-header";
@@ -44,16 +44,20 @@ export default async function GuidePage({ params }: GuidePageProps) {
   const relatedGuides = getRelatedGuides(slug);
 
   return (
-    <div className="guide-page-shell min-h-screen overflow-hidden text-foreground">
+    <div className="landing-shell min-h-screen overflow-x-clip bg-background text-foreground">
       <PublicHeader />
 
       <main>
-        <div className="mx-auto max-w-6xl px-4 pt-10 sm:px-6 sm:pt-16 lg:px-8">
+        <div className="mx-auto max-w-6xl px-5 pt-10 sm:px-8 sm:pt-14">
           <Link
             href="/guides"
-            className="text-sm text-muted-foreground hover:text-foreground"
+            className="group inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-4 py-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
-            ← Back to guides
+            <ArrowLeft
+              aria-hidden="true"
+              className="size-3.5 transition-transform group-hover:-translate-x-0.5"
+            />
+            All guides
           </Link>
         </div>
 
@@ -62,20 +66,28 @@ export default async function GuidePage({ params }: GuidePageProps) {
           <RelatedGuides guides={relatedGuides} />
         </GuideArticleLayout>
 
-        <section className="px-4 pb-24 sm:px-6 lg:px-8 lg:pb-32">
-          <div className="mx-auto max-w-6xl overflow-hidden rounded-[2.5rem] bg-brand-deep-navy px-6 py-12 text-center text-brand-off-white sm:px-10 sm:py-16">
-            <h2 className="text-3xl leading-tight sm:text-4xl">
-              Ready to try it on your event?
+        {/* ─── CTA BANNER ─── */}
+        <section
+          className="bg-brand-surface px-6 py-20 text-white sm:px-12 sm:py-24 lg:px-24"
+          aria-label="Create your event"
+        >
+          <div className="mx-auto max-w-4xl text-center">
+            <h2 className="text-[clamp(2rem,5vw+0.5rem,4rem)] font-black leading-[0.95] tracking-[-0.04em] text-white">
+              Ready to try it{" "}
+              <span className="text-[var(--highlight)]">on your event?</span>
             </h2>
-            <Link href="/dashboard" className="mt-6 inline-block">
-              <Button
-                size="lg"
-                className="rounded-full bg-primary px-7 text-primary-foreground hover:bg-[var(--primary-hover)]"
+            <div className="mt-10 flex justify-center">
+              <Link
+                href="/dashboard"
+                className="group inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[var(--highlight)] px-8 text-sm font-bold text-[var(--highlight-foreground)] shadow-lg transition-transform hover:scale-105 hover:bg-[var(--highlight-hover)]"
               >
                 Create your event
-                <span className="ml-2">↗</span>
-              </Button>
-            </Link>
+                <ArrowRight
+                  aria-hidden="true"
+                  className="size-4 transition-transform group-hover:translate-x-1"
+                />
+              </Link>
+            </div>
           </div>
         </section>
       </main>

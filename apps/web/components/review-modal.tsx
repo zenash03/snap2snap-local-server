@@ -1,20 +1,24 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Star } from "lucide-react";
+import { Check, ImagePlus, Star } from "lucide-react";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { apiFetch, reportApiError } from "@/lib/api";
+import { cn } from "@/lib/utils";
 
 const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
 
 type UploadUrlResponse = { uploadUrl: string; key: string };
+
+const labelClass = "px-1 text-xs font-semibold text-foreground";
+const fieldClass =
+  "w-full rounded-2xl border border-border bg-background px-4 text-sm text-foreground outline-none transition placeholder:text-muted-foreground/70 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25";
 
 export function ReviewModal({
   onSubmitted,
@@ -83,11 +87,12 @@ export function ReviewModal({
           }
         );
 
-        await fetch(uploadTarget.uploadUrl, {
+        const uploadRes = await fetch(uploadTarget.uploadUrl, {
           method: "PUT",
           headers: { "Content-Type": photoFile.type },
           body: photoFile,
         });
+        if (!uploadRes.ok) throw new Error("Photo upload failed");
 
         photoKey = uploadTarget.key;
       }
@@ -115,55 +120,65 @@ export function ReviewModal({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <Button
-        size="lg"
-        variant="outline"
-        className="rounded-full border-primary text-primary hover:bg-primary/10"
+      <button
+        type="button"
         onClick={() => setOpen(true)}
+        className="group inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[var(--highlight)] px-6 text-sm font-bold text-[var(--highlight-foreground)] transition-colors hover:bg-[var(--highlight-hover)]"
       >
-        Submit a review
-      </Button>
+        <Star aria-hidden="true" className="size-4" />
+        Share your story
+      </button>
 
-      <DialogContent className="max-w-lg gap-6 rounded-2xl p-6 sm:p-8">
+      <DialogContent className="max-h-[92vh] max-w-lg gap-0 overflow-y-auto rounded-[2rem] p-6 sm:p-8">
         {submitted ? (
-          <div className="py-6 text-center">
-            <DialogHeader>
-              <DialogTitle className="text-xl">Thank you! 💗</DialogTitle>
+          <div className="flex flex-col items-center py-6 text-center">
+            <span className="flex size-14 items-center justify-center rounded-full bg-[var(--highlight)] text-[var(--highlight-foreground)]">
+              <Check aria-hidden="true" className="size-7" />
+            </span>
+            <DialogHeader className="mt-5">
+              <DialogTitle className="text-2xl font-semibold tracking-[-0.04em]">
+                Thank you!
+              </DialogTitle>
+              <DialogDescription className="mt-2 text-sm leading-6">
+                Your review will appear on the Wall of Love once it&apos;s been
+                reviewed.
+              </DialogDescription>
             </DialogHeader>
-            <p className="mt-3 text-sm leading-6 text-muted-foreground">
-              Your review will appear on the Wall of Love once it&apos;s been
-              reviewed.
-            </p>
-            <Button
-              className="mt-6 rounded-full bg-primary text-primary-foreground hover:bg-[var(--primary-hover)]"
+            <button
+              type="button"
               onClick={() => handleOpenChange(false)}
+              className="mt-7 inline-flex min-h-12 items-center justify-center rounded-full bg-[var(--highlight)] px-8 text-sm font-bold text-[var(--highlight-foreground)] transition-colors hover:bg-[var(--highlight-hover)]"
             >
               Close
-            </Button>
+            </button>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-5">
             <DialogHeader>
-              <DialogTitle className="text-xl">Submit a review</DialogTitle>
+              <DialogTitle className="text-2xl font-semibold tracking-[-0.04em]">
+                Share your story
+              </DialogTitle>
+              <DialogDescription className="text-sm leading-6">
+                Tell other hosts how Snap2Snap worked at your event.
+              </DialogDescription>
             </DialogHeader>
 
-            <div>
-              <label className="text-xs font-bold uppercase tracking-[0.1em] text-muted-foreground">
+            <div className="space-y-1.5">
+              <label htmlFor="review-name" className={labelClass}>
                 Your name
               </label>
-              <Input
+              <input
+                id="review-name"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                className="mt-2 h-11 rounded-xl px-4 text-sm"
+                className={cn(fieldClass, "h-12")}
                 required
               />
             </div>
 
-            <div>
-              <label className="text-xs font-bold uppercase tracking-[0.1em] text-muted-foreground">
-                Rating
-              </label>
-              <div className="mt-2 flex gap-1">
+            <div className="space-y-1.5">
+              <span className={labelClass}>Rating</span>
+              <div className="flex gap-1" onMouseLeave={() => setHoverRating(0)}>
                 {Array.from({ length: 5 }).map((_, index) => {
                   const value = index + 1;
                   const filled = value <= (hoverRating || rating);
@@ -174,16 +189,17 @@ export function ReviewModal({
                       type="button"
                       onClick={() => setRating(value)}
                       onMouseEnter={() => setHoverRating(value)}
-                      onMouseLeave={() => setHoverRating(0)}
                       aria-label={`${value} star${value === 1 ? "" : "s"}`}
+                      aria-pressed={value === rating}
                       className="p-0.5"
                     >
                       <Star
-                        className={`h-7 w-7 transition ${
+                        className={cn(
+                          "size-8 transition",
                           filled
-                            ? "fill-primary text-primary"
+                            ? "fill-[var(--highlight)] text-[var(--highlight)]"
                             : "fill-transparent text-border"
-                        }`}
+                        )}
                         strokeWidth={1.5}
                       />
                     </button>
@@ -192,75 +208,72 @@ export function ReviewModal({
               </div>
             </div>
 
-            <div>
-              <label className="text-xs font-bold uppercase tracking-[0.1em] text-muted-foreground">
+            <div className="space-y-1.5">
+              <label htmlFor="review-experience" className={labelClass}>
                 Tell us about your experience
               </label>
               <textarea
+                id="review-experience"
                 value={experience}
                 onChange={(event) => setExperience(event.target.value)}
-                placeholder="What did you like using our product? What made your experience great?"
+                placeholder="What did you like? What made your event better?"
                 rows={4}
-                className="mt-2 w-full resize-y rounded-xl border border-border bg-background px-4 py-3 text-sm leading-6 outline-none transition focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
+                className={cn(fieldClass, "resize-y py-3 leading-6")}
                 required
               />
             </div>
 
-            <div>
-              <label className="text-xs font-bold uppercase tracking-[0.1em] text-muted-foreground">
-                Photo from your event
-              </label>
-              <div className="mt-2">
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  className="hidden"
-                  onChange={(event) =>
-                    setPhotoFile(event.target.files?.[0] ?? null)
-                  }
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="rounded-xl border-border"
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  {photoFile ? photoFile.name : "Upload photo"}
-                </Button>
-              </div>
-              <p className="mt-2 text-xs leading-5 text-muted-foreground">
-                Share a photo of Snap2Snap in action during your event.
-                Identifying information will be censored.
+            <div className="space-y-1.5">
+              <span className={labelClass}>Photo from your event (optional)</span>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="hidden"
+                onChange={(event) => setPhotoFile(event.target.files?.[0] ?? null)}
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-background px-4 text-sm text-muted-foreground transition-colors hover:border-primary hover:text-foreground"
+              >
+                <ImagePlus aria-hidden="true" className="size-5 shrink-0" />
+                <span className="truncate">
+                  {photoFile ? photoFile.name : "Upload a photo"}
+                </span>
+              </button>
+              <p className="px-1 text-xs leading-5 text-muted-foreground">
+                Share a photo of Snap2Snap in action. Identifying information
+                will be censored.
               </p>
             </div>
 
-            <div>
-              <label className="text-xs font-bold uppercase tracking-[0.1em] text-muted-foreground">
-                Your email
+            <div className="space-y-1.5">
+              <label htmlFor="review-email" className={labelClass}>
+                Your email (optional)
               </label>
-              <Input
+              <input
+                id="review-email"
                 type="email"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
-                placeholder="Optional"
-                className="mt-2 h-11 rounded-xl px-4 text-sm"
+                placeholder="you@example.com"
+                className={cn(fieldClass, "h-12")}
               />
-              <p className="mt-2 text-xs leading-5 text-muted-foreground">
-                Your email won&apos;t be shared. It&apos;s only for us to
-                verify you as a customer.
+              <p className="px-1 text-xs leading-5 text-muted-foreground">
+                Never shared. Only used to verify you as a customer.
               </p>
             </div>
 
             {error && <p className="text-sm text-destructive">{error}</p>}
 
-            <Button
+            <button
               type="submit"
               disabled={submitting}
-              className="w-full rounded-xl bg-primary py-6 text-base text-primary-foreground hover:bg-[var(--primary-hover)]"
+              className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-[var(--highlight)] px-6 text-sm font-bold text-[var(--highlight-foreground)] transition-colors hover:bg-[var(--highlight-hover)] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {submitting ? "Submitting…" : "Submit Review"}
-            </Button>
+              {submitting ? "Submitting…" : "Submit review"}
+            </button>
           </form>
         )}
       </DialogContent>

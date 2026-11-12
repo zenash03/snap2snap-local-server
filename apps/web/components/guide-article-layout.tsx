@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { Guide } from "@/lib/guides-data";
 import { cn } from "@/lib/utils";
 
@@ -13,8 +13,6 @@ const COMMENTS_SECTION_ID = "guide-comments";
 
 export function GuideArticleLayout({ guide, children }: GuideArticleLayoutProps) {
   const [activeId, setActiveId] = useState(guide.sections[0]?.id ?? "");
-  const articleEndRef = useRef<HTMLDivElement>(null);
-  const hasAutoScrolledRef = useRef(false);
 
   const tocItems = [
     ...guide.sections.map((section) => ({
@@ -24,15 +22,14 @@ export function GuideArticleLayout({ guide, children }: GuideArticleLayoutProps)
     { id: COMMENTS_SECTION_ID, title: "Comments" },
   ];
 
+  // Highlight the section currently in view (comments included)
   useEffect(() => {
-    const sectionIds = guide.sections.map((section) => section.id);
-    const elements = sectionIds
+    const ids = [...guide.sections.map((section) => section.id), COMMENTS_SECTION_ID];
+    const elements = ids
       .map((id) => document.getElementById(id))
       .filter((element): element is HTMLElement => element !== null);
 
-    if (elements.length === 0) {
-      return;
-    }
+    if (elements.length === 0) return;
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -47,39 +44,9 @@ export function GuideArticleLayout({ guide, children }: GuideArticleLayoutProps)
       { rootMargin: "-20% 0px -55% 0px", threshold: [0, 0.25, 0.5, 1] }
     );
 
-    for (const element of elements) {
-      observer.observe(element);
-    }
-
+    for (const element of elements) observer.observe(element);
     return () => observer.disconnect();
   }, [guide.sections]);
-
-  useEffect(() => {
-    const sentinel = articleEndRef.current;
-    if (!sentinel) {
-      return;
-    }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (!entries[0]?.isIntersecting || hasAutoScrolledRef.current) {
-          return;
-        }
-
-        hasAutoScrolledRef.current = true;
-        setActiveId(COMMENTS_SECTION_ID);
-
-        const commentsSection = document.getElementById(COMMENTS_SECTION_ID);
-        if (commentsSection) {
-          commentsSection.scrollIntoView({ behavior: "smooth", block: "start" });
-        }
-      },
-      { threshold: 0.6 }
-    );
-
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, []);
 
   function scrollToSection(id: string) {
     const element = document.getElementById(id);
@@ -90,63 +57,64 @@ export function GuideArticleLayout({ guide, children }: GuideArticleLayoutProps)
   }
 
   return (
-    <section className="mx-auto max-w-6xl px-4 pb-10 pt-10 sm:px-6 sm:pt-16 lg:px-8">
-      <div className="text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground">
-        {guide.category} · {guide.readTime}
-      </div>
+    <article className="mx-auto max-w-6xl px-5 pb-16 pt-6 sm:px-8 sm:pt-10">
+      {/* ─── Header ─── */}
+      <header className="max-w-3xl">
+        <div className="flex items-center gap-3 text-xs">
+          <span className="rounded-full bg-muted px-3 py-1 font-medium text-foreground">
+            {guide.category}
+          </span>
+          <span className="text-muted-foreground">{guide.readTime}</span>
+        </div>
 
-      <h1 className="mt-4 max-w-3xl text-4xl leading-tight sm:text-5xl">
-        {guide.title}
-      </h1>
+        <h1 className="mt-5 text-4xl font-semibold leading-[1.02] tracking-[-0.055em] sm:text-5xl lg:text-6xl">
+          {guide.title}
+        </h1>
 
-      <p className="mt-4 max-w-2xl text-sm leading-7 text-muted-foreground sm:text-base">
-        {guide.excerpt}
-      </p>
+        <p className="mt-5 max-w-2xl text-base leading-7 text-muted-foreground sm:text-lg sm:leading-8">
+          {guide.excerpt}
+        </p>
+      </header>
 
-      <div className="mt-12 grid gap-10 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-14">
+      {/* ─── Body ─── */}
+      <div className="mt-12 grid gap-10 border-t border-border pt-10 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-16">
         <aside className="hidden lg:block">
-          <nav
-            aria-label="Table of contents"
-            className="sticky top-24 space-y-4"
-          >
-            <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
-              <span className="inline-block h-2 w-2 rounded-sm bg-primary" />
-              Table of contents
-            </p>
+          <nav aria-label="Table of contents" className="sticky top-28 space-y-4">
+            <p className="text-xs font-semibold text-muted-foreground">On this page</p>
 
-            <ul className="space-y-2 border-l border-border pl-4">
-              {tocItems.map((item) => (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    onClick={() => scrollToSection(item.id)}
-                    className={cn(
-                      "block w-full text-left text-sm leading-snug transition-colors",
-                      activeId === item.id
-                        ? "font-semibold text-foreground"
-                        : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    {item.title}
-                  </button>
-                </li>
-              ))}
+            <ul className="space-y-1 border-l border-border">
+              {tocItems.map((item) => {
+                const active = activeId === item.id;
+                return (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      onClick={() => scrollToSection(item.id)}
+                      aria-current={active ? "true" : undefined}
+                      className={cn(
+                        "-ml-px block w-full border-l-2 py-1.5 pl-4 text-left text-sm leading-snug transition-colors",
+                        active
+                          ? "border-[var(--highlight)] font-semibold text-foreground"
+                          : "border-transparent text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      {item.title}
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           </nav>
         </aside>
 
-        <div>
-          <div className="space-y-10">
+        <div className="min-w-0 max-w-2xl">
+          <div className="space-y-12">
             {guide.sections.map((section) => (
-              <section
-                key={section.id}
-                id={section.id}
-                className="scroll-mt-28"
-              >
-                <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
+              <section key={section.id} id={section.id} className="scroll-mt-28">
+                <h2 className="text-2xl font-semibold tracking-[-0.04em] sm:text-3xl">
                   {section.title}
                 </h2>
-                <div className="mt-4 space-y-4 text-sm leading-7 text-foreground/85 sm:text-base">
+                <div className="mt-4 space-y-5 text-base leading-8 text-foreground/80">
                   {section.paragraphs.map((paragraph, index) => (
                     <p key={index}>{paragraph}</p>
                   ))}
@@ -155,11 +123,9 @@ export function GuideArticleLayout({ guide, children }: GuideArticleLayoutProps)
             ))}
           </div>
 
-          <div ref={articleEndRef} className="h-px w-full" aria-hidden="true" />
-
           {children}
         </div>
       </div>
-    </section>
+    </article>
   );
 }
