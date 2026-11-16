@@ -1,7 +1,6 @@
 ﻿"use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useParams } from "next/navigation";
 import Link from "next/link";
 import {
   CheckCircle2,
@@ -30,6 +29,9 @@ import { cn } from "@/lib/utils";
 import { LazyGalleryPhoto, GalleryViewPhoto, LazyVideo } from "@/components/lazy-media";
 import { eventHasPaidPlan, type EventPlan, type PaymentStatus } from "@/lib/plans";
 import { enqueueDownloads } from "@/lib/download-queue";
+import { useEventRoute } from "@/components/organizer/event-route-context";
+import { EventMediaSkeleton } from "@/components/organizer/organizer-loading-skeletons";
+import { Skeleton } from "@/components/ui/skeleton";
 
 type EventRecord = {
   id: string;
@@ -69,13 +71,12 @@ function mediaFilename(item: Media) {
 }
 
 export default function EventMediaPage() {
-  const params = useParams();
-  const slug = params?.slug as string;
   const baseWebUrl = useBaseWebUrl();
+  const { slug, event: routeEvent, eventReady } = useEventRoute();
+  const event = routeEvent as EventRecord | null;
 
-  const [event, setEvent] = useState<EventRecord | null>(null);
   const [media, setMedia] = useState<Media[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [mediaLoading, setMediaLoading] = useState(true);
   const [tab, setTab] = useState<MediaTab>("published");
   const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
 
@@ -83,23 +84,28 @@ export default function EventMediaPage() {
   const [lightboxIndex, setLightboxIndex] = useState(0);
 
   useEffect(() => {
+    if (!eventReady || !slug) return;
+
+    let cancelled = false;
+    setMediaLoading(true);
+
     const load = async () => {
       try {
-        const events = (await apiFetch("/events")) as EventRecord[];
-        const found = events.find((e) => e.slug === slug) ?? null;
-        setEvent(found);
-        if (found) {
-          const list = await apiFetch<Media[]>(`/events/${slug}/media`);
-          setMedia(list);
-        }
+        const list = await apiFetch<Media[]>(`/events/${slug}/media`);
+        if (!cancelled) setMedia(list);
       } catch (err) {
-        reportApiError(err, "Failed to load media");
+        if (!cancelled) reportApiError(err, "Failed to load media");
       } finally {
-        setLoading(false);
+        if (!cancelled) setMediaLoading(false);
       }
     };
-    load();
-  }, [slug]);
+
+    void load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [slug, eventReady]);
 
   const filteredMedia = useMemo(() => {
     let items = media;
@@ -208,10 +214,9 @@ export default function EventMediaPage() {
     }
   };
 
-  if (loading) {
-    return <div className="text-sm text-muted-foreground">Loading photos & videos…</div>;
+  if (!eventReady) {
+    return <EventMediaSkeleton />;
   }
-
   if (!event) {
     return <div className="text-sm text-red-500">Event not found</div>;
   }
@@ -367,7 +372,13 @@ export default function EventMediaPage() {
         </label>
       </div>
 
-      {filteredMedia.length === 0 ? (
+      {mediaLoading ? (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          {Array.from({ length: 10 }).map((_, index) => (
+            <Skeleton key={index} className="aspect-square w-full rounded-xl" />
+          ))}
+        </div>
+      ) : filteredMedia.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border/70 py-16 text-center text-sm text-muted-foreground">
           No {tab === "published" ? "published" : tab === "pending" ? "pending" : "hidden"}{" "}
           media yet.

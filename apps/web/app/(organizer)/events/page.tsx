@@ -4,6 +4,12 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Calendar, Camera, MoreHorizontal } from "lucide-react";
 import { apiFetch, reportApiError } from "@/lib/api";
+import {
+  fetchOrganizerEvents,
+  getOrganizerEventsCache,
+  invalidateOrganizerEventsCache,
+} from "@/lib/organizer-events";
+import { EventsGridSkeleton } from "@/components/organizer/organizer-loading-skeletons";
 import { formatEventDate } from "@/lib/format-date";
 import { NewEventDialog } from "@/components/new-event-dialog";
 import { Button } from "@/components/ui/button";
@@ -26,16 +32,19 @@ type Event = {
 
 export default function EventsPage() {
   const router = useRouter();
-  const [events, setEvents] = useState<Event[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [events, setEvents] = useState<Event[]>(
+    () => getOrganizerEventsCache<Event[]>() ?? []
+  );
+  const [loading, setLoading] = useState(
+    () => !getOrganizerEventsCache<Event[]>()
+  );
   const [newEventOpen, setNewEventOpen] = useState(false);
   const [currentSlug, setCurrentSlug] = useState<string | null>(null);
 
   useEffect(() => {
     const load = async () => {
-      setLoading(true);
       try {
-        const res = (await apiFetch("/events")) as Event[];
+        const res = await fetchOrganizerEvents<Event[]>();
         setEvents(res);
         if (typeof window !== "undefined") {
           setCurrentSlug(localStorage.getItem("eventphoto_current_slug"));
@@ -64,6 +73,7 @@ export default function EventsPage() {
 
     try {
       await apiFetch(`/events/${evt.slug}`, { method: "DELETE" });
+      invalidateOrganizerEventsCache();
       setEvents((prev) => prev.filter((item) => item.id !== evt.id));
       if (currentSlug === evt.slug) {
         setCurrentSlug(null);
@@ -96,7 +106,7 @@ export default function EventsPage() {
       </Button>
 
       {loading ? (
-        <div className="text-sm text-muted-foreground">Loading events…</div>
+        <EventsGridSkeleton />
       ) : events.length === 0 ? (
         <div className="rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">
           No events yet. Create your first event to get started.

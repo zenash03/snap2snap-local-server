@@ -1,34 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
 import Link from "next/link";
 import { GuestLeaderboard } from "@/components/guest-leaderboard";
-import { apiFetch, reportApiError } from "@/lib/api";
+import { useEventRoute } from "@/components/organizer/event-route-context";
+import { EventRankingContentSkeleton } from "@/components/organizer/organizer-loading-skeletons";
 
 export default function EventRankingPage() {
-  const params = useParams();
-  const slug = params?.slug as string;
-  const [votingEnabled, setVotingEnabled] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    if (!slug) return;
-    let cancelled = false;
-    void apiFetch<{ slug: string; votingEnabled?: boolean }[]>("/events")
-      .then((events) => {
-        if (cancelled) return;
-        const found = events.find((event) => event.slug === slug);
-        setVotingEnabled(Boolean(found?.votingEnabled));
-      })
-      .catch((error) => {
-        if (cancelled) return;
-        reportApiError(error, "Could not load ranking settings");
-        setVotingEnabled(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [slug]);
+  const { slug, event, eventReady } = useEventRoute();
+  const votingEnabled = eventReady ? Boolean(event?.votingEnabled) : null;
 
   return (
     <div className="space-y-4">
@@ -39,7 +18,7 @@ export default function EventRankingPage() {
         </p>
       </div>
       {votingEnabled === null ? (
-        <p className="text-sm text-muted-foreground">Loading ranking…</p>
+        <EventRankingContentSkeleton />
       ) : votingEnabled ? (
         <GuestLeaderboard slug={slug} apiBase="events" />
       ) : (

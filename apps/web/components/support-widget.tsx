@@ -34,12 +34,21 @@ export function SupportWidget() {
 
   if (pathname.startsWith("/admin")) return null;
 
+  const clearOfBottomNav = pathname === "/login" || pathname.startsWith("/auth/");
+
   const results = quickAnswers.filter((item) =>
     item.question.toLowerCase().includes(query.toLowerCase())
   );
 
   return (
-    <div className="fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom))] right-3 z-50 md:bottom-5 md:right-5">
+    <div
+      className={cn(
+        "fixed right-3 z-50 md:right-5 md:bottom-5",
+        clearOfBottomNav
+          ? "bottom-[max(1rem,env(safe-area-inset-bottom))]"
+          : "bottom-[calc(5.75rem+env(safe-area-inset-bottom))]"
+      )}
+    >
       <div
         className={cn(
           "absolute right-0 bottom-16 w-[calc(100vw-2.5rem)] max-w-sm origin-bottom-right overflow-hidden rounded-[1.5rem] border border-border bg-card shadow-2xl transition-[opacity,transform] duration-300 ease-out",

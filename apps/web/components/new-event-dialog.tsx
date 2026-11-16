@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { apiFetch, reportApiError, showErrorAlert } from "@/lib/api";
+import { invalidateOrganizerEventsCache } from "@/lib/organizer-events";
 import { EVENT_CATEGORIES, type EventCategory } from "@/lib/event-categories";
 import { cn } from "@/lib/utils";
 import { EVENT_PLANS, eventPlanSettingsPath, type EventPlan } from "@/lib/plans";
@@ -60,6 +61,7 @@ export function NewEventDialog({ open, onOpenChange }: NewEventDialogProps) {
       });
 
       const event = created as { slug: string };
+      invalidateOrganizerEventsCache();
 
       onOpenChange(false);
       resetForm();

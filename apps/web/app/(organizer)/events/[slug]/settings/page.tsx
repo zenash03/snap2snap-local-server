@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState, FormEvent } from "react";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useLayoutEffect, useState, FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   apiFetch,
@@ -32,6 +32,15 @@ import {
 import { eventPageUrl, winnerAnnouncement } from "@/lib/share-links";
 import { ShareSheet } from "@/components/share-sheet";
 import { useBaseWebUrl } from "@/lib/use-base-web-url";
+import { useEventRoute } from "@/components/organizer/event-route-context";
+import {
+  EventSettingsFormSkeleton,
+  EventSettingsSkeleton,
+} from "@/components/organizer/organizer-loading-skeletons";
+import {
+  fetchOrganizerEvents,
+  invalidateOrganizerEventsCache,
+} from "@/lib/organizer-events";
 
 type EventFeatures = {
   moderation: boolean;
@@ -112,15 +121,14 @@ const TABS = [
 type TabId = (typeof TABS)[number]["id"];
 
 export default function EventSettingsPage() {
-  const params = useParams();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const slug = params?.slug as string;
+  const { slug, event: routeEvent, eventReady, setEvent } = useEventRoute();
+  const event = routeEvent as EventRecord | null;
 
   const initialTab = (searchParams.get("tab") as TabId) || "general";
   const [tab, setTab] = useState<TabId>(initialTab);
-  const [event, setEvent] = useState<EventRecord | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [formsHydrated, setFormsHydrated] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formDescription, setFormDescription] = useState("");
   const [formHashtag, setFormHashtag] = useState("");
@@ -197,9 +205,12 @@ export default function EventSettingsPage() {
             paymentStatus: PaymentStatus;
           };
           if (status.paymentStatus === "paid") {
-            const events = (await apiFetch("/events")) as EventRecord[];
+            const events = await fetchOrganizerEvents<EventRecord[]>({
+              force: true,
+            });
             const found = events.find((e) => e.slug === slug) ?? null;
             if (!cancelled && found) {
+              invalidateOrganizerEventsCache();
               setEvent(found);
               setFormProtected(found.protected);
               setFormPrimaryColor(found.primaryColor ?? "#ffffff");
@@ -274,53 +285,51 @@ export default function EventSettingsPage() {
     };
   }, [event?.id, event?.paymentStatus, slug, searchParams]);
 
+  useLayoutEffect(() => {
+    if (!eventReady || !event) {
+      setFormsHydrated(false);
+      return;
+    }
+
+    setFormName(event.name);
+    setFormDate(event.eventDate ? event.eventDate.slice(0, 10) : "");
+    setFormCategory(event.category ?? "other");
+    setFormProtected(event.protected);
+    setFormPrimaryColor(event.primaryColor ?? "#ffffff");
+    setFormBackgroundVariant(event.backgroundVariant ?? "dark");
+    setFormPOVEnabled(event.povEnabled ?? false);
+    setFormPovMaxPerGuest(event.povMaxPerGuest ?? 0);
+    setFormPovRevealAt(event.povRevealAt ? event.povRevealAt.slice(0, 10) : "");
+    setFormCoverLayout(event.coverLayout ?? "banner");
+    setFormCoverOverlay(event.coverOverlay ?? "none");
+    setFormSlideshowStyle(event.slideshowStyle ?? "classic");
+    setFormUploadsEnabled(event.uploadsEnabled ?? true);
+    setFormGuestDownloadsEnabled(event.guestDownloadsEnabled ?? true);
+    setFormRequireMediaApproval(event.requireMediaApproval ?? false);
+    setFormDescription(event.description ?? "");
+    setFormHashtag(event.hashtag ?? "");
+    setFormVoting(event.votingEnabled ?? false);
+    setFormVotingDeadline(
+      event.votingDeadline ? event.votingDeadline.slice(0, 16) : ""
+    );
+    setFormShowVotes(event.showVoteCounts ?? true);
+    setFormSelfVote(event.allowSelfVoting ?? false);
+    setFormHideAttribution(event.hideAttribution ?? false);
+    setFormUseFrame(event.useFrame ?? false);
+    setFormFrameKind(event.frameKind === "custom" ? "custom" : "snap2snap");
+    setFormAllowOriginal(event.allowOriginalDownload ?? true);
+    setWinnerNote(event.winnerDisplayName ?? null);
+    if (event.uploadsDeadline) {
+      setFormUploadsDeadline(dateInputValue(event.uploadsDeadline));
+    }
+    setFormsHydrated(true);
+  }, [slug, eventReady, event?.id]);
+
   useEffect(() => {
-    const load = async () => {
-      try {
-        const events = (await apiFetch("/events")) as EventRecord[];
-        const found = events.find((e) => e.slug === slug) ?? null;
-        if (!found) {
-          router.replace("/events");
-          return;
-        }
-        setEvent(found);
-        setFormName(found.name);
-        setFormDate(found.eventDate ? found.eventDate.slice(0, 10) : "");
-        setFormCategory(found.category ?? "other");
-        setFormProtected(found.protected);
-        setFormPrimaryColor(found.primaryColor ?? "#ffffff");
-        setFormBackgroundVariant(found.backgroundVariant ?? "dark");
-        setFormPOVEnabled(found.povEnabled ?? false);
-        setFormPovMaxPerGuest(found.povMaxPerGuest ?? 0);
-        setFormPovRevealAt(found.povRevealAt ? found.povRevealAt.slice(0, 10) : "");
-        setFormCoverLayout(found.coverLayout ?? "banner");
-        setFormCoverOverlay(found.coverOverlay ?? "none");
-        setFormSlideshowStyle(found.slideshowStyle ?? "classic");
-        setFormUploadsEnabled(found.uploadsEnabled ?? true);
-        setFormGuestDownloadsEnabled(found.guestDownloadsEnabled ?? true);
-        setFormRequireMediaApproval(found.requireMediaApproval ?? false);
-        setFormDescription(found.description ?? "");
-        setFormHashtag(found.hashtag ?? "");
-        setFormVoting(found.votingEnabled ?? false);
-        setFormVotingDeadline(found.votingDeadline ? found.votingDeadline.slice(0, 16) : "");
-        setFormShowVotes(found.showVoteCounts ?? true);
-        setFormSelfVote(found.allowSelfVoting ?? false);
-        setFormHideAttribution(found.hideAttribution ?? false);
-        setFormUseFrame(found.useFrame ?? false);
-        setFormFrameKind(found.frameKind === "custom" ? "custom" : "snap2snap");
-        setFormAllowOriginal(found.allowOriginalDownload ?? true);
-        setWinnerNote(found.winnerDisplayName ?? null);
-        if (found.uploadsDeadline) {
-          setFormUploadsDeadline(dateInputValue(found.uploadsDeadline));
-        }
-      } catch (err) {
-        reportApiError(err, "Failed to load event settings");
-      } finally {
-        setLoading(false);
-      }
-    };
-    load();
-  }, [slug, router]);
+    if (eventReady && !event) {
+      router.replace("/events");
+    }
+  }, [event, eventReady, router]);
 
   const handleSaveGeneral = async (e: FormEvent) => {
     e.preventDefault();
@@ -536,8 +545,8 @@ export default function EventSettingsPage() {
     }
   };
 
-  if (loading) {
-    return <div className="text-sm text-muted-foreground">Loading settings…</div>;
+  if (!eventReady) {
+    return <EventSettingsSkeleton />;
   }
 
   if (!event) return null;
@@ -594,7 +603,11 @@ export default function EventSettingsPage() {
         ))}
       </div>
 
-      {tab === "general" && (
+      {!formsHydrated ? (
+        <EventSettingsFormSkeleton />
+      ) : null}
+
+      {formsHydrated && tab === "general" && (
         <Card className="rounded-2xl">
           <CardHeader>
             <CardTitle className="text-base">General</CardTitle>
@@ -761,7 +774,7 @@ export default function EventSettingsPage() {
         </Card>
       )}
 
-      {tab === "plan" && (
+      {formsHydrated && tab === "plan" && (
         <div className="space-y-4">
           {planMessage && (
             <div className="rounded-md border border-green-300 bg-green-50 p-3 text-sm text-green-700 dark:border-green-800 dark:bg-green-950 dark:text-green-200">
@@ -804,7 +817,7 @@ export default function EventSettingsPage() {
         </div>
       )}
 
-      {tab === "appearance" && (
+      {formsHydrated && tab === "appearance" && (
         <Card className="rounded-2xl">
           <CardHeader>
             <CardTitle className="text-base">Appearance</CardTitle>
@@ -918,7 +931,7 @@ export default function EventSettingsPage() {
         </Card>
       )}
 
-      {tab === "appearance" && (
+      {formsHydrated && tab === "appearance" && (
         <Card className="rounded-2xl">
           <CardHeader>
             <CardTitle className="text-base">Photo frame</CardTitle>
@@ -997,7 +1010,7 @@ export default function EventSettingsPage() {
         </Card>
       )}
 
-      {tab === "photo-wall" && (
+      {formsHydrated && tab === "photo-wall" && (
         <Card className="rounded-2xl">
           <CardHeader>
             <CardTitle className="text-base">Photo Wall</CardTitle>
@@ -1119,7 +1132,7 @@ export default function EventSettingsPage() {
         </Card>
       )}
 
-      {tab === "competition" && (
+      {formsHydrated && tab === "competition" && (
         <Card className="rounded-2xl">
           <CardHeader>
             <CardTitle className="text-base">Competition</CardTitle>
@@ -1230,7 +1243,7 @@ export default function EventSettingsPage() {
         </Card>
       )}
 
-      {tab === "moderation" && (
+      {formsHydrated && tab === "moderation" && (
         <Card className="rounded-2xl">
           <CardHeader>
             <CardTitle className="text-base">Moderation</CardTitle>

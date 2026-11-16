@@ -1,7 +1,7 @@
 "use client";
 
 import { ReactNode, useEffect, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { Sidebar } from "@/components/sidebar/organizer-sidebar";
 import { TopBar } from "@/components/topbar/topbar";
 import { getToken, logoutAndRedirectToLogin, saveOrganizer } from "@/lib/auth";
@@ -12,7 +12,6 @@ import { DownloadQueuePanel } from "@/components/download-queue-panel";
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
-  const pathname = usePathname();
   const [allowed, setAllowed] = useState(false);
   const [sessionError, setSessionError] = useState<string | null>(null);
 
@@ -25,11 +24,6 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
       if (!getToken()) {
         logoutAndRedirectToLogin();
-        return;
-      }
-
-      if (pathname === "/onboarding") {
-        if (!cancelled) setAllowed(true);
         return;
       }
 
@@ -59,7 +53,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [router, pathname]);
+  }, [router]);
 
   if (sessionError) {
     return (

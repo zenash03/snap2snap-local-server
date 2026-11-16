@@ -23,7 +23,8 @@ import {
   type OrganizerUser,
 } from "@/lib/auth";
 import { organizerDisplayName } from "@/lib/event-categories";
-import { apiFetch, reportApiError } from "@/lib/api";
+import { reportApiError } from "@/lib/api";
+import { fetchOrganizerEvents } from "@/lib/organizer-events";
 import { cn } from "@/lib/utils";
 
 type EventSummary = {
@@ -138,7 +139,7 @@ export function TopBar() {
 
     const load = async () => {
       try {
-        const data = (await apiFetch("/events")) as EventSummary[];
+        const data = await fetchOrganizerEvents<EventSummary[]>();
         setEvents(data);
       } catch (err) {
         reportApiError(err, "Failed to load events");

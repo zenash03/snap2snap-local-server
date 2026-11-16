@@ -2,7 +2,12 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { apiFetch, reportApiError } from "@/lib/api";
+import { reportApiError } from "@/lib/api";
+import {
+  fetchOrganizerEvents,
+  getOrganizerEventsCache,
+} from "@/lib/organizer-events";
+import { OrganizerBillingSkeleton } from "@/components/organizer/organizer-loading-skeletons";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { eventPlanSettingsPath, type EventPlan, type PaymentStatus } from "@/lib/plans";
 
@@ -15,14 +20,18 @@ type Event = {
 };
 
 export default function SettingsPage() {
-  const [events, setEvents] = useState<Event[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [events, setEvents] = useState<Event[]>(
+    () => getOrganizerEventsCache<Event[]>() ?? []
+  );
+  const [loading, setLoading] = useState(
+    () => !getOrganizerEventsCache<Event[]>()
+  );
 
   useEffect(() => {
     const load = async () => {
       try {
-        const result = await apiFetch("/events");
-        setEvents(result as Event[]);
+        const result = await fetchOrganizerEvents<Event[]>();
+        setEvents(result);
       } catch (err) {
         reportApiError(err, "Failed to load billing settings.");
       } finally {
@@ -34,11 +43,7 @@ export default function SettingsPage() {
   }, []);
 
   if (loading) {
-    return (
-      <div className="text-sm text-muted-foreground">
-        Loading billing settings…
-      </div>
-    );
+    return <OrganizerBillingSkeleton />;
   }
 
   return (

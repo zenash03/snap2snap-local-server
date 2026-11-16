@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Copy, ExternalLink, Download, LayoutTemplate } from "lucide-react";
 import { saveAs } from "file-saver";
@@ -38,6 +38,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useEventRoute } from "@/components/organizer/event-route-context";
+import { EventHomeSkeleton } from "@/components/organizer/organizer-loading-skeletons";
 
 type EventRecord = {
   id: string;
@@ -55,12 +57,9 @@ type EventRecord = {
 };
 
 export default function EventDashboardPage() {
-  const params = useParams();
   const router = useRouter();
-  const slug = params?.slug as string;
+  const { slug, event, eventReady, setEvent } = useEventRoute();
 
-  const [event, setEvent] = useState<EventRecord | null>(null);
-  const [loading, setLoading] = useState(true);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [downloadingQr, setDownloadingQr] = useState(false);
   const [qrDialogOpen, setQrDialogOpen] = useState(false);
@@ -76,30 +75,18 @@ export default function EventDashboardPage() {
     : "";
 
   useEffect(() => {
-    const load = async () => {
-      try {
-        const events = (await apiFetch("/events")) as EventRecord[];
-        const found = events.find((e) => e.slug === slug) ?? null;
-        if (!found) {
-          router.replace("/events");
-          return;
-        }
-        setEvent(found);
-
-        if (
-          shouldShowWelcomeFromOnboarding(slug) ||
-          (!hasSeenWelcome(slug) && found)
-        ) {
-          setWelcomeOpen(true);
-        }
-      } catch (err) {
-        reportApiError(err, "Failed to load event");
-      } finally {
-        setLoading(false);
-      }
-    };
-    load();
-  }, [slug, router]);
+    if (!eventReady) return;
+    if (!event) {
+      router.replace("/events");
+      return;
+    }
+    if (
+      shouldShowWelcomeFromOnboarding(slug) ||
+      (!hasSeenWelcome(slug) && event)
+    ) {
+      setWelcomeOpen(true);
+    }
+  }, [event, eventReady, router, slug]);
 
   const handleCopy = async (url: string) => {
     await navigator.clipboard.writeText(url);
@@ -154,11 +141,12 @@ export default function EventDashboardPage() {
     }
   };
 
-  if (loading) {
-    return <div className="text-sm text-muted-foreground">Loading dashboard…</div>;
+  if (!eventReady) {
+    return <EventHomeSkeleton />;
   }
-
-  if (!event) return null;
+  if (!event) {
+    return null;
+  }
 
   const coverIsFilled = event.coverLayout !== "card";
   const coverOverlayClass =
