@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { CoverUploadField } from "@/components/cover-upload-field";
 import { EventPlanPicker } from "@/components/event-plan-picker";
 import {
+  ORGANIZER_PLANS_UI_ENABLED,
   eventHasPaidPlan,
   eventHasProPlan,
   type EventPlan,
@@ -120,14 +121,25 @@ const TABS = [
 
 type TabId = (typeof TABS)[number]["id"];
 
+const VISIBLE_TABS = ORGANIZER_PLANS_UI_ENABLED
+  ? TABS
+  : TABS.filter((item) => item.id !== "plan");
+
+function settingsTabFromQuery(tab: string | null): TabId {
+  if (tab === "plan" && !ORGANIZER_PLANS_UI_ENABLED) return "general";
+  if (tab && TABS.some((item) => item.id === tab)) return tab as TabId;
+  return "general";
+}
+
 export default function EventSettingsPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { slug, event: routeEvent, eventReady, setEvent } = useEventRoute();
   const event = routeEvent as EventRecord | null;
 
-  const initialTab = (searchParams.get("tab") as TabId) || "general";
-  const [tab, setTab] = useState<TabId>(initialTab);
+  const [tab, setTab] = useState<TabId>(() =>
+    settingsTabFromQuery(searchParams.get("tab"))
+  );
   const [formsHydrated, setFormsHydrated] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formDescription, setFormDescription] = useState("");
@@ -168,9 +180,33 @@ export default function EventSettingsPage() {
   const [planMessage, setPlanMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    const nextTab = searchParams.get("tab") as TabId | null;
-    if (nextTab && TABS.some((item) => item.id === nextTab)) {
-      setTab(nextTab);
+    let cancelled = false;
+
+    void fetchOrganizerEvents<EventRecord[]>({ force: true }).then((events) => {
+      if (cancelled) return;
+      const found = events.find((item) => item.slug === slug) ?? null;
+      if (found) setEvent(found);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [slug, setEvent]);
+
+  useEffect(() => {
+    const rawTab = searchParams.get("tab");
+    const nextTab = settingsTabFromQuery(rawTab);
+    setTab(nextTab);
+    if (
+      rawTab === "plan" &&
+      !ORGANIZER_PLANS_UI_ENABLED &&
+      slug
+    ) {
+      router.replace(`/events/${slug}/settings?tab=general`, { scroll: false });
+    }
+
+    if (!ORGANIZER_PLANS_UI_ENABLED) {
+      return;
     }
 
     const payment = searchParams.get("payment");
@@ -184,7 +220,7 @@ export default function EventSettingsPage() {
     if (payment === "failed") {
       setPlanMessage("Payment failed. You can try checkout again.");
     }
-  }, [searchParams]);
+  }, [searchParams, router, slug]);
 
   useEffect(() => {
     if (searchParams.get("payment") !== "success" || !slug) return;
@@ -292,7 +328,7 @@ export default function EventSettingsPage() {
     }
 
     setFormName(event.name);
-    setFormDate(event.eventDate ? event.eventDate.slice(0, 10) : "");
+    setFormDate(event.eventDate ? dateInputValue(event.eventDate) : "");
     setFormCategory(event.category ?? "other");
     setFormProtected(event.protected);
     setFormPrimaryColor(event.primaryColor ?? "#ffffff");
@@ -319,11 +355,19 @@ export default function EventSettingsPage() {
     setFormFrameKind(event.frameKind === "custom" ? "custom" : "snap2snap");
     setFormAllowOriginal(event.allowOriginalDownload ?? true);
     setWinnerNote(event.winnerDisplayName ?? null);
-    if (event.uploadsDeadline) {
-      setFormUploadsDeadline(dateInputValue(event.uploadsDeadline));
-    }
+    setFormUploadsDeadline(
+      event.uploadsDeadline ? dateInputValue(event.uploadsDeadline) : ""
+    );
     setFormsHydrated(true);
-  }, [slug, eventReady, event?.id]);
+  }, [
+    slug,
+    eventReady,
+    event?.id,
+    event?.eventDate,
+    event?.uploadsDeadline,
+    event?.name,
+    event?.category,
+  ]);
 
   useEffect(() => {
     if (eventReady && !event) {
@@ -369,9 +413,15 @@ export default function EventSettingsPage() {
         body: JSON.stringify(body),
       });
       setEvent((prev) => (prev ? { ...prev, ...updated } : updated));
-      if (updated.uploadsDeadline) {
-        setFormUploadsDeadline(dateInputValue(updated.uploadsDeadline));
-      }
+      invalidateOrganizerEventsCache();
+      setFormDate(
+        updated.eventDate ? dateInputValue(updated.eventDate) : ""
+      );
+      setFormUploadsDeadline(
+        updated.uploadsDeadline
+          ? dateInputValue(updated.uploadsDeadline)
+          : ""
+      );
       setFormPassword("");
       showSuccessToast("Settings saved", "Your general event settings were updated.");
     } catch (err) {
@@ -582,7 +632,7 @@ export default function EventSettingsPage() {
       </div>
 
       <div className="flex flex-wrap gap-2 border-b border-border/60 pb-1">
-        {TABS.map(({ id, label, icon: Icon }) => (
+        {VISIBLE_TABS.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
             type="button"
@@ -741,10 +791,16 @@ export default function EventSettingsPage() {
                 )}
                 {!canPassword && (
                   <p className="text-xs text-muted-foreground">
-                    <Link href={`/events/${slug}/settings?tab=plan`} className="text-primary hover:underline">
-                      Change plan
-                    </Link>{" "}
-                    to enable a gallery password.
+                    {ORGANIZER_PLANS_UI_ENABLED ? (
+                      <>
+                        <Link href={`/events/${slug}/settings?tab=plan`} className="text-primary hover:underline">
+                          Change plan
+                        </Link>{" "}
+                        to enable a gallery password.
+                      </>
+                    ) : (
+                      "Gallery password is not included on this plan."
+                    )}
                   </p>
                 )}
               </div>
@@ -774,7 +830,7 @@ export default function EventSettingsPage() {
         </Card>
       )}
 
-      {formsHydrated && tab === "plan" && (
+      {ORGANIZER_PLANS_UI_ENABLED && formsHydrated && tab === "plan" && (
         <div className="space-y-4">
           {planMessage && (
             <div className="rounded-md border border-green-300 bg-green-50 p-3 text-sm text-green-700 dark:border-green-800 dark:bg-green-950 dark:text-green-200">
@@ -831,11 +887,16 @@ export default function EventSettingsPage() {
                   {!canCustomize && (
                     <>
                       {" "}
-                      Cover photos are not included on this plan.{" "}
-                      <Link href={`/events/${slug}/settings?tab=plan`} className="text-primary hover:underline">
-                        Change plan
-                      </Link>
-                      .
+                      Cover photos are not included on this plan.
+                      {ORGANIZER_PLANS_UI_ENABLED ? (
+                        <>
+                          {" "}
+                          <Link href={`/events/${slug}/settings?tab=plan`} className="text-primary hover:underline">
+                            Change plan
+                          </Link>
+                          .
+                        </>
+                      ) : null}
                     </>
                   )}
                 </p>
@@ -1019,12 +1080,19 @@ export default function EventSettingsPage() {
             <form className="space-y-5" onSubmit={handleSavePhotoWall}>
               {!canPhotoWall && (
                 <p className="text-sm text-muted-foreground">
-                  Live photo wall is off for this plan. An admin can enable it on
-                  the plan, or{" "}
-                  <Link href={`/events/${slug}/settings?tab=plan`} className="text-primary hover:underline">
-                    upgrade this event
-                  </Link>
-                  .
+                  Live photo wall is off for this plan.
+                  {ORGANIZER_PLANS_UI_ENABLED ? (
+                    <>
+                      {" "}
+                      An admin can enable it on the plan, or{" "}
+                      <Link href={`/events/${slug}/settings?tab=plan`} className="text-primary hover:underline">
+                        upgrade this event
+                      </Link>
+                      .
+                    </>
+                  ) : (
+                    " An admin can enable it for this event."
+                  )}
                 </p>
               )}
               <div className="space-y-2">
@@ -1083,11 +1151,16 @@ export default function EventSettingsPage() {
                     {!canPov && (
                       <>
                         {" "}
-                        <Link href={`/events/${slug}/settings?tab=plan`} className="text-primary hover:underline">
-                          Change plan
-                        </Link>
-                        {" "}
-                        to enable POV.
+                        {ORGANIZER_PLANS_UI_ENABLED ? (
+                          <>
+                            <Link href={`/events/${slug}/settings?tab=plan`} className="text-primary hover:underline">
+                              Change plan
+                            </Link>{" "}
+                            to enable POV.
+                          </>
+                        ) : (
+                          "POV is not included on this plan."
+                        )}
                       </>
                     )}
                   </span>

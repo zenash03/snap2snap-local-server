@@ -6,12 +6,12 @@ import { CaretDown, User, SignOut } from "@phosphor-icons/react";
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ThemeToggle } from "../theme-toggle";
+import { OrganizerNotifications } from "./organizer-notifications";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -26,6 +26,7 @@ import { organizerDisplayName } from "@/lib/event-categories";
 import { reportApiError } from "@/lib/api";
 import { fetchOrganizerEvents } from "@/lib/organizer-events";
 import { cn } from "@/lib/utils";
+import { ORGANIZER_PLANS_UI_ENABLED } from "@/lib/plans";
 
 type EventSummary = {
   id: string;
@@ -64,7 +65,9 @@ const PAGE_META: Record<string, { title: string; description: string }> = {
   },
   "/settings": {
     title: "Settings",
-    description: "Billing, plans, and event upgrades",
+    description: ORGANIZER_PLANS_UI_ENABLED
+      ? "Billing, plans, and event upgrades"
+      : "Workspace preferences",
   },
   "/profile": {
     title: "Profile",
@@ -114,11 +117,62 @@ function getPageMeta(pathname: string) {
   };
 }
 
+const PROFILE_MENU_WIDTH =
+  "w-[min(100vw-2rem,22.5rem)] rounded-2xl border-border/80 p-0 shadow-lg";
+
+function ProfileMenuRow({
+  icon: Icon,
+  title,
+  description,
+  destructive = false,
+  onSelect,
+}: {
+  icon: typeof User;
+  title: string;
+  description: string;
+  destructive?: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className={cn(
+        "flex w-full gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-muted/60",
+        destructive && "hover:bg-destructive/10"
+      )}
+      onClick={onSelect}
+    >
+      <span
+        className={cn(
+          "flex size-10 shrink-0 items-center justify-center rounded-full",
+          destructive
+            ? "bg-destructive/15 text-destructive"
+            : "bg-primary/15 text-primary"
+        )}
+      >
+        <Icon className="size-4" weight="duotone" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <p
+          className={cn(
+            "text-sm font-semibold",
+            destructive ? "text-destructive" : "text-foreground"
+          )}
+        >
+          {title}
+        </p>
+        <p className="text-xs text-muted-foreground">{description}</p>
+      </span>
+    </button>
+  );
+}
+
 export function TopBar() {
   const router = useRouter();
   const pathname = usePathname();
   const [organizer, setOrganizer] = useState<OrganizerUser | null>(null);
   const [events, setEvents] = useState<EventSummary[]>([]);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
 
   const pageMeta = useMemo(() => getPageMeta(pathname), [pathname]);
   const eventSlug = extractEventSlug(pathname);
@@ -156,9 +210,14 @@ export function TopBar() {
   };
 
   const handleLogout = () => {
+    setProfileMenuOpen(false);
     logout();
     router.replace("/login");
   };
+
+  const displayName = organizer
+    ? organizerDisplayName(organizer.email, organizer.name)
+    : "Organizer account";
 
   return (
     <header className="sticky top-0 z-20 border-b border-border/60 bg-background/85 px-3 py-3 backdrop-blur-md sm:px-6 sm:py-4 lg:px-8">
@@ -210,8 +269,9 @@ export function TopBar() {
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+          <OrganizerNotifications />
           <ThemeToggle />
-          <DropdownMenu>
+          <DropdownMenu open={profileMenuOpen} onOpenChange={setProfileMenuOpen}>
             <DropdownMenuTrigger
               className="rounded-full outline-none ring-offset-background transition-transform hover:scale-[1.02] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               aria-label="Account menu"
@@ -225,40 +285,44 @@ export function TopBar() {
             <DropdownMenuContent
               align="end"
               sideOffset={10}
-              className="min-w-52 rounded-xl"
+              className={PROFILE_MENU_WIDTH}
             >
-              <DropdownMenuGroup>
-                <DropdownMenuLabel className="font-normal">
-                  <div className="flex flex-col gap-0.5">
-                    <span className="text-xs font-medium text-foreground">
-                      {organizer
-                        ? organizerDisplayName(organizer.email, organizer.name)
-                        : "Organizer account"}
-                    </span>
-                    <span className="text-[11px] text-muted-foreground">
-                      Manage your profile and session
-                    </span>
+              <div className="space-y-3 p-4 pb-2">
+                <h2 className="text-base font-semibold text-foreground">Account</h2>
+                <div className="flex items-center gap-3 rounded-2xl bg-primary/8 px-3 py-3">
+                  <Avatar className="size-11 border border-border/50 shadow-sm">
+                    <AvatarFallback className="bg-primary/15 text-sm font-semibold text-primary">
+                      {organizerInitials(organizer?.email, organizer?.name)}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-foreground">
+                      {displayName}
+                    </p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {organizer?.email ?? "Signed in"}
+                    </p>
                   </div>
-                </DropdownMenuLabel>
-              </DropdownMenuGroup>
-              <DropdownMenuSeparator />
-              <DropdownMenuGroup>
-                <DropdownMenuItem
-                  className="cursor-pointer rounded-lg"
-                  onClick={() => router.push("/profile")}
-                >
-                  <User className="size-4" />
-                  Profile
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  variant="destructive"
-                  className="cursor-pointer rounded-lg"
-                  onClick={handleLogout}
-                >
-                  <SignOut className="size-4" />
-                  Log out
-                </DropdownMenuItem>
-              </DropdownMenuGroup>
+                </div>
+              </div>
+              <div className="space-y-0.5 px-2 pb-3">
+                <ProfileMenuRow
+                  icon={User}
+                  title="Profile"
+                  description="Account details and your events"
+                  onSelect={() => {
+                    setProfileMenuOpen(false);
+                    router.push("/profile");
+                  }}
+                />
+                <ProfileMenuRow
+                  icon={SignOut}
+                  title="Log out"
+                  description="End your session on this device"
+                  destructive
+                  onSelect={handleLogout}
+                />
+              </div>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

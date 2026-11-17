@@ -27,7 +27,12 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { LazyGalleryPhoto, GalleryViewPhoto, LazyVideo } from "@/components/lazy-media";
-import { eventHasPaidPlan, type EventPlan, type PaymentStatus } from "@/lib/plans";
+import {
+  ORGANIZER_PLANS_UI_ENABLED,
+  eventHasPaidPlan,
+  type EventPlan,
+  type PaymentStatus,
+} from "@/lib/plans";
 import { enqueueDownloads } from "@/lib/download-queue";
 import { useEventRoute } from "@/components/organizer/event-route-context";
 import { EventMediaSkeleton } from "@/components/organizer/organizer-loading-skeletons";
@@ -259,13 +264,17 @@ export default function EventMediaPage() {
                 <Download className="mr-1.5 h-4 w-4" />
                 Download All
               </Button>
-              ) : (
+              ) : ORGANIZER_PLANS_UI_ENABLED ? (
                 <Link
                   href={`/events/${event.slug}/settings?tab=plan`}
                   className="inline-flex h-8 items-center justify-center rounded-xl border px-3 text-sm font-medium hover:bg-muted"
                 >
                   ZIP download is not on this plan
                 </Link>
+              ) : (
+                <span className="inline-flex h-8 items-center rounded-xl border px-3 text-sm text-muted-foreground">
+                  ZIP download is not on this plan
+                </span>
               )}
               {canPhotoWall ? (
               <Link
@@ -274,13 +283,17 @@ export default function EventMediaPage() {
               >
                 Open photo wall
               </Link>
-              ) : (
+              ) : ORGANIZER_PLANS_UI_ENABLED ? (
                 <Link
                   href={`/events/${event.slug}/settings?tab=plan`}
                   className="inline-flex h-8 items-center justify-center rounded-xl border px-3 text-sm font-medium hover:bg-muted"
                 >
                   Photo wall is not on this plan
                 </Link>
+              ) : (
+                <span className="inline-flex h-8 items-center rounded-xl border px-3 text-sm text-muted-foreground">
+                  Photo wall is not on this plan
+                </span>
               )}
             </div>
           </div>
@@ -323,12 +336,14 @@ export default function EventMediaPage() {
                 {uploadPercent}%
               </span>
             </div>
-            <Link
-              href={`/events/${event.slug}/settings?tab=plan`}
-              className="text-sm font-medium text-primary hover:underline"
-            >
-              Get More
-            </Link>
+            {ORGANIZER_PLANS_UI_ENABLED ? (
+              <Link
+                href={`/events/${event.slug}/settings?tab=plan`}
+                className="text-sm font-medium text-primary hover:underline"
+              >
+                Get More
+              </Link>
+            ) : null}
           </div>
         </CardContent>
       </Card>

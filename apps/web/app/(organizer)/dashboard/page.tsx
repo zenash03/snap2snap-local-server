@@ -18,8 +18,16 @@ import {
   YAxis,
 } from "recharts";
 
-import { apiFetch, reportApiError } from "@/lib/api";
+import { reportApiError } from "@/lib/api";
 import { formatEventDate } from "@/lib/format-date";
+import { partitionScheduledEvents } from "@/lib/event-schedule";
+import {
+  fetchOrganizerDashboardAnalytics,
+  getOrganizerDashboardAnalyticsCache,
+  type OrganizerDashboardAnalytics,
+} from "@/lib/organizer-dashboard-analytics";
+import { EventScheduleCards } from "@/components/organizer/event-schedule-sections";
+import { OrganizerDashboardSkeleton } from "@/components/organizer/organizer-loading-skeletons";
 import {
   Card,
   CardContent,
@@ -28,36 +36,6 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "lucide-react";
-
-type EventAnalytics = {
-  id: string;
-  slug: string;
-  name: string;
-  eventDate: string | null;
-  mediaCount: number;
-  contributorCount: number;
-  pendingMediaCount: number;
-  approvedMediaCount: number;
-  rejectedMediaCount: number;
-};
-
-type ActivityPoint = {
-  date: string;
-  uploads: number;
-};
-
-type DashboardAnalytics = {
-  summary: {
-    eventCount: number;
-    mediaCount: number;
-    contributorCount: number;
-    pendingMediaCount: number;
-    approvedMediaCount: number;
-    rejectedMediaCount: number;
-  };
-  events: EventAnalytics[];
-  activity: ActivityPoint[];
-};
 
 const MODERATION_COLORS = {
   pending: "#f59e0b",
@@ -104,21 +82,24 @@ function StatCard({
 export default function DashboardPage() {
   const router = useRouter();
 
-  const [analytics, setAnalytics] =
-    useState<DashboardAnalytics | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [analytics, setAnalytics] = useState<OrganizerDashboardAnalytics | null>(
+    () => getOrganizerDashboardAnalyticsCache()
+  );
+  const [loading, setLoading] = useState(
+    () => !getOrganizerDashboardAnalyticsCache()
+  );
   const [refreshing, setRefreshing] = useState(false);
 
   const loadAnalytics = async (refresh = false) => {
     if (refresh) {
       setRefreshing(true);
-    } else {
+    } else if (!getOrganizerDashboardAnalyticsCache()) {
       setLoading(true);
     }
 
     try {
-      const response = await apiFetch("/dashboard/analytics");
-      setAnalytics(response as DashboardAnalytics);
+      const response = await fetchOrganizerDashboardAnalytics({ force: refresh });
+      setAnalytics(response);
     } catch (err) {
       console.error(err);
       reportApiError(err, "Failed to load dashboard analytics.");
@@ -129,7 +110,7 @@ export default function DashboardPage() {
   };
 
   useEffect(() => {
-    loadAnalytics();
+    void loadAnalytics();
   }, []);
 
   const mediaChartData = useMemo(() => {
@@ -174,12 +155,14 @@ export default function DashboardPage() {
     ].filter((item) => item.value > 0);
   }, [analytics]);
 
-  if (loading) {
-    return (
-      <div className="space-y-4">
-        <div className="text-sm text-muted-foreground">Loading analytics…</div>
-      </div>
-    );
+  const scheduleToday = useMemo(() => new Date(), []);
+  const { ongoing, upcoming } = useMemo(
+    () => partitionScheduledEvents(analytics?.events ?? [], scheduleToday),
+    [analytics?.events, scheduleToday]
+  );
+
+  if (loading && !analytics) {
+    return <OrganizerDashboardSkeleton />;
   }
 
   if (!analytics) {
@@ -244,6 +227,8 @@ export default function DashboardPage() {
           description="Uploads waiting for review"
         />
       </div>
+
+      <EventScheduleCards ongoing={ongoing} upcoming={upcoming} today={scheduleToday} />
 
       {/* Main charts */}
       <div className="grid gap-4 xl:grid-cols-2">

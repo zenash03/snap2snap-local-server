@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { apiFetch, reportApiError } from "@/lib/api";
+import { reportApiError } from "@/lib/api";
+import { fetchOrganizerEvents } from "@/lib/organizer-events";
 import { EventCalendar, type CalendarEvent } from "@/components/event-calendar";
 
 export default function CalendarPage() {
@@ -15,7 +16,7 @@ export default function CalendarPage() {
     const load = async () => {
       setLoading(true);
       try {
-        const res = (await apiFetch("/events")) as CalendarEvent[];
+        const res = await fetchOrganizerEvents<CalendarEvent[]>();
         setEvents(res);
       } catch (err) {
         reportApiError(err, "Failed to load events");

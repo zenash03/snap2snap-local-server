@@ -138,6 +138,78 @@ export function EventRankingContentSkeleton() {
   );
 }
 
+export function OrganizerDashboardSkeleton() {
+  return (
+    <div className="min-w-0 space-y-6">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
+        <Skeleton className="h-8 w-20 rounded-md" />
+        <Skeleton className="h-8 w-24 rounded-md" />
+        <Skeleton className="h-8 w-28 rounded-md" />
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {Array.from({ length: 4 }).map((_, index) => (
+          <Card key={index}>
+            <CardContent className="space-y-3 p-6 pt-5">
+              <Skeleton className="h-4 w-24" />
+              <Skeleton className="h-9 w-16" />
+              <Skeleton className="h-3 w-full max-w-[12rem]" />
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        {Array.from({ length: 2 }).map((_, index) => (
+          <Card key={index} className="overflow-hidden rounded-2xl border-border/70">
+            <CardContent className="space-y-4 p-6">
+              <Skeleton className="h-5 w-40" />
+              <Skeleton className="h-3 w-56" />
+              <Skeleton className="h-28 w-full rounded-xl" />
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-2">
+        {Array.from({ length: 2 }).map((_, index) => (
+          <Card key={index} className="min-w-0">
+            <CardContent className="space-y-4 p-6">
+              <Skeleton className="h-5 w-48" />
+              <Skeleton className="h-3 w-64" />
+              <Skeleton className="h-[280px] w-full rounded-xl" />
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-3">
+        <Card className="min-w-0 xl:col-span-1">
+          <CardContent className="space-y-4 p-6">
+            <Skeleton className="h-5 w-36" />
+            <Skeleton className="h-[250px] w-full rounded-xl" />
+          </CardContent>
+        </Card>
+        <Card className="min-w-0 xl:col-span-2">
+          <CardContent className="space-y-4 p-6">
+            <Skeleton className="h-5 w-32" />
+            <Skeleton className="h-[250px] w-full rounded-xl" />
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardContent className="space-y-4 p-6">
+          <Skeleton className="h-5 w-32" />
+          {Array.from({ length: 3 }).map((_, index) => (
+            <Skeleton key={index} className="h-20 w-full rounded-lg" />
+          ))}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
 export function EventMediaSkeleton() {
   return (
     <div className="space-y-6">

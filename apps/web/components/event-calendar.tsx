@@ -15,6 +15,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { partitionScheduledEvents } from "@/lib/event-schedule";
+import { EventScheduleAside } from "@/components/organizer/event-schedule-sections";
 
 export type CalendarEvent = {
   id: string;
@@ -145,6 +147,11 @@ export function EventCalendar({
     month: "long",
     year: "numeric",
   });
+
+  const { ongoing, upcoming } = useMemo(
+    () => partitionScheduledEvents(events, today),
+    [events, today]
+  );
 
   const openEvent = (slug: string) => {
     if (typeof window !== "undefined") {
@@ -290,6 +297,8 @@ export function EventCalendar({
       </section>
 
       <aside className="space-y-4">
+        <EventScheduleAside ongoing={ongoing} upcoming={upcoming} today={today} />
+
         <section className="rounded-2xl border border-border/70 bg-card p-4 shadow-sm">
           <h3 className="text-sm font-semibold">
             {sameDay(selectedDate, today) ? "Today's events" : formatEventDate(selectedDate)}

@@ -9,7 +9,12 @@ import {
 } from "@/lib/organizer-events";
 import { OrganizerBillingSkeleton } from "@/components/organizer/organizer-loading-skeletons";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { eventPlanSettingsPath, type EventPlan, type PaymentStatus } from "@/lib/plans";
+import {
+  ORGANIZER_PLANS_UI_ENABLED,
+  eventPlanSettingsPath,
+  type EventPlan,
+  type PaymentStatus,
+} from "@/lib/plans";
 
 type Event = {
   id: string;
@@ -44,6 +49,21 @@ export default function SettingsPage() {
 
   if (loading) {
     return <OrganizerBillingSkeleton />;
+  }
+
+  if (!ORGANIZER_PLANS_UI_ENABLED) {
+    return (
+      <div className="space-y-6">
+        <Card className="rounded-2xl">
+          <CardHeader>
+            <CardTitle className="text-base">Settings</CardTitle>
+          </CardHeader>
+          <CardContent className="text-sm text-muted-foreground">
+            <p>Workspace preferences and billing are not available here yet.</p>
+          </CardContent>
+        </Card>
+      </div>
+    );
   }
 
   return (

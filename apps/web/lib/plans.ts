@@ -1,3 +1,6 @@
+/** When false, hide plan picker, upgrade CTAs, and the Plan tab in organizer UI. */
+export const ORGANIZER_PLANS_UI_ENABLED = false;
+
 export type EventPlan = "free" | "premium" | "pro";
 export type PaymentStatus = "free" | "pending" | "paid" | "failed" | "refunded";
 export type PaidEventPlan = "premium" | "pro";

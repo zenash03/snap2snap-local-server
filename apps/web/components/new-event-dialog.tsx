@@ -14,7 +14,12 @@ import { apiFetch, reportApiError, showErrorAlert } from "@/lib/api";
 import { invalidateOrganizerEventsCache } from "@/lib/organizer-events";
 import { EVENT_CATEGORIES, type EventCategory } from "@/lib/event-categories";
 import { cn } from "@/lib/utils";
-import { EVENT_PLANS, eventPlanSettingsPath, type EventPlan } from "@/lib/plans";
+import {
+  EVENT_PLANS,
+  ORGANIZER_PLANS_UI_ENABLED,
+  eventPlanSettingsPath,
+  type EventPlan,
+} from "@/lib/plans";
 
 type NewEventDialogProps = {
   open: boolean;
@@ -68,9 +73,12 @@ export function NewEventDialog({ open, onOpenChange }: NewEventDialogProps) {
       if (typeof window !== "undefined") {
         localStorage.setItem("eventphoto_current_slug", event.slug);
       }
+      const paidCheckout =
+        ORGANIZER_PLANS_UI_ENABLED &&
+        (plan === "premium" || plan === "pro");
       router.push(
-        plan === "premium" || plan === "pro"
-          ? eventPlanSettingsPath(event.slug, plan)
+        paidCheckout
+          ? eventPlanSettingsPath(event.slug, plan as "premium" | "pro")
           : `/events/${event.slug}`
       );
     } catch (err) {
@@ -140,36 +148,38 @@ export function NewEventDialog({ open, onOpenChange }: NewEventDialogProps) {
             </div>
           </div>
 
-          <div className="space-y-2">
-            <label className="text-xs font-medium">Choose a plan</label>
-            <div className="grid grid-cols-3 gap-2">
-              {(Object.values(EVENT_PLANS) as (typeof EVENT_PLANS)[EventPlan][]).map(
-                (details) => (
-                  <button
-                    key={details.id}
-                    type="button"
-                    onClick={() => setPlan(details.id)}
-                    className={cn(
-                      "rounded-xl border px-2 py-2 text-left transition-colors",
-                      plan === details.id
-                        ? "border-primary bg-primary/5 text-primary"
-                        : "hover:border-primary/40"
-                    )}
-                  >
-                    <div className="text-xs font-medium">{details.name}</div>
-                    <div className="text-[11px] text-muted-foreground">
-                      {details.price}
-                    </div>
-                  </button>
-                )
-              )}
+          {ORGANIZER_PLANS_UI_ENABLED ? (
+            <div className="space-y-2">
+              <label className="text-xs font-medium">Choose a plan</label>
+              <div className="grid grid-cols-3 gap-2">
+                {(Object.values(EVENT_PLANS) as (typeof EVENT_PLANS)[EventPlan][]).map(
+                  (details) => (
+                    <button
+                      key={details.id}
+                      type="button"
+                      onClick={() => setPlan(details.id)}
+                      className={cn(
+                        "rounded-xl border px-2 py-2 text-left transition-colors",
+                        plan === details.id
+                          ? "border-primary bg-primary/5 text-primary"
+                          : "hover:border-primary/40"
+                      )}
+                    >
+                      <div className="text-xs font-medium">{details.name}</div>
+                      <div className="text-[11px] text-muted-foreground">
+                        {details.price}
+                      </div>
+                    </button>
+                  )
+                )}
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                {plan === "free"
+                  ? "Starts on Free. Password protection and POV are in event settings after you choose Premium or Pro."
+                  : `Created on Free, then opens checkout for ${EVENT_PLANS[plan].name}.`}
+              </p>
             </div>
-            <p className="text-[11px] text-muted-foreground">
-              {plan === "free"
-                ? "Starts on Free. Password protection and POV are in event settings after you choose Premium or Pro."
-                : `Created on Free, then opens checkout for ${EVENT_PLANS[plan].name}.`}
-            </p>
-          </div>
+          ) : null}
 
           <DialogFooter className="mt-4 flex justify-end gap-2">
             <Button

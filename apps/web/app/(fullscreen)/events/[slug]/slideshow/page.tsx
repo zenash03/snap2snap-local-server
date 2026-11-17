@@ -7,6 +7,7 @@ import {
   type SlideshowStyle,
 } from "@/components/event-slideshow-overlay";
 import { apiFetch, showErrorAlert } from "@/lib/api";
+import { ORGANIZER_PLANS_UI_ENABLED } from "@/lib/plans";
 
 export default function EventSlideshowPage() {
   const params = useParams();
@@ -41,7 +42,11 @@ export default function EventSlideshowPage() {
         const found = events.find((event) => event.slug === slug);
         if (found?.features?.photoWall === false) {
           showErrorAlert("Live photo wall is not included on this plan.");
-          router.replace(`/events/${slug}/settings?tab=plan`);
+          router.replace(
+            ORGANIZER_PLANS_UI_ENABLED
+              ? `/events/${slug}/settings?tab=plan`
+              : `/events/${slug}/settings`
+          );
           return;
         }
         if (found?.name) setEventName(found.name);

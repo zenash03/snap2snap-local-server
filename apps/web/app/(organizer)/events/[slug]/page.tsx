@@ -29,7 +29,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { renderQrCard } from "@/lib/qr-card-renderer";
 import { CoverUploadField } from "@/components/cover-upload-field";
-import { eventHasPaidPlan, type EventPlan, type PaymentStatus } from "@/lib/plans";
+import {
+  ORGANIZER_PLANS_UI_ENABLED,
+  eventHasPaidPlan,
+  type EventPlan,
+  type PaymentStatus,
+} from "@/lib/plans";
 import { eventAnnouncement } from "@/lib/share-links";
 import { ShareSheet } from "@/components/share-sheet";
 import {
@@ -158,7 +163,7 @@ export default function EventDashboardPage() {
 
   return (
     <div className="space-y-6">
-      {!hasPaid && (
+      {ORGANIZER_PLANS_UI_ENABLED && !hasPaid && (
       <div className="rounded-2xl border border-[color-mix(in_srgb,var(--brand-champagne-gold)_35%,transparent)] bg-[color-mix(in_srgb,var(--brand-champagne-gold)_12%,var(--background))] px-4 py-3 text-sm text-foreground">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <p>
@@ -326,12 +331,19 @@ export default function EventDashboardPage() {
           <CardContent className="space-y-5 pt-5">
             {!(event.features?.photoWall ?? eventHasPaidPlan(event.plan, event.paymentStatus)) ? (
               <p className="text-sm text-muted-foreground">
-                Live photo wall is not on this plan. An admin can enable it for the
-                plan, or{" "}
-                <Link href={`/events/${slug}/settings?tab=plan`} className="font-medium text-primary hover:underline">
-                  upgrade this event
-                </Link>
-                .
+                Live photo wall is not on this plan.
+                {ORGANIZER_PLANS_UI_ENABLED ? (
+                  <>
+                    {" "}
+                    An admin can enable it for the plan, or{" "}
+                    <Link href={`/events/${slug}/settings?tab=plan`} className="font-medium text-primary hover:underline">
+                      upgrade this event
+                    </Link>
+                    .
+                  </>
+                ) : (
+                  " An admin can enable it for this event."
+                )}
               </p>
             ) : (
             <>
