@@ -59,6 +59,8 @@ type EventSlideshowOverlayProps = {
   variant?: "slideshow" | "wall";
   /** Guests cannot change the slideshow style. */
   lockStyle?: boolean;
+  /** Blurred cover image behind the live photo wall. */
+  coverBackgroundUrl?: string | null;
 };
 
 const SLIDE_DURATION_MS = 4000;
@@ -168,6 +170,7 @@ export function EventSlideshowOverlay({
   persistKey,
   variant = "slideshow",
   lockStyle = false,
+  coverBackgroundUrl = null,
 }: EventSlideshowOverlayProps) {
   const controlled = items !== undefined;
   const [internalMedia, setInternalMedia] = useState<SlideshowMedia[]>([]);
@@ -486,6 +489,17 @@ export function EventSlideshowOverlay({
       )}
       onPointerDown={revealControls}
     >
+      {variant === "wall" && coverBackgroundUrl ? (
+        <>
+          <img
+            src={coverBackgroundUrl}
+            alt=""
+            aria-hidden
+            className="pointer-events-none absolute inset-0 size-full scale-110 object-cover blur-2xl brightness-[0.42] saturate-110"
+          />
+          <div className="pointer-events-none absolute inset-0 bg-black/50" />
+        </>
+      ) : null}
       {style === "deck" && blurSrc && (
         <img
           key={current?.id}

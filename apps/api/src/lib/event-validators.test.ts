@@ -14,6 +14,12 @@ describe("updateEventSchema", () => {
   it("rejects a non-boolean approval flag", () => {
     expect(() => updateEventSchema.parse({ requireMediaApproval: "yes" })).toThrow();
   });
+
+  it("accepts clearing the cover with null", () => {
+    expect(updateEventSchema.parse({ coverImageKey: null })).toEqual({
+      coverImageKey: null,
+    });
+  });
 });
 
 describe("createMediaSchema", () => {

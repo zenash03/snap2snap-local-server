@@ -60,3 +60,11 @@ export async function uploadEventCover(slug: string, file: File) {
 
   return updated;
 }
+
+export async function deleteEventCover(slug: string) {
+  const updated = await apiFetch<EventWithCover>(`/events/${slug}`, {
+    method: "PATCH",
+    body: JSON.stringify({ coverImageKey: null }),
+  });
+  return updated;
+}

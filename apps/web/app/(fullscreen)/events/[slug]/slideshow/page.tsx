@@ -15,6 +15,7 @@ export default function EventSlideshowPage() {
   const slug = params?.slug as string;
   const [readyStyle, setReadyStyle] = useState<SlideshowStyle | null>(null);
   const [eventName, setEventName] = useState("Event");
+  const [coverBackgroundUrl, setCoverBackgroundUrl] = useState<string | null>(null);
 
   const handleClose = () => {
     if (typeof window !== "undefined" && window.history.length > 1) {
@@ -34,6 +35,8 @@ export default function EventSlideshowPage() {
         slug: string;
         name: string;
         slideshowStyle?: SlideshowStyle;
+        coverImageUrl?: string | null;
+        photoWallCoverBackground?: boolean;
         features?: { photoWall?: boolean };
       }[]
     >("/events")
@@ -52,6 +55,9 @@ export default function EventSlideshowPage() {
         if (found?.name) setEventName(found.name);
         const style = found?.slideshowStyle;
         setReadyStyle(style === "deck" || style === "rain" || style === "classic" ? style : "classic");
+        setCoverBackgroundUrl(
+          found?.photoWallCoverBackground && found.coverImageUrl ? found.coverImageUrl : null
+        );
       })
       .catch(() => {
         if (!cancelled) setReadyStyle("classic");
@@ -78,6 +84,7 @@ export default function EventSlideshowPage() {
       variant="wall"
       defaultStyle="rain"
       persistKey={slug ? `${slug}-wall` : undefined}
+      coverBackgroundUrl={coverBackgroundUrl}
     />
   );
 }

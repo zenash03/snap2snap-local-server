@@ -10,6 +10,7 @@ import {
   apiFetch,
   apiFetchBlobWithProgress,
   reportApiError,
+  showErrorAlert,
   showSuccessToast,
 } from "@/lib/api";
 import { useBaseWebUrl } from "@/lib/use-base-web-url";
@@ -57,6 +58,7 @@ type EventRecord = {
   coverImageUrl: string | null;
   coverLayout?: "banner" | "card";
   coverOverlay: "none" | "gradient";
+  photoWallCoverBackground?: boolean;
   mediaCount?: number;
   features?: { photoWall?: boolean };
 };
@@ -71,10 +73,38 @@ export default function EventDashboardPage() {
   const [copied, setCopied] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [announcement, setAnnouncement] = useState("");
+  const [savingWallBg, setSavingWallBg] = useState(false);
 
   const baseWebUrl = useBaseWebUrl();
   const albumUrl = event ? `${baseWebUrl}/e/${event.slug}` : "";
   const slideshowUrl = event ? `${baseWebUrl}/events/${event.slug}/slideshow` : "";
+  const canPhotoWall =
+    event?.features?.photoWall ??
+    (event ? eventHasPaidPlan(event.plan ?? "free", event.paymentStatus ?? "free") : false);
+
+  const setPhotoWallCoverBackground = async (next: boolean) => {
+    if (!event || savingWallBg) return;
+    if (next && !event.coverImageUrl) {
+      showErrorAlert("Upload a cover photo first.");
+      return;
+    }
+    setSavingWallBg(true);
+    try {
+      const updated = await apiFetch<EventRecord>(`/events/${event.slug}`, {
+        method: "PATCH",
+        body: JSON.stringify({ photoWallCoverBackground: next }),
+      });
+      setEvent((prev) => (prev ? { ...prev, ...updated } : updated));
+      showSuccessToast(
+        "Photo wall updated",
+        next ? "Cover shows behind the live photo wall." : "Photo wall uses a solid background."
+      );
+    } catch (err) {
+      reportApiError(err, "Failed to update photo wall background");
+    } finally {
+      setSavingWallBg(false);
+    }
+  };
   const qrImageUrl = event
     ? `${API_URL}/qr/${event.slug}?origin=${encodeURIComponent(baseWebUrl)}`
     : "";
@@ -158,7 +188,7 @@ export default function EventDashboardPage() {
     event.coverOverlay === "gradient"
       ? "absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent"
       : "";
-  const hasPaid = eventHasPaidPlan(event.plan, event.paymentStatus);
+  const hasPaid = eventHasPaidPlan(event.plan ?? "free", event.paymentStatus ?? "free");
   const upgradeHref = `/events/${event.slug}/settings?tab=plan`;
 
   return (
@@ -203,6 +233,7 @@ export default function EventDashboardPage() {
         <CoverUploadField
           slug={event.slug}
           disabled={!hasPaid}
+          hasCover={Boolean(event.coverImageUrl)}
           onUploaded={(updated) =>
             setEvent((prev) => (prev ? { ...prev, ...updated } : prev))
           }
@@ -329,7 +360,7 @@ export default function EventDashboardPage() {
             <CardTitle className="text-lg">Your Photo Wall</CardTitle>
           </CardHeader>
           <CardContent className="space-y-5 pt-5">
-            {!(event.features?.photoWall ?? eventHasPaidPlan(event.plan, event.paymentStatus)) ? (
+            {!canPhotoWall ? (
               <p className="text-sm text-muted-foreground">
                 Live photo wall is not on this plan.
                 {ORGANIZER_PLANS_UI_ENABLED ? (
@@ -351,6 +382,45 @@ export default function EventDashboardPage() {
               Display uploaded photos on projectors or TVs with the live slideshow
               link below.
             </p>
+
+            <div className="space-y-2 rounded-xl border border-border/70 bg-muted/30 p-3">
+              <p className="text-sm font-medium">Cover as background</p>
+              <p className="text-xs text-muted-foreground">
+                Show your event cover behind the live photo wall screen.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={savingWallBg || !event.coverImageUrl}
+                  onClick={() => void setPhotoWallCoverBackground(true)}
+                  className={cn(
+                    "rounded-full border px-3 py-1.5 text-xs font-semibold transition",
+                    event.photoWallCoverBackground
+                      ? "border-primary bg-primary/10 text-foreground"
+                      : "border-border bg-background text-muted-foreground hover:text-foreground",
+                    !event.coverImageUrl && "cursor-not-allowed opacity-50"
+                  )}
+                >
+                  On
+                </button>
+                <button
+                  type="button"
+                  disabled={savingWallBg}
+                  onClick={() => void setPhotoWallCoverBackground(false)}
+                  className={cn(
+                    "rounded-full border px-3 py-1.5 text-xs font-semibold transition",
+                    !event.photoWallCoverBackground
+                      ? "border-primary bg-primary/10 text-foreground"
+                      : "border-border bg-background text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  Off
+                </button>
+              </div>
+              {!event.coverImageUrl ? (
+                <p className="text-xs text-muted-foreground">Upload a cover photo above to enable this.</p>
+              ) : null}
+            </div>
 
             <div className="flex flex-col gap-2 sm:flex-row">
               <input

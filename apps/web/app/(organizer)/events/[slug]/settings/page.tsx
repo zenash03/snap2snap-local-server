@@ -74,6 +74,7 @@ type EventRecord = {
   coverLayout: "banner" | "card";
   coverOverlay: "none" | "gradient";
   slideshowStyle?: "classic" | "deck" | "rain";
+  photoWallCoverBackground?: boolean;
   coverImageUrl: string | null;
   uploadsEnabled: boolean;
   guestDownloadsEnabled: boolean;
@@ -173,6 +174,8 @@ export default function EventSettingsPage() {
     useState<"none" | "gradient">("none");
   const [formSlideshowStyle, setFormSlideshowStyle] =
     useState<"classic" | "deck" | "rain">("classic");
+  const [formPhotoWallCoverBackground, setFormPhotoWallCoverBackground] =
+    useState(false);
   const [formUploadsEnabled, setFormUploadsEnabled] = useState(true);
   const [formRequireMediaApproval, setFormRequireMediaApproval] = useState(false);
   const [formGuestDownloadsEnabled, setFormGuestDownloadsEnabled] = useState(true);
@@ -339,6 +342,7 @@ export default function EventSettingsPage() {
     setFormCoverLayout(event.coverLayout ?? "banner");
     setFormCoverOverlay(event.coverOverlay ?? "none");
     setFormSlideshowStyle(event.slideshowStyle ?? "classic");
+    setFormPhotoWallCoverBackground(event.photoWallCoverBackground ?? false);
     setFormUploadsEnabled(event.uploadsEnabled ?? true);
     setFormGuestDownloadsEnabled(event.guestDownloadsEnabled ?? true);
     setFormRequireMediaApproval(event.requireMediaApproval ?? false);
@@ -546,6 +550,7 @@ export default function EventSettingsPage() {
       const body: Record<string, unknown> = {};
       if (canSavePhotoWall) {
         body.slideshowStyle = formSlideshowStyle;
+        body.photoWallCoverBackground = formPhotoWallCoverBackground;
       }
       if (canSavePov) {
         body.povEnabled = formPOVEnabled;
@@ -904,10 +909,14 @@ export default function EventSettingsPage() {
               <CoverUploadField
                 slug={event.slug}
                 disabled={!canCustomize}
+                hasCover={Boolean(event.coverImageUrl)}
                 className="overflow-hidden rounded-xl"
-                onUploaded={(updated) =>
-                  setEvent((prev) => (prev ? { ...prev, ...updated } : prev))
-                }
+                onUploaded={(updated) => {
+                  setEvent((prev) => (prev ? { ...prev, ...updated } : prev));
+                  if (!updated.coverImageUrl) {
+                    setFormPhotoWallCoverBackground(false);
+                  }
+                }}
               >
                 {event.coverImageUrl ? (
                   <img
@@ -1135,6 +1144,57 @@ export default function EventSettingsPage() {
                     </label>
                   ))}
                 </div>
+              </div>
+              <div className="space-y-2">
+                <p className="text-sm font-medium">Cover as photo wall background</p>
+                <p className="text-xs text-muted-foreground">
+                  Use your event cover image behind the live photo wall screen (Rain style).
+                </p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {(
+                    [
+                      { value: false, label: "Off", hint: "Solid dark background" },
+                      {
+                        value: true,
+                        label: "On",
+                        hint: "Blurred cover behind falling photos",
+                      },
+                    ] as const
+                  ).map((option) => (
+                    <label
+                      key={String(option.value)}
+                      className={cn(
+                        "rounded-xl border px-3 py-3",
+                        canPhotoWall && (event.coverImageUrl || !option.value)
+                          ? "cursor-pointer"
+                          : "cursor-not-allowed opacity-60",
+                        formPhotoWallCoverBackground === option.value
+                          ? "border-primary bg-primary/10"
+                          : "border-border hover:bg-muted/50"
+                      )}
+                    >
+                      <input
+                        type="radio"
+                        name="photoWallCoverBackground"
+                        className="sr-only"
+                        disabled={
+                          !canPhotoWall || (option.value && !event.coverImageUrl)
+                        }
+                        checked={formPhotoWallCoverBackground === option.value}
+                        onChange={() => setFormPhotoWallCoverBackground(option.value)}
+                      />
+                      <span className="block text-sm font-medium">{option.label}</span>
+                      <span className="block text-xs text-muted-foreground">
+                        {option.hint}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+                {canPhotoWall && !event.coverImageUrl && (
+                  <p className="text-xs text-muted-foreground">
+                    Upload a cover under Appearance to turn this on.
+                  </p>
+                )}
               </div>
               <label className="flex items-start gap-2">
                 <input

@@ -5,7 +5,7 @@ vi.mock("@/lib/api", () => ({
 }));
 
 import { apiFetch } from "@/lib/api";
-import { CoverUploadError, uploadEventCover } from "./upload-event-cover";
+import { CoverUploadError, deleteEventCover, uploadEventCover } from "./upload-event-cover";
 
 function file(name = "cover.jpg", type = "image/jpeg", size = 1024) {
   return new File([new Uint8Array(size)], name, { type });
@@ -53,6 +53,25 @@ describe("uploadEventCover", () => {
       2,
       "/events/wedding",
       expect.objectContaining({ method: "PATCH" })
+    );
+  });
+
+  it("clears the cover with PATCH null", async () => {
+    vi.mocked(apiFetch).mockResolvedValueOnce({
+      slug: "wedding",
+      coverImageUrl: null,
+      coverImageKey: null,
+    });
+
+    await expect(deleteEventCover("wedding")).resolves.toMatchObject({
+      coverImageKey: null,
+    });
+    expect(apiFetch).toHaveBeenCalledWith(
+      "/events/wedding",
+      expect.objectContaining({
+        method: "PATCH",
+        body: JSON.stringify({ coverImageKey: null }),
+      })
     );
   });
 

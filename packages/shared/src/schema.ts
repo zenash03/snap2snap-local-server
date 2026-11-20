@@ -98,6 +98,9 @@ export const events = pgTable("events", {
 
   coverLayout: text("cover_layout").default("banner").notNull(),
   coverOverlay: text("cover_overlay").default("none").notNull(),
+  photoWallCoverBackground: boolean("photo_wall_cover_background")
+    .default(false)
+    .notNull(),
   slideshowStyle: text("slideshow_style").default("classic").notNull(),
 
   description: text("description"),

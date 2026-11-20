@@ -16,14 +16,15 @@ import {
   getOrganizerEventsCache,
   invalidateOrganizerEventsCache,
 } from "@/lib/organizer-events";
+import type { EventPlan, PaymentStatus } from "@/lib/plans";
 
 export type OrganizerEventRecord = {
   id: string;
   name: string;
   slug: string;
   category?: string;
-  plan?: string;
-  paymentStatus?: string;
+  plan?: EventPlan;
+  paymentStatus?: PaymentStatus;
   eventDate?: string | null;
   coverImageUrl?: string | null;
   coverLayout?: "banner" | "card";
@@ -32,6 +33,7 @@ export type OrganizerEventRecord = {
   maxMediaCount?: number;
   votingEnabled?: boolean;
   slideshowStyle?: "classic" | "deck" | "rain";
+  photoWallCoverBackground?: boolean;
   features?: { zipDownload?: boolean; photoWall?: boolean };
 };
 

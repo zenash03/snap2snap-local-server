@@ -297,6 +297,7 @@ export const eventRoutes = new Hono()
           povRevealAt: event.povRevealAt,
           coverLayout: event.coverLayout,
           coverOverlay: event.coverOverlay,
+          photoWallCoverBackground: event.photoWallCoverBackground,
           slideshowStyle: event.slideshowStyle ?? "classic",
           description: event.description,
           hashtag: event.hashtag,
@@ -409,20 +410,50 @@ export const eventRoutes = new Hono()
       if (updates.eventDate) {
         patch.eventDate = new Date(updates.eventDate);
       }
-      if (updates.coverImageKey) {
+      if (updates.coverImageKey !== undefined) {
         if (!canUseFeature(event, "customization")) {
           return c.json({ error: PLAN_FEATURE_ERRORS.customization }, 403);
         }
-        if (event.coverImageKey && event.coverImageKey !== updates.coverImageKey) {
-          await r2.send(
-            new DeleteObjectCommand({
-              Bucket: R2_BUCKET,
-              Key: event.coverImageKey,
-            })
+
+        if (updates.coverImageKey === null) {
+          if (event.coverImageKey) {
+            await r2.send(
+              new DeleteObjectCommand({
+                Bucket: R2_BUCKET,
+                Key: event.coverImageKey,
+              })
+            );
+          }
+          patch.coverImageKey = null;
+          if (event.photoWallCoverBackground) {
+            patch.photoWallCoverBackground = false;
+          }
+        } else {
+          if (event.coverImageKey && event.coverImageKey !== updates.coverImageKey) {
+            await r2.send(
+              new DeleteObjectCommand({
+                Bucket: R2_BUCKET,
+                Key: event.coverImageKey,
+              })
+            );
+          }
+          patch.coverImageKey = updates.coverImageKey;
+        }
+      }
+
+      if (typeof updates.photoWallCoverBackground === "boolean") {
+        if (!canUseFeature(event, "photoWall")) {
+          return c.json({ error: PLAN_FEATURE_ERRORS.photoWall }, 403);
+        }
+        const coverKeyAfterPatch =
+          updates.coverImageKey !== undefined ? updates.coverImageKey : event.coverImageKey;
+        if (updates.photoWallCoverBackground && !coverKeyAfterPatch) {
+          return c.json(
+            { error: "Upload a cover photo before using it as the photo wall background." },
+            400
           );
         }
-
-        patch.coverImageKey = updates.coverImageKey;
+        patch.photoWallCoverBackground = updates.photoWallCoverBackground;
       }
       if (updates.protected !== undefined) {
         patch.protected = updates.protected;

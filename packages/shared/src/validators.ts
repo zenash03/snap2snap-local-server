@@ -63,7 +63,7 @@ export const updateEventSchema = z.object({
   name: z.string().min(1).max(120).optional(),
   category: eventCategorySchema.optional(),
   eventDate: z.string().datetime().optional(),
-  coverImageKey: z.string().optional(),
+  coverImageKey: z.string().nullable().optional(),
 
   protected: z.boolean().optional(),
   password: z.string().min(4).max(128).optional(),
@@ -77,6 +77,7 @@ export const updateEventSchema = z.object({
 
   coverLayout: z.enum(["banner", "card"]).optional(),
   coverOverlay: z.enum(["none", "gradient"]).optional(),
+  photoWallCoverBackground: z.boolean().optional(),
   slideshowStyle: z.enum(["classic", "deck", "rain"]).optional(),
 
   uploadsEnabled: z.boolean().optional(),
