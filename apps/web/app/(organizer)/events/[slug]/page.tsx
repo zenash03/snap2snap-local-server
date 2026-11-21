@@ -45,6 +45,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useEventRoute } from "@/components/organizer/event-route-context";
+import { invalidateOrganizerEventsCache } from "@/lib/organizer-events";
 import { EventHomeSkeleton } from "@/components/organizer/organizer-loading-skeletons";
 
 type EventRecord = {
@@ -95,6 +96,7 @@ export default function EventDashboardPage() {
         body: JSON.stringify({ photoWallCoverBackground: next }),
       });
       setEvent((prev) => (prev ? { ...prev, ...updated } : updated));
+      invalidateOrganizerEventsCache();
       showSuccessToast(
         "Photo wall updated",
         next ? "Cover shows behind the live photo wall." : "Photo wall uses a solid background."

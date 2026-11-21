@@ -485,7 +485,11 @@ export function EventSlideshowOverlay({
     <div
       className={cn(
         "fixed inset-0 z-[100] flex flex-col text-white",
-        style === "classic" ? "bg-black" : "bg-[#0b1220]"
+        variant === "wall" && coverBackgroundUrl
+          ? "bg-black"
+          : style === "classic"
+            ? "bg-black"
+            : "bg-[#0b1220]"
       )}
       onPointerDown={revealControls}
     >
@@ -495,9 +499,10 @@ export function EventSlideshowOverlay({
             src={coverBackgroundUrl}
             alt=""
             aria-hidden
-            className="pointer-events-none absolute inset-0 size-full scale-110 object-cover blur-2xl brightness-[0.42] saturate-110"
+            referrerPolicy="no-referrer"
+            className="pointer-events-none absolute inset-0 z-0 size-full scale-105 object-cover blur-lg brightness-[0.72] saturate-125"
           />
-          <div className="pointer-events-none absolute inset-0 bg-black/50" />
+          <div className="pointer-events-none absolute inset-0 z-0 bg-black/25" />
         </>
       ) : null}
       {style === "deck" && blurSrc && (

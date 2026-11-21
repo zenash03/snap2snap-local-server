@@ -30,38 +30,56 @@ export default function EventSlideshowPage() {
   useEffect(() => {
     if (!slug) return;
     let cancelled = false;
-    void apiFetch<
-      {
-        slug: string;
-        name: string;
-        slideshowStyle?: SlideshowStyle;
-        coverImageUrl?: string | null;
-        photoWallCoverBackground?: boolean;
-        features?: { photoWall?: boolean };
-      }[]
-    >("/events")
-      .then((events) => {
-        if (cancelled) return;
-        const found = events.find((event) => event.slug === slug);
-        if (found?.features?.photoWall === false) {
-          showErrorAlert("Live photo wall is not included on this plan.");
-          router.replace(
-            ORGANIZER_PLANS_UI_ENABLED
-              ? `/events/${slug}/settings?tab=plan`
-              : `/events/${slug}/settings`
-          );
-          return;
-        }
-        if (found?.name) setEventName(found.name);
-        const style = found?.slideshowStyle;
-        setReadyStyle(style === "deck" || style === "rain" || style === "classic" ? style : "classic");
-        setCoverBackgroundUrl(
-          found?.photoWallCoverBackground && found.coverImageUrl ? found.coverImageUrl : null
+
+    type WallEvent = {
+      slug: string;
+      name: string;
+      slideshowStyle?: SlideshowStyle;
+      coverImageUrl?: string | null;
+      photoWallCoverBackground?: boolean;
+      features?: { photoWall?: boolean };
+    };
+
+    const applyWallEvent = (found: WallEvent | undefined) => {
+      if (!found || cancelled) return;
+      if (found.features?.photoWall === false) {
+        showErrorAlert("Live photo wall is not included on this plan.");
+        router.replace(
+          ORGANIZER_PLANS_UI_ENABLED
+            ? `/events/${slug}/settings?tab=plan`
+            : `/events/${slug}/settings`
         );
-      })
-      .catch(() => {
-        if (!cancelled) setReadyStyle("classic");
-      });
+        return;
+      }
+      if (found.name) setEventName(found.name);
+      const style = found.slideshowStyle;
+      setReadyStyle(
+        style === "deck" || style === "rain" || style === "classic" ? style : "rain"
+      );
+      setCoverBackgroundUrl(
+        found.photoWallCoverBackground === true && found.coverImageUrl
+          ? found.coverImageUrl
+          : null
+      );
+    };
+
+    void (async () => {
+      try {
+        const found = await apiFetch<WallEvent>(`/events/${slug}`);
+        applyWallEvent(found);
+      } catch {
+        try {
+          const events = await apiFetch<WallEvent[]>("/events");
+          if (!cancelled) applyWallEvent(events.find((item) => item.slug === slug));
+        } catch {
+          if (!cancelled) {
+            setReadyStyle("rain");
+            setCoverBackgroundUrl(null);
+          }
+        }
+      }
+    })();
+
     return () => {
       cancelled = true;
     };

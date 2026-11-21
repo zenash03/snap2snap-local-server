@@ -328,6 +328,25 @@ export const eventRoutes = new Hono()
 
     return c.json(eventInfos);
   })
+  .get("/:slug", jwt({ secret: JWT_SECRET, alg: "HS256" }), async (c) => {
+    const { sub: organizerId } = c.get("jwtPayload") as { sub: string };
+    const slug = c.req.param("slug");
+
+    const [event] = await db.select().from(events).where(eq(events.slug, slug));
+    if (!event || event.organizerId !== organizerId) {
+      return c.json({ error: "Event not found" }, 404);
+    }
+
+    const coverImageUrl = await getSignedReadUrl(event.coverImageKey);
+    return c.json({
+      slug: event.slug,
+      name: event.name,
+      slideshowStyle: event.slideshowStyle ?? "classic",
+      coverImageUrl,
+      photoWallCoverBackground: event.photoWallCoverBackground,
+      features: featureFlags(event),
+    });
+  })
   .post(
     "/:slug/cover-url",
     jwt({ secret: JWT_SECRET, alg: "HS256" }),
