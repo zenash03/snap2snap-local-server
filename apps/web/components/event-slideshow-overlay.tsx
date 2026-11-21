@@ -59,7 +59,7 @@ type EventSlideshowOverlayProps = {
   variant?: "slideshow" | "wall";
   /** Guests cannot change the slideshow style. */
   lockStyle?: boolean;
-  /** Blurred cover image behind the live photo wall. */
+  /** Event cover image behind the live photo wall (sharp; no blur). */
   coverBackgroundUrl?: string | null;
 };
 
@@ -500,9 +500,9 @@ export function EventSlideshowOverlay({
             alt=""
             aria-hidden
             referrerPolicy="no-referrer"
-            className="pointer-events-none absolute inset-0 z-0 size-full scale-105 object-cover blur-lg brightness-[0.72] saturate-125"
+            className="pointer-events-none absolute inset-0 z-0 size-full object-cover saturate-105"
           />
-          <div className="pointer-events-none absolute inset-0 z-0 bg-black/25" />
+          <div className="pointer-events-none absolute inset-0 z-0 bg-black/15" />
         </>
       ) : null}
       {style === "deck" && blurSrc && (
