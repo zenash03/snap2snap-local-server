@@ -17,6 +17,15 @@ export function isPhotoMime(mimeType: string) {
   return mimeType.startsWith("image/");
 }
 
+export function isR2MissingKeyError(error: unknown) {
+  if (!(error instanceof Error) && (typeof error !== "object" || error === null)) {
+    return false;
+  }
+  const record = error as { name?: string; Code?: string; $metadata?: { httpStatusCode?: number } };
+  if (record.name === "NoSuchKey" || record.Code === "NoSuchKey") return true;
+  return record.$metadata?.httpStatusCode === 404;
+}
+
 async function readOriginalBytes(storageKey: string) {
   let lastError: unknown;
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -30,6 +39,7 @@ async function readOriginalBytes(storageKey: string) {
       if (!object.Body) return null;
       return Buffer.from(await object.Body.transformToByteArray());
     } catch (err) {
+      if (isR2MissingKeyError(err)) return null;
       lastError = err;
       if (attempt < 2) {
         await new Promise((resolve) => setTimeout(resolve, 350 * (attempt + 1)));
@@ -50,10 +60,13 @@ function resizeToJpeg(bytes: Buffer, maxWidth: number, quality: number) {
 export async function generatePhotoVariants(storageKey: string): Promise<{
   thumbnailKey: string | null;
   previewKey: string | null;
+  originalMissing: boolean;
 }> {
   try {
     const bytes = await readOriginalBytes(storageKey);
-    if (!bytes?.length) return { thumbnailKey: null, previewKey: null };
+    if (!bytes?.length) {
+      return { thumbnailKey: null, previewKey: null, originalMissing: bytes === null };
+    }
 
     const [thumb, preview] = await Promise.all([
       resizeToJpeg(bytes, THUMB_MAX_WIDTH, 80),
@@ -82,15 +95,21 @@ export async function generatePhotoVariants(storageKey: string): Promise<{
       ),
     ]);
 
-    return { thumbnailKey, previewKey };
+    return { thumbnailKey, previewKey, originalMissing: false };
   } catch (err) {
-    console.error("Photo variant generation failed", storageKey, err);
-    return { thumbnailKey: null, previewKey: null };
+    if (!isR2MissingKeyError(err)) {
+      console.error("Photo variant generation failed", storageKey, err);
+    }
+    return {
+      thumbnailKey: null,
+      previewKey: null,
+      originalMissing: isR2MissingKeyError(err),
+    };
   }
 }
 
 /** @deprecated Prefer generatePhotoVariants */
 export async function generatePhotoThumbnail(storageKey: string): Promise<string | null> {
-  const { thumbnailKey } = await generatePhotoVariants(storageKey);
+  const { thumbnailKey, originalMissing: _om } = await generatePhotoVariants(storageKey);
   return thumbnailKey;
 }

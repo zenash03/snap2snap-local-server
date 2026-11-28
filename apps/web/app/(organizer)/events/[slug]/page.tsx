@@ -47,6 +47,10 @@ import {
 import { useEventRoute } from "@/components/organizer/event-route-context";
 import { invalidateOrganizerEventsCache } from "@/lib/organizer-events";
 import { EventHomeSkeleton } from "@/components/organizer/organizer-loading-skeletons";
+import {
+  EventSlideshowOverlay,
+  enterBrowserFullscreen,
+} from "@/components/event-slideshow-overlay";
 
 type EventRecord = {
   id: string;
@@ -62,6 +66,7 @@ type EventRecord = {
   photoWallCoverBackground?: boolean;
   mediaCount?: number;
   features?: { photoWall?: boolean };
+  slideshowStyle?: "classic" | "deck" | "rain" | "mosaic";
 };
 
 export default function EventDashboardPage() {
@@ -75,6 +80,7 @@ export default function EventDashboardPage() {
   const [shareOpen, setShareOpen] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const [savingWallBg, setSavingWallBg] = useState(false);
+  const [photoWallOpen, setPhotoWallOpen] = useState(false);
 
   const baseWebUrl = useBaseWebUrl();
   const albumUrl = event ? `${baseWebUrl}/e/${event.slug}` : "";
@@ -430,15 +436,17 @@ export default function EventDashboardPage() {
                 value={slideshowUrl.replace(/^https?:\/\//, "")}
                 className="min-w-0 flex-1 rounded-xl border bg-background px-3 py-2 text-sm"
               />
-              <a
-                href={slideshowUrl}
-                target="_blank"
-                rel="noreferrer"
+              <button
+                type="button"
+                onClick={() => {
+                  setPhotoWallOpen(true);
+                  void enterBrowserFullscreen();
+                }}
                 className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-primary px-3 text-sm font-medium text-primary-foreground"
               >
                 Open
                 <ExternalLink className="h-3.5 w-3.5" />
-              </a>
+              </button>
             </div>
 
             <div
@@ -507,6 +515,21 @@ export default function EventDashboardPage() {
         eventDate={event.eventDate}
         qrImageUrl={qrImageUrl}
         onDownload={handleDownloadQrTemplate}
+      />
+
+      <EventSlideshowOverlay
+        open={photoWallOpen}
+        onClose={() => setPhotoWallOpen(false)}
+        mediaPath={`/events/${event.slug}/media`}
+        eventName={event.name}
+        variant="wall"
+        defaultStyle={event.slideshowStyle ?? "rain"}
+        persistKey={`${event.slug}-wall`}
+        coverBackgroundUrl={
+          event.photoWallCoverBackground === true && event.coverImageUrl
+            ? event.coverImageUrl
+            : null
+        }
       />
     </div>
   );

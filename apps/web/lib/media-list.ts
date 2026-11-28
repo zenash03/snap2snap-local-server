@@ -36,6 +36,47 @@ export function appendUniqueById<T extends { id: string }>(
   return extra.length ? [...existing, ...extra] : existing;
 }
 
+export function mergeLatestById<
+  T extends {
+    id: string;
+    createdAt: string;
+    url: string;
+    thumbnailUrl?: string;
+    previewUrl?: string;
+    thumbnailReady?: boolean;
+  },
+>(existing: T[], incoming: T[], acceptedIds: Set<string>): T[] {
+  if (incoming.length === 0) return existing;
+  const incomingById = new Map(incoming.map((item) => [item.id, item]));
+  let changed = false;
+  const updated = existing.map((item) => {
+    const next = incomingById.get(item.id);
+    if (!next) return item;
+    if (
+      next.url === item.url &&
+      next.thumbnailUrl === item.thumbnailUrl &&
+      next.previewUrl === item.previewUrl &&
+      next.thumbnailReady === item.thumbnailReady
+    ) {
+      return item;
+    }
+    changed = true;
+    return {
+      ...item,
+      url: next.url,
+      thumbnailUrl: next.thumbnailUrl,
+      previewUrl: next.previewUrl,
+      thumbnailReady: next.thumbnailReady,
+    };
+  });
+  const known = new Set(existing.map((item) => item.id));
+  const fresh = incoming
+    .filter((item) => acceptedIds.has(item.id) && !known.has(item.id))
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  if (fresh.length === 0 && !changed) return existing;
+  return [...fresh, ...updated];
+}
+
 export function prependNewerById<T extends { id: string }>(
   existing: T[],
   newestPage: T[]

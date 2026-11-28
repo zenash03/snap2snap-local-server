@@ -9,6 +9,7 @@ import { fetchAuthMe } from "@/lib/auth-redirect";
 import { ApiError } from "@/lib/api";
 import { LoadingIndicator } from "@/components/loading-indicator";
 import { DownloadQueuePanel } from "@/components/download-queue-panel";
+import { DeleteQueuePanel } from "@/components/delete-queue-panel";
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -87,6 +88,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         </div>
       </div>
       <DownloadQueuePanel />
+      <DeleteQueuePanel />
     </div>
   );
 }

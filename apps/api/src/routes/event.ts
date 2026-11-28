@@ -15,8 +15,9 @@ import {
   listEventsQuerySchema,
   guestMediaQuerySchema,
   likeMediaSchema,
+  deleteEventMediaSchema,
 } from "@app/shared/validators";
-import { count, desc, eq, lt, and, sql, or, ilike, inArray, type SQLWrapper } from "drizzle-orm";
+import { count, desc, eq, gt, lt, and, sql, or, ilike, inArray, type SQLWrapper } from "drizzle-orm";
 import { contentMatchesDeclared } from "../lib/media-sniff.js";
 import { consumeSharedRateLimit } from "../lib/distributed-rate-limit.js";
 import { RATE_LIMIT_POLICY } from "../lib/rate-limit-policy.js";
@@ -35,7 +36,7 @@ import { R2_BUCKET, getSignedReadUrl, getSignedUploadUrl, r2 } from "../lib/r2.j
 import { presentGalleryMedia, presentGuestMedia } from "../lib/media-present.js";
 import { isPhotoMime } from "../lib/media-thumbnail.js";
 import { schedulePhotoVariantsIfNeeded } from "../lib/ensure-photo-variants.js";
-import { deleteMediaObjects } from "../lib/media-storage.js";
+import { deleteMediaObjects, purgeR2Prefix } from "../lib/media-storage.js";
 import {
   GuestUploadRejectedError,
   insertGuestMedia,
@@ -85,6 +86,7 @@ const PLAN_FEATURE_ERRORS = {
   revealDate: "Gallery reveal date requires a Pro plan",
   moderation: "Media moderation requires a Premium or Pro plan",
   photoWall: "Live photo wall is not included on this plan",
+  deleteAll: "Delete all is not included on this plan",
 } as const;
 
 function isUniqueViolation(error: unknown) {
@@ -732,6 +734,41 @@ export const eventRoutes = new Hono()
       });
     }
   )
+  .get("/:slug/media/latest", jwt({ secret: JWT_SECRET, alg: "HS256" }), async (c) => {
+    const { sub: organizerId } = c.get("jwtPayload") as { sub: string };
+    const slug = c.req.param("slug");
+    const afterRaw = c.req.query("after");
+    const after = afterRaw ? new Date(afterRaw) : null;
+    const validAfter = after && !Number.isNaN(after.getTime()) ? after : null;
+
+    const [event] = await db.select().from(events).where(eq(events.slug, slug));
+    if (!event || event.organizerId !== organizerId) {
+      return c.json({ error: "Event not found" }, 404);
+    }
+
+    const rows = await db
+      .select()
+      .from(media)
+      .where(
+        validAfter
+          ? and(eq(media.eventId, event.id), gt(media.createdAt, validAfter))
+          : eq(media.eventId, event.id)
+      )
+      .orderBy(desc(media.createdAt))
+      .limit(30);
+
+    const items = await Promise.all(
+      rows.map((m) => {
+        schedulePhotoVariantsIfNeeded(c, m);
+        return presentGalleryMedia(m, {
+          status: m.status,
+          likesCount: m.likesCount ?? 0,
+        });
+      })
+    );
+
+    return c.json(items);
+  })
   .get("/:slug/media", jwt({ secret: JWT_SECRET, alg: "HS256" }), async (c) => {
     const { sub: organizerId } = c.get("jwtPayload") as { sub: string };
     const slug = c.req.param("slug");
@@ -759,6 +796,66 @@ export const eventRoutes = new Hono()
 
     return c.json(items);
   })
+  .post(
+    "/:slug/media/delete",
+    jwt({ secret: JWT_SECRET, alg: "HS256" }),
+    zValidator("json", deleteEventMediaSchema),
+    async (c) => {
+      const { sub: organizerId } = c.get("jwtPayload") as { sub: string };
+      const slug = c.req.param("slug");
+      const { ids } = c.req.valid("json");
+
+      const [event] = await db.select().from(events).where(eq(events.slug, slug));
+      if (!event || event.organizerId !== organizerId) {
+        return c.json({ error: "Event not found" }, 404);
+      }
+      if (!canUseFeature(event, "deleteAll")) {
+        return c.json({ error: PLAN_FEATURE_ERRORS.deleteAll }, 403);
+      }
+
+      const rows = await db
+        .select()
+        .from(media)
+        .where(and(eq(media.eventId, event.id), inArray(media.id, ids)));
+      const found = new Set(rows.map((row) => row.id));
+      const deleted: string[] = [];
+      const failed: string[] = [];
+      for (const id of ids) {
+        if (!found.has(id)) failed.push(id);
+      }
+
+      for (const item of rows) {
+        try {
+          await deleteMediaObjects(item);
+          await db.delete(media).where(and(eq(media.id, item.id), eq(media.eventId, event.id)));
+          deleted.push(item.id);
+        } catch {
+          failed.push(item.id);
+        }
+      }
+
+      return c.json({ deleted, failed });
+    }
+  )
+  .post(
+    "/:slug/media/purge-storage",
+    jwt({ secret: JWT_SECRET, alg: "HS256" }),
+    async (c) => {
+      const { sub: organizerId } = c.get("jwtPayload") as { sub: string };
+      const slug = c.req.param("slug");
+
+      const [event] = await db.select().from(events).where(eq(events.slug, slug));
+      if (!event || event.organizerId !== organizerId) {
+        return c.json({ error: "Event not found" }, 404);
+      }
+      if (!canUseFeature(event, "deleteAll")) {
+        return c.json({ error: PLAN_FEATURE_ERRORS.deleteAll }, 403);
+      }
+
+      const { deleted } = await purgeR2Prefix(mediaKeyPrefix(event.id));
+      return c.json({ deleted });
+    }
+  )
   .delete(
     "/:slug/media/:id",
     jwt({ secret: JWT_SECRET, alg: "HS256" }),
@@ -1022,7 +1119,9 @@ export const publicEventRoutes = new Hono()
       coverLayout: event.coverLayout,
       coverOverlay: event.coverOverlay,
       slideshowStyle:
-        event.slideshowStyle === "rain" ? "deck" : (event.slideshowStyle ?? "classic"),
+        event.slideshowStyle === "rain" || event.slideshowStyle === "mosaic"
+          ? "deck"
+          : (event.slideshowStyle ?? "classic"),
       uploadWindowMonths: getUploadWindowMonths(event),
       photoWallEnabled: canUseFeature(event, "photoWall"),
       moderationEnabled: canUseFeature(event, "moderation"),

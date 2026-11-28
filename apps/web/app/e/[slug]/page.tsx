@@ -32,11 +32,9 @@ import {
   HeartIcon,
   ImageIcon,
   LockKeyIcon,
-  PlayIcon,
   PlusIcon,
   ShareNetworkIcon,
 } from "@phosphor-icons/react";
-import { EventSlideshowOverlay } from "@/components/event-slideshow-overlay";
 import { LazyGalleryPhoto, GalleryViewPhoto, LazyVideo } from "@/components/lazy-media";
 import { GuestUploadDialog } from "@/components/guest-upload-dialog";
 import { GuestMyUploadsDialog } from "@/components/guest-my-uploads";
@@ -79,10 +77,8 @@ type PublicEvent = {
 
   coverLayout: "banner" | "card";
   coverOverlay: "none" | "gradient";
-  slideshowStyle?: "classic" | "deck" | "rain";
   likesEnabled?: boolean;
   requireMediaApproval?: boolean;
-  photoWallEnabled?: boolean;
   leaderboardEnabled?: boolean;
   votingEnabled?: boolean;
   votingDeadline?: string | null;
@@ -313,10 +309,6 @@ export default function GuestEventPage() {
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(0);
   const [downloading, setDownloading] = useState(false);
-
-  // Slideshow overlay
-  const [slideshowOpen, setSlideshowOpen] = useState(false);
-  const [slideshowStartIndex, setSlideshowStartIndex] = useState(0);
 
   useEffect(() => {
     const loadEvent = async () => {
@@ -588,11 +580,6 @@ export default function GuestEventPage() {
 
   const currentLightboxItem = media[lightboxIndex] ?? null;
 
-  const openSlideshow = (startIndex = 0) => {
-    setSlideshowStartIndex(startIndex);
-    setSlideshowOpen(true);
-  };
-
   const openLightbox = (index: number) => {
     setLightboxIndex(index);
     setLightboxOpen(true);
@@ -817,19 +804,6 @@ export default function GuestEventPage() {
             <PlusIcon weight="bold" className="size-5" />
             Add photos
           </Button>
-
-          {galleryUnlocked && event.photoWallEnabled && media.length > 0 && (
-            <Button
-              type="button"
-              variant="outline"
-              aria-label="Slideshow"
-              title="Slideshow"
-              className={cn("size-12 shrink-0 rounded-2xl border p-0 sm:size-14", t.tileBtn)}
-              onClick={() => openSlideshow()}
-            >
-              <PlayIcon weight="fill" className="size-5 sm:size-6" />
-            </Button>
-          )}
 
           {guestId && (
             <GuestMyUploadsDialog
@@ -1153,20 +1127,6 @@ export default function GuestEventPage() {
           </div>
         </DialogContent>
       </Dialog>
-
-      <EventSlideshowOverlay
-        open={slideshowOpen && Boolean(event.photoWallEnabled)}
-        onClose={() => setSlideshowOpen(false)}
-        items={media}
-        hasMore={mediaHasMore}
-        totalCount={mediaTotalCount}
-        onLoadMore={(options) => loadMedia(false, options)}
-        eventName={event.name}
-        initialIndex={slideshowStartIndex}
-        variant="slideshow"
-        defaultStyle={event.slideshowStyle === "deck" ? "deck" : "classic"}
-        lockStyle
-      />
 
       <Dialog open={Boolean(shareItem)} onOpenChange={(open) => !open && setShareItem(null)}>
         <DialogContent className="max-w-lg rounded-2xl">

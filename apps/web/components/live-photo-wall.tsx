@@ -3,19 +3,21 @@
 import { useEffect, useRef, useState, type AnimationEvent, type CSSProperties } from "react";
 import { PlayIcon } from "@phosphor-icons/react";
 import type { SlideshowMedia } from "@/components/event-slideshow-overlay";
+import { preloadStill, wallStillUrl } from "@/lib/wall-still";
 
 type CelebrateKind = "firework" | "flower";
 
 type WallDrop = {
   key: number;
   mediaId: string;
-  left: number;
-  width: number;
-  duration: number;
-  delay: number;
-  drift: number;
+  lane: number;
+  y: number;
+  vy: number;
+  baseVy: number;
   tilt: number;
   kind: CelebrateKind | null;
+  celebrate: boolean;
+  pushed: boolean;
 };
 
 type WallSession = {
@@ -23,10 +25,14 @@ type WallSession = {
   newestAt: number;
   queue: string[];
   drops: WallDrop[];
-  debutIds: string[];
 };
 
+type Stage = { w: number; h: number };
+
 const MAX_CELEBRATIONS = 3;
+const MIN_VY = 42;
+const MAX_VY = 210;
+const CARD_GAP = 18;
 const SPARK_COLORS = ["#ffe56a", "#ff5ea8", "#7af0ff", "#ffffff", "#c084fc", "#ffb347"];
 const PETAL_COLORS = ["#ff7eb3", "#ffd1e3", "#fff4b8", "#ff9f6e", "#f4f4ff", "#ffd166"];
 
@@ -37,37 +43,143 @@ function nextDropKey() {
   return dropKey;
 }
 
-function dropCount() {
-  if (typeof window === "undefined") return 12;
-  return Math.min(18, Math.max(8, Math.round(window.innerWidth / 110)));
+function stageMetrics(width: number) {
+  const cardW = Math.round(Math.min(220, Math.max(120, width * 0.15)));
+  const lanePitch = cardW + 40;
+  const lanes = Math.max(1, Math.floor(Math.max(width, lanePitch) / lanePitch));
+  const laneW = width / lanes;
+  const cardH = Math.round(cardW * (4 / 3) + 56);
+  return { cardW, cardH, lanes, laneW, gap: CARD_GAP };
 }
 
-function cardWidth() {
-  const viewport = typeof window === "undefined" ? 1280 : window.innerWidth;
-  const base = Math.min(250, Math.max(132, viewport * 0.16));
-  return Math.round(base * (0.78 + Math.random() * 0.42));
+function cruiseSpeed() {
+  return 52 + Math.random() * 34;
 }
 
-function createDrop(item: SlideshowMedia, kind: CelebrateKind | null, ambient = false): WallDrop {
-  const duration = 9 + Math.random() * 7;
+function makeDrop(
+  item: SlideshowMedia,
+  lane: number,
+  y: number,
+  kind: CelebrateKind | null
+): WallDrop {
+  const vy = cruiseSpeed();
   return {
     key: nextDropKey(),
     mediaId: item.id,
-    left: 2 + Math.random() * 84,
-    width: cardWidth(),
-    duration,
-    delay: ambient ? -Math.random() * duration : 0,
-    drift: Math.round(-56 + Math.random() * 112),
-    tilt: Math.round(-10 + Math.random() * 20),
+    lane,
+    y,
+    vy,
+    baseVy: vy,
+    tilt: Math.round(-2 + Math.random() * 4),
     kind,
+    celebrate: kind != null,
+    pushed: false,
   };
 }
 
-function createAmbient(media: SlideshowMedia[]) {
-  const count = dropCount();
-  return Array.from({ length: count }, (_, index) =>
-    createDrop(media[index % media.length], null, true)
-  );
+function createAmbient(media: SlideshowMedia[], width: number, height: number) {
+  const { lanes, cardH, gap } = stageMetrics(width);
+  const span = cardH + gap;
+  const perLane = Math.max(1, Math.floor((height + cardH) / span));
+  const drops: WallDrop[] = [];
+  for (let lane = 0; lane < lanes; lane += 1) {
+    for (let index = 0; index < perLane; index += 1) {
+      const item = media[(lane * perLane + index) % media.length];
+      drops.push(makeDrop(item, lane, -cardH + index * span, null));
+    }
+  }
+  return drops;
+}
+
+function pickLane(drops: WallDrop[], lanes: number, targetY: number) {
+  let best = 0;
+  let bestDist = -1;
+  for (let lane = 0; lane < lanes; lane += 1) {
+    let nearest = Number.POSITIVE_INFINITY;
+    for (const drop of drops) {
+      if (drop.lane !== lane) continue;
+      nearest = Math.min(nearest, Math.abs(drop.y - targetY));
+    }
+    if (nearest > bestDist) {
+      bestDist = nearest;
+      best = lane;
+    }
+  }
+  return best;
+}
+
+function reflowDrops(drops: WallDrop[], width: number) {
+  const { lanes, cardH, gap } = stageMetrics(width);
+  const span = cardH + gap;
+  drops.forEach((drop, index) => {
+    drop.lane = index % lanes;
+  });
+  for (let lane = 0; lane < lanes; lane += 1) {
+    const group = drops.filter((drop) => drop.lane === lane).sort((a, b) => a.y - b.y);
+    for (let index = 1; index < group.length; index += 1) {
+      const minY = group[index - 1].y + span;
+      if (group[index].y < minY) group[index].y = minY;
+    }
+  }
+}
+
+function stepRain(session: WallSession, stage: Stage, dt: number, media: SlideshowMedia[]) {
+  const { cardH, gap, lanes } = stageMetrics(stage.w);
+  const span = cardH + gap;
+  let changed = false;
+  for (const drop of session.drops) {
+    drop.pushed = false;
+    if (drop.vy > 0) drop.y += drop.vy * dt;
+  }
+
+  for (let lane = 0; lane < lanes; lane += 1) {
+    const group = session.drops.filter((drop) => drop.lane === lane).sort((a, b) => a.y - b.y);
+    for (let index = 0; index < group.length - 1; index += 1) {
+      const upper = group[index];
+      const lower = group[index + 1];
+      if (upper.y > stage.h && lower.y > stage.h) continue;
+      const minY = upper.y + span;
+      if (lower.y >= minY) continue;
+      const push = minY - lower.y;
+      lower.y += push;
+      lower.vy = Math.min(MAX_VY, lower.vy + 80);
+      upper.vy = Math.max(MIN_VY, Math.min(upper.vy, lower.vy) * 0.9);
+      lower.pushed = true;
+      upper.pushed = true;
+    }
+
+    const waiting = group.filter((drop) => drop.y > stage.h).sort((a, b) => a.y - b.y);
+    const active = group.filter((drop) => drop.y <= stage.h);
+    let top = Number.POSITIVE_INFINITY;
+    for (const drop of active) top = Math.min(top, drop.y);
+    if (waiting.length > 0 && top > span) {
+      const drop = waiting[0];
+      drop.y = -cardH - gap;
+      drop.vy = drop.baseVy;
+      drop.celebrate = false;
+      drop.kind = null;
+      if (media.length > 0) {
+        const next = media[Math.floor(Math.random() * media.length)];
+        if (next.id !== drop.mediaId) {
+          drop.mediaId = next.id;
+          changed = true;
+        }
+      }
+      waiting.shift();
+    }
+    waiting.forEach((drop, index) => {
+      drop.y = stage.h + 8 + index * span;
+      drop.vy = 0;
+    });
+  }
+
+  for (const drop of session.drops) {
+    if (drop.pushed || drop.y > stage.h) continue;
+    drop.vy += (drop.baseVy - drop.vy) * Math.min(1, dt * 1.4);
+    drop.vy = Math.max(MIN_VY, Math.min(MAX_VY, drop.vy));
+  }
+
+  return changed;
 }
 
 function celebrateKind(index: number): CelebrateKind {
@@ -83,15 +195,22 @@ function newestUploadAt(items: SlideshowMedia[]) {
   return items.reduce((max, item) => Math.max(max, uploadedAt(item)), 0);
 }
 
-function stillUrl(item: SlideshowMedia) {
-  if (item.thumbnailUrl) return item.thumbnailUrl;
-  if (item.previewUrl) return item.previewUrl;
-  if (item.type === "photo" || item.mimeType.startsWith("image/")) return item.url;
-  return "";
+function usePrefersReducedMotion() {
+  const [reduced, setReduced] = useState(false);
+
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const apply = () => setReduced(media.matches);
+    apply();
+    media.addEventListener("change", apply);
+    return () => media.removeEventListener("change", apply);
+  }, []);
+
+  return reduced;
 }
 
 function WallMedia({ item, celebrate }: { item: SlideshowMedia; celebrate: boolean }) {
-  const image = stillUrl(item);
+  const image = wallStillUrl(item);
   const showVideo = item.type === "video" && (celebrate || !image);
   const label = item.guestName ?? item.caption ?? "";
 
@@ -113,6 +232,8 @@ function WallMedia({ item, celebrate }: { item: SlideshowMedia; celebrate: boole
             alt={label || "Uploaded media"}
             className="size-full object-cover"
             draggable={false}
+            decoding="async"
+            fetchPriority={celebrate ? "high" : "auto"}
           />
         )}
         {item.type === "video" && !showVideo && (
@@ -177,20 +298,6 @@ function FlowerBurst() {
   );
 }
 
-function usePrefersReducedMotion() {
-  const [reduced, setReduced] = useState(false);
-
-  useEffect(() => {
-    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const apply = () => setReduced(media.matches);
-    apply();
-    media.addEventListener("change", apply);
-    return () => media.removeEventListener("change", apply);
-  }, []);
-
-  return reduced;
-}
-
 export function LivePhotoWall({
   media,
   paused,
@@ -201,140 +308,204 @@ export function LivePhotoWall({
   const reducedMotion = usePrefersReducedMotion();
   const mediaRef = useRef(media);
   mediaRef.current = media;
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
+  const sessionRef = useRef<WallSession | null>(null);
+  const stageRef = useRef<Stage>({ w: 0, h: 0 });
+  const layerRef = useRef<HTMLDivElement>(null);
+  const nodesRef = useRef<Map<number, HTMLDivElement>>(new Map());
+  const generation = useRef(0);
   const [session, setSession] = useState<WallSession | null>(null);
 
+  const publish = (next: WallSession) => {
+    sessionRef.current = next;
+    setSession({ ...next, drops: [...next.drops] });
+  };
+
   useEffect(() => {
-    if (media.length === 0) return;
-    setSession((prev) => {
-      if (!prev) {
-        return {
+    const el = layerRef.current;
+    if (!el || reducedMotion) return;
+    const measure = () => {
+      const rect = el.getBoundingClientRect();
+      const next = {
+        w: rect.width || window.innerWidth,
+        h: rect.height || window.innerHeight,
+      };
+      const prev = stageRef.current;
+      stageRef.current = next;
+      if (sessionRef.current && (prev.w !== next.w || prev.h !== next.h) && next.w > 0) {
+        reflowDrops(sessionRef.current.drops, next.w);
+      }
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [reducedMotion, media.length]);
+
+  useEffect(() => {
+    if (reducedMotion || media.length === 0) return;
+    const gen = (generation.current += 1);
+    const stage = () => {
+      const current = stageRef.current;
+      return {
+        w: current.w || window.innerWidth,
+        h: current.h || window.innerHeight,
+      };
+    };
+
+    void (async () => {
+      const size = stage();
+      const current = sessionRef.current;
+      if (!current) {
+        if (generation.current !== gen) return;
+        publish({
           known: media.map((item) => item.id),
           newestAt: newestUploadAt(media),
           queue: [],
-          drops: createAmbient(media),
-          debutIds: [],
-        };
+          drops: createAmbient(media, size.w, size.h),
+        });
+        return;
       }
-      const known = new Set(prev.known);
+
+      const known = new Set(current.known);
       const fresh = media.filter((item) => !known.has(item.id));
-      if (fresh.length === 0) return prev;
-
-      const arrivals = fresh.filter((item) => uploadedAt(item) >= prev.newestAt && prev.newestAt > 0);
-      const queue = [...prev.queue];
-      let newestAt = prev.newestAt;
-      for (const item of fresh) {
-        known.add(item.id);
-        newestAt = Math.max(newestAt, uploadedAt(item));
-      }
-      for (const item of arrivals) queue.push(item.id);
-
-      const spawned: WallDrop[] = [];
-      let room = Math.max(0, MAX_CELEBRATIONS - prev.drops.filter((drop) => drop.kind).length);
-      let kindIndex = known.size;
+      if (fresh.length === 0) return;
+      const arrivals = fresh.filter(
+        (item) => uploadedAt(item) >= current.newestAt && current.newestAt > 0
+      );
+      const queue = [...current.queue, ...arrivals.map((item) => item.id)];
+      let room = Math.max(0, MAX_CELEBRATIONS - current.drops.filter((drop) => drop.celebrate).length);
+      const pending: SlideshowMedia[] = [];
       while (room > 0 && queue.length > 0) {
         const id = queue.shift();
         const item = id ? media.find((entry) => entry.id === id) : undefined;
-        if (item) spawned.push(createDrop(item, celebrateKind(kindIndex)));
-        kindIndex += 1;
+        if (item) pending.push(item);
         room -= 1;
       }
+      await Promise.all(pending.map((item) => preloadStill(wallStillUrl(item))));
+      if (generation.current !== gen || !sessionRef.current) return;
 
-      return {
+      const sessionNow = sessionRef.current;
+      const metrics = stageMetrics(stage().w);
+      const targetY = stage().h * 0.1;
+      let kindIndex = known.size;
+      const spawned = pending.map((item) => {
+        const lane = pickLane(sessionNow.drops, metrics.lanes, targetY);
+        const drop = makeDrop(item, lane, targetY, celebrateKind(kindIndex));
+        kindIndex += 1;
+        return drop;
+      });
+      for (const item of fresh) known.add(item.id);
+      publish({
         known: [...known],
-        newestAt,
+        newestAt: Math.max(sessionNow.newestAt, newestUploadAt(fresh)),
         queue,
-        drops: [...prev.drops, ...spawned],
-        debutIds: [...prev.debutIds, ...arrivals.map((item) => item.id)],
-      };
-    });
-  }, [media]);
+        drops: [...sessionNow.drops, ...spawned],
+      });
+    })();
+    return () => {
+      generation.current += 1;
+    };
+  }, [media, reducedMotion]);
 
-  if (!session || media.length === 0) return null;
-
-  const byId = new Map(media.map((item) => [item.id, item]));
-
-  const finishDrop = (key: number, kind: CelebrateKind | null) => {
-    const pool = mediaRef.current;
-    if (pool.length === 0) return;
-    setSession((prev) => {
-      if (!prev) return prev;
-      if (kind) {
-        const queue = [...prev.queue];
-        const nextId = queue.shift();
-        const nextItem = nextId ? pool.find((item) => item.id === nextId) : undefined;
-        const drops = prev.drops.filter((drop) => drop.key !== key);
-        if (nextItem) {
-          drops.push(createDrop(nextItem, celebrateKind(prev.known.length + drops.length)));
+  useEffect(() => {
+    if (reducedMotion || media.length === 0) return;
+    let frame = 0;
+    let last = performance.now();
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const live = sessionRef.current;
+      const stage = stageRef.current;
+      if (!pausedRef.current && live && stage.w > 0 && stage.h > 0) {
+        const changed = stepRain(live, stage, dt, mediaRef.current);
+        const metrics = stageMetrics(stage.w);
+        for (const drop of live.drops) {
+          const node = nodesRef.current.get(drop.key);
+          if (!node) continue;
+          const left = drop.lane * metrics.laneW + (metrics.laneW - metrics.cardW) / 2;
+          node.style.left = `${left}px`;
+          node.style.width = `${metrics.cardW}px`;
+          node.style.transform = `translate3d(0, ${drop.y}px, 0) rotate(${drop.tilt}deg)`;
         }
-        return { ...prev, queue, drops };
+        if (changed) setSession({ ...live, drops: [...live.drops] });
       }
-      const item = pool[Math.floor(Math.random() * pool.length)];
-      return {
-        ...prev,
-        drops: prev.drops.map((drop) => (drop.key === key ? createDrop(item, null) : drop)),
-      };
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [reducedMotion, media.length]);
+
+  const finishCelebration = (key: number) => {
+    const live = sessionRef.current;
+    const pool = mediaRef.current;
+    if (!live) return;
+    const drop = live.drops.find((item) => item.key === key);
+    if (!drop?.celebrate) return;
+    drop.celebrate = false;
+    const nextId = live.queue.shift();
+    const nextItem = nextId ? pool.find((item) => item.id === nextId) : undefined;
+    if (!nextItem) {
+      publish(live);
+      return;
+    }
+    void preloadStill(wallStillUrl(nextItem)).then(() => {
+      const sessionNow = sessionRef.current;
+      if (!sessionNow) return;
+      const size = stageRef.current.h || window.innerHeight;
+      const metrics = stageMetrics(stageRef.current.w || window.innerWidth);
+      const lane = pickLane(sessionNow.drops, metrics.lanes, size * 0.1);
+      sessionNow.drops = [
+        ...sessionNow.drops,
+        makeDrop(nextItem, lane, size * 0.1, celebrateKind(sessionNow.known.length)),
+      ];
+      publish(sessionNow);
     });
   };
 
-  const clearDebut = (id: string) => {
-    setSession((prev) => {
-      if (!prev || !prev.debutIds.includes(id)) return prev;
-      return { ...prev, debutIds: prev.debutIds.filter((itemId) => itemId !== id) };
-    });
-  };
+  if (media.length === 0) return null;
 
   if (reducedMotion) {
-    const items = media.slice(0, 18);
     return (
       <div className="grid w-full max-w-6xl grid-cols-2 gap-3 px-6 sm:grid-cols-3 md:grid-cols-4">
-        {items.map((item) => {
-          const debut = session.debutIds.includes(item.id);
-          return (
-            <div
-              key={item.id}
-              className={debut ? "wall-flip is-celebrate" : undefined}
-              onAnimationEnd={(event) => {
-                if (event.target !== event.currentTarget) return;
-                clearDebut(item.id);
-              }}
-            >
-              {debut && (session.debutIds.indexOf(item.id) % 2 === 0 ? <FireworkBurst /> : <FlowerBurst />)}
-              <WallMedia item={item} celebrate={debut} />
-            </div>
-          );
-        })}
+        {media.slice(0, 18).map((item) => (
+          <WallMedia key={item.id} item={item} celebrate={false} />
+        ))}
       </div>
     );
   }
 
+  const metrics = stageMetrics(stageRef.current.w || 1280);
+  const byId = new Map(media.map((item) => [item.id, item]));
+
   return (
-    <div className={paused ? "wall-layer is-paused" : "wall-layer"} aria-hidden>
-      {session.drops.map((drop) => {
+    <div ref={layerRef} className={paused ? "wall-layer is-paused" : "wall-layer"} aria-hidden>
+      {session?.drops.map((drop) => {
         const item = byId.get(drop.mediaId);
         if (!item) return null;
-        const style = {
-          left: `${drop.left}%`,
-          width: drop.width,
-          animationDuration: `${drop.duration}s`,
-          animationDelay: `${drop.delay}s`,
-          "--drift": `${drop.drift}px`,
-          "--tilt": `${drop.tilt}deg`,
-        } as CSSProperties;
+        const left = drop.lane * metrics.laneW + (metrics.laneW - metrics.cardW) / 2;
         return (
           <div
             key={drop.key}
-            className={drop.kind ? "wall-drop is-debut" : "wall-drop"}
-            style={style}
-            onAnimationEnd={(event: AnimationEvent<HTMLDivElement>) => {
-              if (event.target !== event.currentTarget) return;
-              if (!event.animationName.includes("wall-rain")) return;
-              finishDrop(drop.key, drop.kind);
+            ref={(node) => {
+              if (node) nodesRef.current.set(drop.key, node);
+              else nodesRef.current.delete(drop.key);
             }}
+            className={drop.celebrate ? "wall-drop is-debut" : "wall-drop"}
+            style={{ left, width: metrics.cardW, transform: `translate3d(0, ${drop.y}px, 0) rotate(${drop.tilt}deg)` }}
           >
-            <div className={drop.kind ? "wall-flip is-celebrate" : "wall-flip"}>
-              {drop.kind === "firework" && <FireworkBurst />}
-              {drop.kind === "flower" && <FlowerBurst />}
-              <WallMedia item={item} celebrate={Boolean(drop.kind)} />
+            <div
+              className={drop.celebrate ? "wall-flip is-celebrate" : "wall-flip"}
+              onAnimationEnd={(event: AnimationEvent<HTMLDivElement>) => {
+                if (event.target !== event.currentTarget) return;
+                if (!event.animationName.includes("wall-card-flip")) return;
+                finishCelebration(drop.key);
+              }}
+            >
+              {drop.kind === "firework" && drop.celebrate && <FireworkBurst />}
+              {drop.kind === "flower" && drop.celebrate && <FlowerBurst />}
+              <WallMedia item={item} celebrate={drop.celebrate} />
             </div>
           </div>
         );

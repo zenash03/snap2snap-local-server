@@ -19,6 +19,7 @@ type PlanCapabilities = {
   pov: boolean;
   revealDate: boolean;
   photoWall: boolean;
+  deleteAll: boolean;
   uploadWindowMonths: number;
 };
 
@@ -32,6 +33,7 @@ const EMPTY_CAPABILITIES: PlanCapabilities = {
   pov: false,
   revealDate: false,
   photoWall: false,
+  deleteAll: false,
   uploadWindowMonths: 1,
 };
 
@@ -47,6 +49,7 @@ const CAPABILITY_FIELDS: {
   { key: "pov", label: "POV disposable-camera mode" },
   { key: "revealDate", label: "Scheduled gallery reveal" },
   { key: "photoWall", label: "Live photo wall / slideshow" },
+  { key: "deleteAll", label: "Delete all photos and videos" },
 ];
 
 type PlanRecord = {

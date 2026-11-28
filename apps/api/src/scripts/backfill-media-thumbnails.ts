@@ -34,6 +34,10 @@ async function main() {
     if (!isPhotoMime(row.mimeType)) continue;
 
     const variants = await generatePhotoVariants(row.storageKey);
+    if (variants.originalMissing) {
+      await db.delete(media).where(eq(media.id, row.id));
+      continue;
+    }
     if (!variants.thumbnailKey && !variants.previewKey) {
       failed += 1;
       continue;

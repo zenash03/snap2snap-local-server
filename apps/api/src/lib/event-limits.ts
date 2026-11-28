@@ -16,7 +16,8 @@ export type PlanFeature =
   | "guestLikes"
   | "pov"
   | "revealDate"
-  | "photoWall";
+  | "photoWall"
+  | "deleteAll";
 
 export type PlanLimits = {
   maxMediaCount: number;
@@ -28,6 +29,7 @@ export type PlanLimits = {
   pov: boolean;
   revealDate: boolean;
   photoWall: boolean;
+  deleteAll: boolean;
   uploadWindowMonths: number;
 };
 
@@ -41,6 +43,7 @@ export type StoredPlanCapabilities = {
   allowPov: boolean | null;
   allowRevealDate: boolean | null;
   allowPhotoWall: boolean | null;
+  allowDeleteAll: boolean | null;
   uploadWindowMonths: number | null;
 };
 
@@ -55,6 +58,7 @@ export const EVENT_LIMITS = {
     pov: false,
     revealDate: false,
     photoWall: false,
+    deleteAll: false,
     uploadWindowMonths: 1,
   },
   premium: {
@@ -67,6 +71,7 @@ export const EVENT_LIMITS = {
     pov: false,
     revealDate: false,
     photoWall: true,
+    deleteAll: true,
     uploadWindowMonths: 1,
   },
   pro: {
@@ -79,6 +84,7 @@ export const EVENT_LIMITS = {
     pov: true,
     revealDate: true,
     photoWall: true,
+    deleteAll: true,
     uploadWindowMonths: 1,
   },
 } as const satisfies Record<string, PlanLimits>;
@@ -95,6 +101,7 @@ const EMPTY_LIMITS: PlanLimits = {
   pov: false,
   revealDate: false,
   photoWall: false,
+  deleteAll: false,
   uploadWindowMonths: 1,
 };
 
@@ -121,6 +128,7 @@ export function limitsFromStoredPlan(
     pov: Boolean(row.allowPov),
     revealDate: Boolean(row.allowRevealDate),
     photoWall: row.allowPhotoWall ?? fallback.photoWall,
+    deleteAll: row.allowDeleteAll ?? fallback.deleteAll,
     uploadWindowMonths: row.uploadWindowMonths ?? fallback.uploadWindowMonths,
   };
 }
@@ -136,6 +144,7 @@ export function storedCapabilityColumns(limits: PlanLimits): StoredPlanCapabilit
     allowPov: limits.pov,
     allowRevealDate: limits.revealDate,
     allowPhotoWall: limits.photoWall,
+    allowDeleteAll: limits.deleteAll,
     uploadWindowMonths: limits.uploadWindowMonths,
   };
 }
@@ -188,6 +197,7 @@ export function featureFlags(event: PlanSubject) {
     pov: canUseFeature(event, "pov"),
     revealDate: canUseFeature(event, "revealDate"),
     photoWall: canUseFeature(event, "photoWall"),
+    deleteAll: canUseFeature(event, "deleteAll"),
     maxMediaCount: getMaxMediaCount(event),
     uploadWindowMonths: getUploadWindowMonths(event),
   };

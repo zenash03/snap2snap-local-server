@@ -5,12 +5,15 @@ import { createPortal } from "react-dom";
 import {
   CaretLeftIcon,
   CaretRightIcon,
+  CornersInIcon,
+  CornersOutIcon,
   PauseIcon,
   PlayIcon,
   XIcon,
 } from "@phosphor-icons/react";
 import { GalleryViewPhoto, LazyGalleryPhoto } from "@/components/lazy-media";
 import { LivePhotoWall } from "@/components/live-photo-wall";
+import { LivePhotoMosaic } from "@/components/live-photo-mosaic";
 import { apiFetch, reportApiError } from "@/lib/api";
 import {
   MEDIA_PAGE_RETRIES,
@@ -20,12 +23,12 @@ import {
   indexOfId,
   isRetryableMediaError,
   mediaPageRetryDelayMs,
-  prependNewerById,
+  mergeLatestById,
   waitMs,
 } from "@/lib/media-list";
 import { cn } from "@/lib/utils";
 
-export type SlideshowStyle = "classic" | "deck" | "rain";
+export type SlideshowStyle = "classic" | "deck" | "rain" | "mosaic";
 
 export type SlideshowMedia = {
   id: string;
@@ -39,6 +42,7 @@ export type SlideshowMedia = {
   url: string;
   previewUrl?: string;
   thumbnailUrl?: string;
+  thumbnailReady?: boolean;
   likesCount?: number;
 };
 
@@ -55,16 +59,16 @@ type EventSlideshowOverlayProps = {
   initialIndex?: number;
   defaultStyle?: SlideshowStyle;
   persistKey?: string;
-  /** Slideshow is the guest album. The live photo wall is a separate screen. */
+  /** `wall` = organizer live photo wall; `slideshow` = fullscreen deck (organizer routes only). */
   variant?: "slideshow" | "wall";
-  /** Guests cannot change the slideshow style. */
+  /** When set, style picker is hidden (e.g. locked slideshow on organizer preview). */
   lockStyle?: boolean;
   /** Event cover image behind the live photo wall (sharp; no blur). */
   coverBackgroundUrl?: string | null;
 };
 
 const SLIDE_DURATION_MS = 4000;
-const RAIN_REFRESH_INTERVAL_MS = 6000;
+const WALL_REFRESH_INTERVAL_MS = 2000;
 const CONTROLS_HIDE_MS = 2000;
 
 function storageKey(persistKey?: string) {
@@ -75,7 +79,9 @@ function readStoredStyle(persistKey?: string): SlideshowStyle | null {
   const key = storageKey(persistKey);
   if (!key || typeof window === "undefined") return null;
   const value = sessionStorage.getItem(key);
-  return value === "classic" || value === "deck" || value === "rain" ? value : null;
+  return value === "classic" || value === "deck" || value === "rain" || value === "mosaic"
+    ? value
+    : null;
 }
 
 function writeStoredStyle(persistKey: string | undefined, style: SlideshowStyle) {
@@ -138,12 +144,40 @@ function neighborIndex(
   return wrapIndex(index, length);
 }
 
+function isWallStyle(style: SlideshowStyle) {
+  return style === "rain" || style === "mosaic";
+}
+
 function visibleStyle(
   style: SlideshowStyle,
   variant: "slideshow" | "wall"
 ): SlideshowStyle {
-  if (variant === "wall") return "rain";
-  return style === "rain" ? "deck" : style;
+  if (variant === "wall") return style === "mosaic" ? "mosaic" : "rain";
+  return style === "rain" || style === "mosaic" ? "deck" : style;
+}
+
+function latestCursor(items: SlideshowMedia[], held: Map<string, string>) {
+  let oldestHeld: number | null = null;
+  for (const createdAt of held.values()) {
+    const time = Date.parse(createdAt);
+    if (!Number.isFinite(time)) continue;
+    if (oldestHeld == null || time < oldestHeld) oldestHeld = time;
+  }
+  if (oldestHeld != null) return new Date(oldestHeld - 1).toISOString();
+  let newest = 0;
+  for (const item of items) {
+    const time = Date.parse(item.createdAt);
+    if (time > newest) newest = time;
+  }
+  return newest > 0 ? new Date(newest - 1).toISOString() : null;
+}
+
+async function fetchLatestMedia(mediaPath: string, after: string | null) {
+  const params = new URLSearchParams();
+  if (after) params.set("after", after);
+  const query = params.toString();
+  const res = await apiFetch<SlideshowMedia[]>(`${mediaPath}/latest${query ? `?${query}` : ""}`);
+  return Array.isArray(res) ? res : [];
 }
 
 function lowResUrl(item: SlideshowMedia | null) {
@@ -153,6 +187,33 @@ function lowResUrl(item: SlideshowMedia | null) {
 
 function newestFirst(items: SlideshowMedia[]) {
   return [...items].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+}
+
+function fullscreenElement() {
+  const doc = document as Document & { webkitFullscreenElement?: Element | null };
+  return document.fullscreenElement ?? doc.webkitFullscreenElement ?? null;
+}
+
+function requestElementFullscreen(el: HTMLElement) {
+  const node = el as HTMLElement & {
+    webkitRequestFullscreen?: () => Promise<void> | void;
+  };
+  const req = el.requestFullscreen?.bind(el) ?? node.webkitRequestFullscreen?.bind(el);
+  if (!req) return Promise.resolve();
+  return Promise.resolve(req()).catch(() => undefined);
+}
+
+export function enterBrowserFullscreen(el: HTMLElement = document.documentElement) {
+  return requestElementFullscreen(el);
+}
+
+function exitDocumentFullscreen() {
+  const doc = document as Document & {
+    webkitExitFullscreen?: () => Promise<void> | void;
+  };
+  const exit = document.exitFullscreen?.bind(document) ?? doc.webkitExitFullscreen?.bind(document);
+  if (!exit || !fullscreenElement()) return Promise.resolve();
+  return Promise.resolve(exit()).catch(() => undefined);
 }
 
 export function EventSlideshowOverlay({
@@ -180,8 +241,10 @@ export function EventSlideshowOverlay({
   const [paused, setPaused] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
   const [interactionAt, setInteractionAt] = useState(0);
-  const [style, setStyle] = useState<SlideshowStyle>(defaultStyle);
+  const [style, setStyle] = useState<SlideshowStyle>(() => visibleStyle(defaultStyle, variant));
+  const rootRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const currentIdRef = useRef<string | null>(null);
   const pendingAdvanceRef = useRef(false);
   const cursorRef = useRef<string | null>(null);
@@ -189,6 +252,12 @@ export function EventSlideshowOverlay({
   const moreInFlightRef = useRef<Promise<boolean> | null>(null);
   const newerInFlightRef = useRef<Promise<void> | null>(null);
   const pausedMoreRef = useRef(false);
+  const internalMediaRef = useRef<SlideshowMedia[]>([]);
+  const heldThumbsRef = useRef(new Map<string, string>());
+  const thumbMissesRef = useRef(new Map<string, number>());
+  const loadingRef = useRef(false);
+  internalMediaRef.current = internalMedia;
+  loadingRef.current = loading;
 
   const media = controlled ? items : internalMedia;
   const hasMore = controlled ? Boolean(hasMoreProp) : internalHasMore;
@@ -211,6 +280,8 @@ export function EventSlideshowOverlay({
           cursorRef.current = null;
           hasMoreRef.current = true;
           pausedMoreRef.current = false;
+          heldThumbsRef.current.clear();
+          thumbMissesRef.current.clear();
         }
         if (!initial && force) pausedMoreRef.current = false;
 
@@ -271,9 +342,28 @@ export function EventSlideshowOverlay({
 
     newerInFlightRef.current = (async () => {
       try {
-        const page = await fetchMediaPage(mediaPath, null);
-        const items = variant === "wall" ? newestFirst(page.items) : page.items;
-        setInternalMedia((prev) => prependNewerById(prev, items));
+        if (loadingRef.current) return;
+        const incoming = await fetchLatestMedia(
+          mediaPath,
+          latestCursor(internalMediaRef.current, heldThumbsRef.current)
+        );
+        const accepted: SlideshowMedia[] = [];
+        for (const item of incoming) {
+          const photo = item.type === "photo" || item.mimeType.startsWith("image/");
+          if (photo && item.thumbnailReady === false) {
+            const misses = (thumbMissesRef.current.get(item.id) ?? 0) + 1;
+            thumbMissesRef.current.set(item.id, misses);
+            if (misses < 2) {
+              heldThumbsRef.current.set(item.id, item.createdAt);
+              continue;
+            }
+          }
+          thumbMissesRef.current.delete(item.id);
+          heldThumbsRef.current.delete(item.id);
+          accepted.push(item);
+        }
+        const acceptedIds = new Set(accepted.map((item) => item.id));
+        setInternalMedia((prev) => mergeLatestById(prev, incoming, acceptedIds));
       } catch (err) {
         console.error(err);
       } finally {
@@ -304,7 +394,7 @@ export function EventSlideshowOverlay({
     setInteractionAt(Date.now());
     setStyle(
       visibleStyle(
-        variant === "wall" ? "rain" : lockStyle ? defaultStyle : (readStoredStyle(persistKey) ?? defaultStyle),
+        variant === "wall" || lockStyle ? defaultStyle : (readStoredStyle(persistKey) ?? defaultStyle),
         variant
       )
     );
@@ -322,22 +412,47 @@ export function EventSlideshowOverlay({
     if (!open) return;
     setStyle(
       visibleStyle(
-        variant === "wall" ? "rain" : lockStyle ? defaultStyle : (readStoredStyle(persistKey) ?? defaultStyle),
+        variant === "wall" || lockStyle ? defaultStyle : (readStoredStyle(persistKey) ?? defaultStyle),
         variant
       )
     );
   }, [open, defaultStyle, persistKey, lockStyle, variant]);
 
   useEffect(() => {
-    if (!open || variant !== "wall" || style !== "rain") return;
+    if (!open) {
+      setIsFullscreen(false);
+      return;
+    }
+    const sync = () => setIsFullscreen(Boolean(fullscreenElement()));
+    sync();
+    document.addEventListener("fullscreenchange", sync);
+    document.addEventListener("webkitfullscreenchange", sync);
+    return () => {
+      document.removeEventListener("fullscreenchange", sync);
+      document.removeEventListener("webkitfullscreenchange", sync);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open || variant !== "wall") return;
+    const el = rootRef.current;
+    if (el) void requestElementFullscreen(el);
+    return () => {
+      void exitDocumentFullscreen();
+    };
+  }, [open, variant]);
+
+  useEffect(() => {
+    if (!open || variant !== "wall" || !isWallStyle(style)) return;
 
     const refreshTimer = setInterval(() => {
+      if (loadingRef.current) return;
       if (controlled) {
         void onRefreshNew?.();
         return;
       }
       void refreshInternalNew();
-    }, RAIN_REFRESH_INTERVAL_MS);
+    }, WALL_REFRESH_INTERVAL_MS);
 
     return () => clearInterval(refreshTimer);
   }, [open, variant, style, controlled, onRefreshNew, refreshInternalNew]);
@@ -407,7 +522,7 @@ export function EventSlideshowOverlay({
   );
 
   useEffect(() => {
-    if (!open || paused || style === "rain" || media.length === 0) return;
+    if (!open || paused || isWallStyle(style) || media.length === 0) return;
     if (media.length <= 1 && !hasMore) return;
 
     const timer = setTimeout(() => {
@@ -442,7 +557,10 @@ export function EventSlideshowOverlay({
     if (!open) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        void exitDocumentFullscreen();
+        onClose();
+      }
       if (e.key === "ArrowRight") goNext(true);
       if (e.key === "ArrowLeft") goPrevious(true);
       if (e.key === " ") {
@@ -459,7 +577,7 @@ export function EventSlideshowOverlay({
   if (!open) return null;
 
   const current = media[currentIndex] ?? null;
-  const footerItem = style === "rain" ? (media[0] ?? null) : current;
+  const footerItem = isWallStyle(style) ? (media[0] ?? null) : current;
   const isPhoto = isPhotoItem(current);
   const blurSrc = lowResUrl(current);
 
@@ -479,10 +597,30 @@ export function EventSlideshowOverlay({
     revealControls();
   };
 
+  const enterFullscreen = () => {
+    const el = rootRef.current;
+    if (el) void requestElementFullscreen(el);
+  };
+
+  const handleClose = () => {
+    void exitDocumentFullscreen();
+    onClose();
+  };
+
+  const toggleFullscreen = () => {
+    revealControls();
+    if (fullscreenElement()) {
+      void exitDocumentFullscreen();
+      return;
+    }
+    enterFullscreen();
+  };
+
   const showPlayPause = paused || controlsVisible;
 
   const overlay = (
     <div
+      ref={rootRef}
       className={cn(
         "fixed inset-0 z-[100] flex flex-col text-white",
         variant === "wall" && coverBackgroundUrl
@@ -491,7 +629,10 @@ export function EventSlideshowOverlay({
             ? "bg-black"
             : "bg-[#0b1220]"
       )}
-      onPointerDown={revealControls}
+      onPointerDown={() => {
+        revealControls();
+        if (variant === "wall" && !fullscreenElement()) enterFullscreen();
+      }}
     >
       {variant === "wall" && coverBackgroundUrl ? (
         <>
@@ -522,13 +663,13 @@ export function EventSlideshowOverlay({
         <button
           type="button"
           aria-label="Close slideshow"
-          onClick={onClose}
+          onClick={handleClose}
           className="inline-flex size-12 shrink-0 items-center justify-center rounded-full text-white hover:bg-white/15 sm:size-14"
         >
           <XIcon weight="bold" className="size-7 sm:size-8" />
         </button>
         <span className="truncate font-semibold">
-          {style === "rain"
+          {isWallStyle(style)
             ? eventName
               ? `${eventName} photo wall`
               : "Live photo wall"
@@ -538,13 +679,27 @@ export function EventSlideshowOverlay({
         </span>
         {media.length > 0 && (
           <span className="text-white/60">
-            {style === "rain"
+            {isWallStyle(style)
               ? `${totalCount ?? media.length}${hasMore && totalCount == null ? "+" : ""} live`
               : `${currentIndex + 1} / ${totalCount ?? media.length}${hasMore && totalCount == null ? "+" : ""}`}
           </span>
         )}
         <div className="ml-auto flex shrink-0 items-center gap-2">
-          {style === "rain" && (
+          {variant === "wall" && (
+            <button
+              type="button"
+              aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+              onClick={toggleFullscreen}
+              className="inline-flex size-10 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-sm hover:bg-black/60"
+            >
+              {isFullscreen ? (
+                <CornersInIcon weight="bold" className="size-5" />
+              ) : (
+                <CornersOutIcon weight="bold" className="size-5" />
+              )}
+            </button>
+          )}
+          {isWallStyle(style) && (
             <button
               type="button"
               aria-label={paused ? "Play" : "Pause"}
@@ -583,8 +738,8 @@ export function EventSlideshowOverlay({
         </div>
       </header>
 
-      <main className="relative z-20 flex flex-1 items-center justify-center overflow-hidden">
-        {media.length > 0 && style !== "rain" && (
+      <main className="relative z-20 flex min-h-0 flex-1 items-center justify-center overflow-hidden">
+        {media.length > 0 && !isWallStyle(style) && (
           <button
             type="button"
             aria-label="Previous"
@@ -594,7 +749,7 @@ export function EventSlideshowOverlay({
             <CaretLeftIcon weight="bold" className="size-6" />
           </button>
         )}
-        {media.length > 0 && style !== "rain" && (
+        {media.length > 0 && !isWallStyle(style) && (
           <button
             type="button"
             aria-label="Next"
@@ -607,9 +762,9 @@ export function EventSlideshowOverlay({
 
         {loading ? (
           <div className="text-sm text-gray-400">Loading slideshow…</div>
-        ) : style === "rain" && media.length === 0 ? (
+        ) : isWallStyle(style) && media.length === 0 ? (
           <div className="text-center text-sm text-gray-400">
-            No media yet. New uploads will fall onto the photo wall.
+            No media yet. New uploads will show up on the photo wall.
           </div>
         ) : !current ? (
           <div className="text-center text-sm text-gray-400">
@@ -617,6 +772,8 @@ export function EventSlideshowOverlay({
           </div>
         ) : style === "rain" ? (
           <LivePhotoWall media={media} paused={paused} />
+        ) : style === "mosaic" ? (
+          <LivePhotoMosaic media={media} paused={paused} />
         ) : style === "deck" ? (
           <div className="relative h-full w-full">
             {(() => {
@@ -777,7 +934,7 @@ export function EventSlideshowOverlay({
         <div className="flex max-w-[70vw] flex-col sm:flex-row sm:items-center sm:gap-2">
           {footerItem?.guestName && (
             <span className="font-medium">
-              {style === "rain" ? "Newest" : footerItem.type === "video" ? "Video" : "Photo"} by{" "}
+              {isWallStyle(style) ? "Newest" : footerItem.type === "video" ? "Video" : "Photo"} by{" "}
               {footerItem.guestName}
             </span>
           )}

@@ -53,7 +53,7 @@ export const createEventSchema = z.object({
 
   coverLayout: z.enum(["banner", "card"]).optional(),
   coverOverlay: z.enum(["none", "gradient"]).optional(),
-  slideshowStyle: z.enum(["classic", "deck", "rain"]).optional(),
+  slideshowStyle: z.enum(["classic", "deck", "rain", "mosaic"]).optional(),
 
   plan: z.enum(["free", "premium", "pro"]).optional(),
   uploadsDeadline: z.string().datetime().optional(),
@@ -78,7 +78,7 @@ export const updateEventSchema = z.object({
   coverLayout: z.enum(["banner", "card"]).optional(),
   coverOverlay: z.enum(["none", "gradient"]).optional(),
   photoWallCoverBackground: z.boolean().optional(),
-  slideshowStyle: z.enum(["classic", "deck", "rain"]).optional(),
+  slideshowStyle: z.enum(["classic", "deck", "rain", "mosaic"]).optional(),
 
   uploadsEnabled: z.boolean().optional(),
   guestDownloadsEnabled: z.boolean().optional(),
@@ -280,6 +280,10 @@ export const adminDeleteMediaSchema = z.object({
   ids: z.array(z.string().uuid()).min(1).max(200),
 });
 
+export const deleteEventMediaSchema = z.object({
+  ids: z.array(z.string().uuid()).min(1).max(40),
+});
+
 export const planCapabilitiesSchema = z.object({
   maxMediaCount: z.number().int().min(1).max(100_000),
   moderation: z.boolean(),
@@ -290,6 +294,7 @@ export const planCapabilitiesSchema = z.object({
   pov: z.boolean(),
   revealDate: z.boolean(),
   photoWall: z.boolean(),
+  deleteAll: z.boolean(),
   uploadWindowMonths: z.number().int().min(1).max(36),
 });
 

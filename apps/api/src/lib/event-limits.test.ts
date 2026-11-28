@@ -59,6 +59,7 @@ describe("canUseFeature", () => {
   it("blocks every feature on the free plan", () => {
     expect(canUseFeature(event(), "moderation")).toBe(false);
     expect(canUseFeature(event(), "photoWall")).toBe(false);
+    expect(canUseFeature(event(), "deleteAll")).toBe(false);
   });
 
   it("blocks features until the event is paid", () => {
@@ -73,6 +74,7 @@ describe("canUseFeature", () => {
     expect(canUseFeature(paidPremium, "zipDownload")).toBe(true);
     expect(canUseFeature(paidPremium, "guestLikes")).toBe(true);
     expect(canUseFeature(paidPremium, "photoWall")).toBe(true);
+    expect(canUseFeature(paidPremium, "deleteAll")).toBe(true);
     expect(canUseFeature(paidPremium, "pov")).toBe(false);
   });
 
@@ -80,6 +82,7 @@ describe("canUseFeature", () => {
     const paidPro = event({ plan: "pro", paymentStatus: "paid" });
     expect(canUseFeature(paidPro, "pov")).toBe(true);
     expect(canUseFeature(paidPro, "revealDate")).toBe(true);
+    expect(canUseFeature(paidPro, "deleteAll")).toBe(true);
   });
 });
 

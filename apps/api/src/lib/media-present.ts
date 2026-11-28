@@ -57,6 +57,7 @@ export async function presentGalleryMedia(row: MediaRow, extras: MediaExtras = {
     url,
     thumbnailUrl,
     previewUrl,
+    thumbnailReady: !isPhotoRow(row) || Boolean(row.thumbnailKey),
     ...extras,
   };
 }

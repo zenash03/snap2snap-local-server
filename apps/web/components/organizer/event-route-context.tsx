@@ -32,9 +32,9 @@ export type OrganizerEventRecord = {
   mediaCount?: number;
   maxMediaCount?: number;
   votingEnabled?: boolean;
-  slideshowStyle?: "classic" | "deck" | "rain";
+  slideshowStyle?: "classic" | "deck" | "rain" | "mosaic";
   photoWallCoverBackground?: boolean;
-  features?: { zipDownload?: boolean; photoWall?: boolean };
+  features?: { zipDownload?: boolean; photoWall?: boolean; deleteAll?: boolean };
 };
 
 type EventRouteContextValue = {

@@ -54,7 +54,9 @@ export default function EventSlideshowPage() {
       if (found.name) setEventName(found.name);
       const style = found.slideshowStyle;
       setReadyStyle(
-        style === "deck" || style === "rain" || style === "classic" ? style : "rain"
+        style === "deck" || style === "rain" || style === "classic" || style === "mosaic"
+          ? style
+          : "rain"
       );
       setCoverBackgroundUrl(
         found.photoWallCoverBackground === true && found.coverImageUrl
@@ -100,7 +102,7 @@ export default function EventSlideshowPage() {
       mediaPath={slug ? `/events/${slug}/media` : ""}
       eventName={eventName}
       variant="wall"
-      defaultStyle="rain"
+      defaultStyle={readyStyle}
       persistKey={slug ? `${slug}-wall` : undefined}
       coverBackgroundUrl={coverBackgroundUrl}
     />

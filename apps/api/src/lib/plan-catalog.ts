@@ -23,6 +23,7 @@ export async function refreshPlanCatalog() {
         allowPov: pricingPlans.allowPov,
         allowRevealDate: pricingPlans.allowRevealDate,
         allowPhotoWall: pricingPlans.allowPhotoWall,
+        allowDeleteAll: pricingPlans.allowDeleteAll,
         uploadWindowMonths: pricingPlans.uploadWindowMonths,
       })
       .from(pricingPlans);

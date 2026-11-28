@@ -52,6 +52,7 @@ type EventFeatures = {
   pov: boolean;
   revealDate: boolean;
   photoWall: boolean;
+  deleteAll?: boolean;
   maxMediaCount: number;
   uploadWindowMonths?: number;
 };
@@ -73,7 +74,7 @@ type EventRecord = {
   povRevealAt: string | null;
   coverLayout: "banner" | "card";
   coverOverlay: "none" | "gradient";
-  slideshowStyle?: "classic" | "deck" | "rain";
+  slideshowStyle?: "classic" | "deck" | "rain" | "mosaic";
   photoWallCoverBackground?: boolean;
   coverImageUrl: string | null;
   uploadsEnabled: boolean;
@@ -173,7 +174,7 @@ export default function EventSettingsPage() {
   const [formCoverOverlay, setFormCoverOverlay] =
     useState<"none" | "gradient">("none");
   const [formSlideshowStyle, setFormSlideshowStyle] =
-    useState<"classic" | "deck" | "rain">("classic");
+    useState<"classic" | "deck" | "rain" | "mosaic">("classic");
   const [formPhotoWallCoverBackground, setFormPhotoWallCoverBackground] =
     useState(false);
   const [formUploadsEnabled, setFormUploadsEnabled] = useState(true);
@@ -1107,7 +1108,7 @@ export default function EventSettingsPage() {
               <div className="space-y-2">
                 <p className="text-sm font-medium">Slideshow style</p>
                 <p className="text-xs text-muted-foreground">
-                  Guests see the style you save. Rain stays on your photo wall screen, and guests see Deck instead.
+                  Rain and Mosaic stay on your photo wall. Guests see Deck instead.
                 </p>
                 <div className="grid gap-2 sm:grid-cols-2">
                   {(
@@ -1118,6 +1119,11 @@ export default function EventSettingsPage() {
                         value: "rain" as const,
                         label: "Rain",
                         hint: "Photos fall like rain. New uploads flip in with fireworks or flowers.",
+                      },
+                      {
+                        value: "mosaic" as const,
+                        label: "Mosaic",
+                        hint: "A full-screen collage. Each tile flips to a new photo on its own timer.",
                       },
                     ]
                   ).map((option) => (
@@ -1148,7 +1154,7 @@ export default function EventSettingsPage() {
               <div className="space-y-2">
                 <p className="text-sm font-medium">Cover as photo wall background</p>
                 <p className="text-xs text-muted-foreground">
-                  Use your event cover image behind the live photo wall screen (Rain style).
+                  Use your event cover image behind the live photo wall.
                 </p>
                 <div className="grid gap-2 sm:grid-cols-2">
                   {(

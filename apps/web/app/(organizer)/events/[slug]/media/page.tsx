@@ -7,6 +7,7 @@ import {
   Clock,
   Download,
   EyeOff,
+  Trash2,
   Upload,
 } from "lucide-react";
 import {
@@ -14,6 +15,7 @@ import {
   apiFetchBlobWithProgress,
   reportApiError,
   showErrorAlert,
+  showSuccessToast,
 } from "@/lib/api";
 import { useBaseWebUrl } from "@/lib/use-base-web-url";
 import { Button } from "@/components/ui/button";
@@ -34,6 +36,7 @@ import {
   type PaymentStatus,
 } from "@/lib/plans";
 import { enqueueDownloads } from "@/lib/download-queue";
+import { enqueueDeletes, purgeEventMediaStorage } from "@/lib/delete-queue";
 import { useEventRoute } from "@/components/organizer/event-route-context";
 import { EventMediaSkeleton } from "@/components/organizer/organizer-loading-skeletons";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -46,8 +49,8 @@ type EventRecord = {
   paymentStatus: PaymentStatus;
   maxMediaCount: number;
   mediaCount?: number;
-  slideshowStyle?: "classic" | "deck" | "rain";
-  features?: { zipDownload: boolean; photoWall?: boolean };
+  slideshowStyle?: "classic" | "deck" | "rain" | "mosaic";
+  features?: { zipDownload: boolean; photoWall?: boolean; deleteAll?: boolean };
 };
 
 type Media = {
@@ -87,6 +90,8 @@ export default function EventMediaPage() {
 
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(0);
+  const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
+  const [deleteAllBusy, setDeleteAllBusy] = useState(false);
 
   useEffect(() => {
     if (!eventReady || !slug) return;
@@ -181,6 +186,40 @@ export default function EventMediaPage() {
     }
   };
 
+  const startDeleteAll = async () => {
+    if (!event) return;
+    setDeleteAllBusy(true);
+    try {
+      const latest = await apiFetch<Media[]>(`/events/${event.slug}/media`);
+      setMedia(latest);
+      if (latest.length === 0) {
+        const { deleted } = await purgeEventMediaStorage(event.slug);
+        showSuccessToast(
+          deleted > 0
+            ? `Removed ${deleted} leftover file${deleted === 1 ? "" : "s"} from storage.`
+            : "No leftover files were found in storage."
+        );
+        setConfirmDeleteAll(false);
+        return;
+      }
+      const slug = event.slug;
+      enqueueDeletes({
+        label: event.name,
+        slug,
+        ids: latest.map((item) => item.id),
+        onDeleted: (ids) => {
+          const gone = new Set(ids);
+          setMedia((prev) => prev.filter((item) => !gone.has(item.id)));
+        },
+      });
+      setConfirmDeleteAll(false);
+    } catch (err) {
+      reportApiError(err, "Failed to delete media");
+    } finally {
+      setDeleteAllBusy(false);
+    }
+  };
+
   const handleDelete = async (item: Media) => {
     if (!event || !confirm("Delete this item?")) return;
     try {
@@ -231,6 +270,8 @@ export default function EventMediaPage() {
     event.features?.zipDownload ?? eventHasPaidPlan(event.plan, event.paymentStatus);
   const canPhotoWall =
     event.features?.photoWall ?? eventHasPaidPlan(event.plan, event.paymentStatus);
+  const canDeleteAll =
+    event.features?.deleteAll ?? eventHasPaidPlan(event.plan, event.paymentStatus);
 
   return (
     <div className="space-y-6">
@@ -274,6 +315,28 @@ export default function EventMediaPage() {
               ) : (
                 <span className="inline-flex h-8 items-center rounded-xl border px-3 text-sm text-muted-foreground">
                   ZIP download is not on this plan
+                </span>
+              )}
+              {canDeleteAll ? (
+              <Button
+                variant="outline"
+                size="sm"
+                className="rounded-xl"
+                onClick={() => setConfirmDeleteAll(true)}
+              >
+                <Trash2 className="mr-1.5 h-4 w-4" />
+                Delete All
+              </Button>
+              ) : ORGANIZER_PLANS_UI_ENABLED ? (
+                <Link
+                  href={`/events/${event.slug}/settings?tab=plan`}
+                  className="inline-flex h-8 items-center justify-center rounded-xl border px-3 text-sm font-medium hover:bg-muted"
+                >
+                  Delete all is not on this plan
+                </Link>
+              ) : (
+                <span className="inline-flex h-8 items-center rounded-xl border px-3 text-sm text-muted-foreground">
+                  Delete all is not on this plan
                 </span>
               )}
               {canPhotoWall ? (
@@ -476,6 +539,35 @@ export default function EventMediaPage() {
           })}
         </div>
       )}
+
+      <Dialog open={confirmDeleteAll} onOpenChange={setConfirmDeleteAll}>
+        <DialogContent className="max-w-md rounded-2xl">
+          <DialogHeader>
+            <DialogTitle>Delete all photos and videos?</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            This removes every file from storage and from this event. It cannot be undone.
+          </p>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setConfirmDeleteAll(false)}
+              disabled={deleteAllBusy}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => void startDeleteAll()}
+              disabled={deleteAllBusy}
+            >
+              {deleteAllBusy ? "Starting…" : "Delete all"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={lightboxOpen} onOpenChange={setLightboxOpen}>
         <DialogContent className="flex max-h-[90vh] w-[min(96vw,900px)] max-w-[min(96vw,900px)] flex-col overflow-hidden rounded-2xl p-0 sm:max-w-[min(96vw,900px)]">

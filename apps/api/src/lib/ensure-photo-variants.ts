@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import type { Context } from "hono";
 import { db } from "@app/shared/db";
 import { media } from "@app/shared/schema";
+import { deleteMediaObjects } from "./media-storage.js";
 import { generatePhotoVariants, isPhotoMime } from "./media-thumbnail.js";
 import { scheduleBackground } from "./schedule-background.js";
 
@@ -21,6 +22,19 @@ export async function ensurePhotoVariants(input: PhotoVariantRow) {
   }
 
   const variants = await generatePhotoVariants(input.storageKey);
+  if (variants.originalMissing) {
+    try {
+      await deleteMediaObjects({
+        storageKey: input.storageKey,
+        thumbnailKey: input.thumbnailKey,
+        previewKey: input.previewKey,
+      });
+    } catch (err) {
+      console.error("Failed to remove orphaned media from R2", input.storageKey, err);
+    }
+    await db.delete(media).where(eq(media.id, input.id));
+    return null;
+  }
   if (!variants.thumbnailKey && !variants.previewKey) return null;
 
   const next = {
@@ -37,7 +51,7 @@ export function schedulePhotoVariantsIfNeeded(c: Context, row: PhotoVariantRow) 
   scheduleBackground(
     c,
     ensurePhotoVariants(row).catch((error) => {
-      console.error("ensurePhotoVariants failed", row.id, error);
+      console.error("ensurePhotoVariants failed", row.storageKey, error);
     })
   );
 }
