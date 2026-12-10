@@ -4,7 +4,6 @@ import {
   addOneMonth,
   canPurchasePlan,
   canUseFeature,
-  effectiveTemplate,
   effectiveUploadsDeadline,
   EVENT_LIMITS,
   getInitialMediaStatus,
@@ -239,29 +238,5 @@ describe("getInitialMediaStatus", () => {
         })
       )
     ).toBe("pending");
-  });
-});
-
-describe("effectiveTemplate", () => {
-  it("keeps classic on every plan", () => {
-    expect(effectiveTemplate(event({ template: "classic" }))).toBe("classic");
-    expect(effectiveTemplate(event({ template: undefined as unknown as string }))).toBe("classic");
-  });
-
-  it("gives other templates to paid Premium and Pro events only", () => {
-    expect(effectiveTemplate(event({ template: "elegant" }))).toBe("classic");
-    expect(effectiveTemplate(event({ template: "elegant", plan: "premium", paymentStatus: "paid" }))).toBe(
-      "elegant"
-    );
-    expect(effectiveTemplate(event({ template: "party", plan: "pro", paymentStatus: "paid" }))).toBe("party");
-  });
-
-  it("falls back to classic while a paid plan is unpaid or refunded", () => {
-    expect(effectiveTemplate(event({ template: "elegant", plan: "pro", paymentStatus: "pending" }))).toBe(
-      "classic"
-    );
-    expect(effectiveTemplate(event({ template: "elegant", plan: "pro", paymentStatus: "refunded" }))).toBe(
-      "classic"
-    );
   });
 });

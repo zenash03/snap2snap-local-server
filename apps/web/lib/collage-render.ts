@@ -39,7 +39,7 @@ export type CollageRenderSpec = {
   frameImage?: HTMLImageElement | null;
   label?: { title: string; subtitle?: string } | null;
   /** Colours and fonts for themed frame designs (frameStyle is a FrameDesignId). */
-  design?: { palette: FramePalette; fonts: FrameFonts } | null;
+  design?: { palette: FramePalette; fonts: FrameFonts; tagline?: string } | null;
 };
 
 const FONT_STACK = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
@@ -124,6 +124,7 @@ export function renderCollage(spec: CollageRenderSpec) {
           fonts: spec.design.fonts,
           text: spec.label ?? { title: "" },
           area: photoArea(geometry),
+          tagline: spec.design.tagline,
         }
       : null;
 

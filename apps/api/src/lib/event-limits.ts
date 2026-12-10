@@ -187,16 +187,6 @@ export function getMaxMediaCount(event: PlanSubject) {
   return limitsFor(event.plan).maxMediaCount;
 }
 
-/**
- * The design template guests see. Templates other than "classic" are a
- * Premium/Pro feature (part of customization), so an event that loses its
- * paid plan falls back to classic without losing the organizer's choice.
- */
-export function effectiveTemplate(event: PlanSubject & { template?: string | null }) {
-  if (!event.template || event.template === "classic") return "classic";
-  return canUseFeature(event, "customization") ? event.template : "classic";
-}
-
 export function featureFlags(event: PlanSubject) {
   return {
     moderation: canUseFeature(event, "moderation"),

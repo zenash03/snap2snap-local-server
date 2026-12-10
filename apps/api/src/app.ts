@@ -15,6 +15,7 @@ import { whopWebhookRoutes } from "./routes/whop-webhook.js";
 import { dashboardRoutes } from "./routes/dashboard.js";
 import { publicRoutes } from "./routes/public.js";
 import { adminRoutes } from "./routes/admin.js";
+import { themeRoutes } from "./routes/themes.js";
 import { guestIdentityRoutes } from "./routes/guest-identity.js";
 import {
   organizerLeaderboardRoutes,
@@ -99,6 +100,7 @@ app.route("/webhooks", whopWebhookRoutes);
 app.route("/dashboard", dashboardRoutes);
 app.route("/public", publicRoutes);
 app.route("/admin", adminRoutes);
+app.route("/themes", themeRoutes);
 
 app.route(
   "/e",

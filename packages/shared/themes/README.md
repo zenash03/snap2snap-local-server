@@ -1,0 +1,37 @@
+# Event themes
+
+Each `*.json` file here is one theme: the look of an event's guest page and the frames guests get in the
+collage maker. Organizers pick a theme per event. The full design is in `docs/event-themes-plan.md`.
+
+## Add or change a theme
+
+1. Copy an existing file (e.g. `elegant.json`) to `<id>.json`. The file name must match `"id"`.
+2. Edit it. Editors that read `"$schema"` (VS Code does) autocomplete keys and flag mistakes.
+3. When changing an existing theme, raise `"version"` by one, or the sync won't apply it.
+4. Load it into the database:
+
+   ```bash
+   pnpm themes:sync
+   ```
+
+   With Docker this runs on every `docker compose up`. On a deployed API, run it once after deploying;
+   until then the API serves the themes bundled with the code.
+
+The sync rejects a theme with unknown keys, a font or frame style that doesn't exist, a bad colour, or text
+that is too hard to read (`foreground` on `background`/`surface` needs 4.5:1 contrast; `accentForeground` on
+`accent` needs 3:1). It never changes whether a theme is published or hidden.
+
+## Reference
+
+| Key | Values |
+|-----|--------|
+| `tier` | `free` (every plan) or `paid` (Premium and Pro) |
+| `mode` | `light` or `dark` |
+| `fonts.heading`, `fonts.body` | `fredoka`, `nunito-sans`, `playfair-display`, `cormorant` (body font is not applied yet) |
+| `backdrop.type` | `none`, `glow` (up to 4 `spots`), `confetti` (up to 6 `dots`), `grid` |
+| `collage.frames[].style` | `band`, `elegant`, `filmstrip`, `confetti`, `neon`, `magazine`, `header` |
+| `collage.frames[]` options | `label` (name under the thumbnail), `colors` (`paper`, `ink`, `accent`, `accentInk`), `tagline` (the Cover frame's corner text) |
+| `lightVariant` | Optional palette used when the organizer set the album background to light |
+
+`theme.schema.json` is generated from the zod schema in `packages/shared/src/themes.ts`. After changing that
+schema, run `pnpm --filter @app/shared themes:schema`.

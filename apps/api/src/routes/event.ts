@@ -1,3 +1,5 @@
+import { DEFAULT_THEME_ID } from "@app/shared/themes";
+import { findPublishedTheme, resolveEventTheme, themeRequiresPlan } from "../lib/theme-catalog.js";
 import { Hono, type Context } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { jwt, sign, verify as jwtVerify } from "hono/jwt";
@@ -59,7 +61,6 @@ import crypto from "node:crypto";
 import {
   canUseFeature,
   clampUploadsDeadline,
-  effectiveTemplate,
   effectiveUploadsDeadline,
   getUploadWindowMonths,
   maxUploadsDeadline,
@@ -106,15 +107,31 @@ function wantsCustomization(body: {
   backgroundVariant?: string;
   coverLayout?: string;
   coverOverlay?: string;
-  template?: string;
 }) {
   return (
-    (body.template !== undefined && body.template !== "classic") ||
     (body.primaryColor !== undefined && body.primaryColor !== "#ffffff") ||
     (body.backgroundVariant !== undefined && body.backgroundVariant !== "dark") ||
     (body.coverLayout !== undefined && body.coverLayout !== "banner") ||
     (body.coverOverlay !== undefined && body.coverOverlay !== "none")
   );
+}
+
+/**
+ * Checks a requested theme id. Returns an error response body and status
+ * when the theme doesn't exist (or is hidden), or needs a plan the event
+ * doesn't have; null when it's fine.
+ */
+async function themeProblem(
+  themeId: string | undefined,
+  event: Parameters<typeof canUseFeature>[0]
+): Promise<{ error: string; status: 400 | 403 } | null> {
+  if (themeId === undefined) return null;
+  const theme = await findPublishedTheme(themeId);
+  if (!theme) return { error: "This theme isn't available", status: 400 };
+  if (themeRequiresPlan(theme) && !canUseFeature(event, "customization")) {
+    return { error: PLAN_FEATURE_ERRORS.customization, status: 403 };
+  }
+  return null;
 }
 
 async function hasGalleryAccess(c: Context, event: EventRow): Promise<boolean> {
@@ -165,6 +182,11 @@ export const eventRoutes = new Hono()
         return c.json({ error: PLAN_FEATURE_ERRORS.customization }, 403);
       }
 
+      const newThemeProblem = await themeProblem(body.template, NEW_EVENT);
+      if (newThemeProblem) {
+        return c.json({ error: newThemeProblem.error }, newThemeProblem.status);
+      }
+
       if (body.povEnabled && !canUseFeature(NEW_EVENT, "pov")) {
         return c.json({ error: PLAN_FEATURE_ERRORS.pov }, 403);
       }
@@ -210,7 +232,7 @@ export const eventRoutes = new Hono()
         
           primaryColor: body.primaryColor ?? "#ffffff",
           backgroundVariant: body.backgroundVariant ?? "dark",
-          template: body.template ?? "classic",
+          template: body.template ?? DEFAULT_THEME_ID,
           povEnabled: body.povEnabled ?? false,
           povMaxPerGuest: body.povMaxPerGuest ?? 0,
           povRevealAt: body.povRevealAt
@@ -505,6 +527,11 @@ export const eventRoutes = new Hono()
         !canUseFeature(event, "customization")
       ) {
         return c.json({ error: PLAN_FEATURE_ERRORS.customization }, 403);
+      }
+
+      const updateThemeProblem = await themeProblem(updates.template, event);
+      if (updateThemeProblem) {
+        return c.json({ error: updateThemeProblem.error }, updateThemeProblem.status);
       }
 
       if (
@@ -1105,6 +1132,7 @@ export const publicEventRoutes = new Hono()
 
     const url = await getSignedReadUrl(event.coverImageKey);
     const uploadsOpen = guestUploadsOpen(event);
+    const theme = await resolveEventTheme(event);
 
     return c.json({
       slug: event.slug,
@@ -1121,7 +1149,8 @@ export const publicEventRoutes = new Hono()
       protected: event.protected,
       primaryColor: event.primaryColor,
       backgroundVariant: event.backgroundVariant,
-      template: effectiveTemplate(event),
+      template: theme.id,
+      theme,
       povEnabled: canUseFeature(event, "pov") && event.povEnabled,
       povMaxPerGuest: event.povMaxPerGuest,
       povRevealAt: event.povRevealAt,

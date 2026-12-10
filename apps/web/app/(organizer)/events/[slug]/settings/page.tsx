@@ -35,7 +35,6 @@ import { ShareSheet } from "@/components/share-sheet";
 import { useBaseWebUrl } from "@/lib/use-base-web-url";
 import { useEventRoute } from "@/components/organizer/event-route-context";
 import { EventTemplatePicker } from "@/components/event-template-picker";
-import { isEventTemplateId, type EventTemplateId } from "@/lib/event-templates";
 import {
   EventSettingsFormSkeleton,
   EventSettingsSkeleton,
@@ -169,7 +168,7 @@ export default function EventSettingsPage() {
   const [formPrimaryColor, setFormPrimaryColor] = useState("#ffffff");
   const [formBackgroundVariant, setFormBackgroundVariant] =
     useState<"dark" | "light">("dark");
-  const [formTemplate, setFormTemplate] = useState<EventTemplateId>("classic");
+  const [formTemplate, setFormTemplate] = useState("classic");
   const [formPOVEnabled, setFormPOVEnabled] = useState(false);
   const [formPovMaxPerGuest, setFormPovMaxPerGuest] = useState(0);
   const [formPovRevealAt, setFormPovRevealAt] = useState("");
@@ -259,7 +258,7 @@ export default function EventSettingsPage() {
               setFormProtected(found.protected);
               setFormPrimaryColor(found.primaryColor ?? "#ffffff");
               setFormBackgroundVariant(found.backgroundVariant ?? "dark");
-              setFormTemplate(isEventTemplateId(found.template) ? found.template : "classic");
+              setFormTemplate(found.template || "classic");
               setFormPOVEnabled(found.povEnabled ?? false);
               setFormPovMaxPerGuest(found.povMaxPerGuest ?? 0);
               setFormPovRevealAt(
@@ -342,7 +341,7 @@ export default function EventSettingsPage() {
     setFormProtected(event.protected);
     setFormPrimaryColor(event.primaryColor ?? "#ffffff");
     setFormBackgroundVariant(event.backgroundVariant ?? "dark");
-    setFormTemplate(isEventTemplateId(event.template) ? event.template : "classic");
+    setFormTemplate(event.template || "classic");
     setFormPOVEnabled(event.povEnabled ?? false);
     setFormPovMaxPerGuest(event.povMaxPerGuest ?? 0);
     setFormPovRevealAt(event.povRevealAt ? event.povRevealAt.slice(0, 10) : "");
@@ -442,13 +441,9 @@ export default function EventSettingsPage() {
     }
   };
 
-  // Templates other than classic are part of the Premium/Pro customization feature.
+  // Paid themes need Premium/Pro; the picker locks them and the API checks again.
   const handleSaveTemplate = async () => {
     if (!event) return;
-    if (formTemplate !== "classic" && !(event.features?.customization ?? eventHasPaidPlan(event.plan, event.paymentStatus))) {
-      showErrorAlert("This design is included with Premium and Pro.");
-      return;
-    }
     setSaving(true);
     try {
       const updated = await apiFetch<EventRecord>(`/events/${slug}`, {

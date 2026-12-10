@@ -161,6 +161,8 @@ export type FrameDrawInput = {
   text: FrameText;
   /** Where the photos sit (from photoArea). */
   area: PixelRect;
+  /** Small extra line some frames print (the Cover frame's corner text). */
+  tagline?: string;
 };
 
 /** Background and decoration that sit behind the photos. */
@@ -392,7 +394,7 @@ export function drawFrameOver(ctx: Ctx, input: FrameDrawInput) {
           spacing: top * 0.01,
         });
       }
-      text(ctx, "SNAPPED BY GUESTS", area.x + area.w, lineY, {
+      text(ctx, (input.tagline ?? "Snapped by guests").toUpperCase(), area.x + area.w, lineY, {
         font: body(small, 800),
         color: palette.accent,
         align: "right",

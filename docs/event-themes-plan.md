@@ -72,9 +72,11 @@ One file per theme. Every colour is a hex value; every font is a key from the cu
     "overlay": "#000000"           // optional: photo caption gradient / viewer backdrop
   },
   "backdrop": {                    // decoration behind the page; no raw CSS, so no injection
-    "type": "corner-glow",         // "none" | "glow" | "corner-glow" | "confetti" | "grid" | "image"
-    "colors": ["#B08D57"],
-    "opacity": 0.18
+    "type": "glow",                // "none" | "glow" | "confetti" | "grid"
+    "spots": [
+      { "color": "#B08D57", "opacity": 0.18, "shape": "circle", "x": 0, "y": 0, "size": 38 },
+      { "color": "#B08D57", "opacity": 0.14, "shape": "circle", "x": 100, "y": 0, "size": 34 }
+    ]
   },
   "shape": {
     "radius": "soft",              // "sharp" | "soft" | "round": cards, buttons, inputs
@@ -203,8 +205,16 @@ Hidden themes disappear from the picker but keep working for events that already
 
 ## Build phases
 
-1. **Foundation:** zod schema + JSON Schema, 6 JSON files (the current themes), `event_themes`
-   table, `themes:sync` script, API reads from the database. No visible change.
+1. **Foundation (done):** zod schema + JSON Schema, 6 JSON files (the current themes), `event_themes`
+   table, `themes:sync` script, API reads from the database. No visible change. Notes:
+   - The JSON files are bundled into the shared package at build time (`scripts/bundle-themes.mjs`),
+     so the API never reads theme files from disk (safe on serverless). The bundled themes are also
+     the fallback when the table is empty or unreachable.
+   - The backdrop types became `none` / `glow` (positioned spots) / `confetti` / `grid`, which
+     reproduce the old CSS exactly. An `image` backdrop is left for the admin phase.
+   - `lightVariant` keeps the default theme's old light/dark album setting working.
+   - Per-frame `label`, `colors` and `tagline` already work (pulled forward from phase 2).
+   - Still keyed on the existing `customization` plan feature: paid themes need Premium/Pro, as before.
 2. **Richer themes:** curated fonts, backdrop types, radius/buttons, gallery layout, camera,
    default filter, per-frame overrides.
 3. **Creation flow:** pick any theme in the new-event dialog with `tier` handling.
@@ -214,9 +224,10 @@ Hidden themes disappear from the picker but keep working for events that already
 Each phase ships on its own, with tests (schema validation, contrast rules, theme resolution per
 plan, sync idempotency) and before/after screenshots of every guest screen.
 
-## Open questions
+## Decisions and open questions
 
-1. Frames: built-in styles + settings now and PNG later (recommended), or PNG frames from the start?
-2. Plans: per-theme `tier` + pick any at creation (recommended), or keep all non-classic themes paid?
-3. Should organizers ever create their own theme (e.g. Pro: own colours on top of a theme), or is
+1. Frames: built-in styles + settings now, uploaded PNG frames later (decided).
+2. Plans: per-theme `tier`, any theme can be picked at creation and paid ones apply once the event is
+   Premium/Pro (decided; phase 3).
+3. Open: should organizers ever create their own theme (e.g. Pro: own colours on top of a theme), or is
    that admin-only?

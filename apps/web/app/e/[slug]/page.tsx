@@ -55,7 +55,7 @@ import {
   type LoadMoreOptions,
 } from "@/lib/media-list";
 import { guestTheme, useGuestTemplateOnRoot } from "@/lib/guest-theme";
-import { eventTemplate, templatePageStyle } from "@/lib/event-templates";
+import { templatePageStyle, themeToTemplate, type ThemeDefinition } from "@/lib/event-templates";
 import { cn } from "@/lib/utils";
 
 type PublicEvent = {
@@ -75,6 +75,8 @@ type PublicEvent = {
   primaryColor: string;
   backgroundVariant: "dark" | "light";
   template?: string;
+  /** The resolved theme (plan rules already applied by the API). */
+  theme?: ThemeDefinition;
   povEnabled: boolean;
   povMaxPerGuest: number;
   povRevealAt: string | null;
@@ -590,7 +592,7 @@ export default function GuestEventPage() {
   };
 
   const template = useMemo(
-    () => (event ? eventTemplate(event.template, event.backgroundVariant) : null),
+    () => (event ? themeToTemplate(event.theme, event.backgroundVariant) : null),
     [event]
   );
   useGuestTemplateOnRoot(template);
@@ -611,7 +613,7 @@ export default function GuestEventPage() {
     );
   }
 
-  const activeTemplate = template ?? eventTemplate("classic");
+  const activeTemplate = template ?? themeToTemplate(null);
   const isLightAlbum = activeTemplate.mode === "light";
   const t = guestTheme(isLightAlbum);
   const pageStyle = templatePageStyle(activeTemplate);

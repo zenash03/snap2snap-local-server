@@ -65,7 +65,7 @@ import {
   type FrameFonts,
   type FramePalette,
 } from "@/lib/collage-frames";
-import { eventTemplate, templateFontVar, type EventTemplate } from "@/lib/event-templates";
+import { framePaletteFor, templateFontVar, themeToTemplate, type EventTemplate } from "@/lib/event-templates";
 import { uploadGuestFile } from "@/lib/guest-upload-file";
 import { looksLikeMedia, prepareUploadFile } from "@/lib/prepare-upload-files";
 import { INSTAGRAM_WEB_URL, whatsAppShareUrl, xShareUrl } from "@/lib/share-links";
@@ -110,7 +110,7 @@ type GuestCollageStudioProps = {
   onUploaded?: () => void;
 };
 
-const DEFAULT_TEMPLATE = eventTemplate("classic");
+const DEFAULT_TEMPLATE = themeToTemplate(null);
 
 /** Fonts a template's frames use, read from the page's next/font variables. */
 function templateFonts(template: EventTemplate): FrameFonts {
@@ -298,16 +298,12 @@ export function GuestCollageStudio({
   const designFrame = isFrameDesign(activeFrame) ? activeFrame : null;
   // Themed frames always carry the event name and date.
   const label = showLabel || designFrame ? { title: eventName, subtitle: eventSubtitle } : null;
+  // The palette of the selected themed frame (theme colours plus the frame's overrides).
   const framePalette = useMemo<FramePalette>(
-    () => ({
-      paper: template.colors.background,
-      ink: template.colors.foreground,
-      accent: template.colors.accent,
-      accentInk: template.colors.accentForeground,
-      muted: template.colors.muted,
-    }),
-    [template]
+    () => framePaletteFor(template, designFrame ?? template.frames[0] ?? "band"),
+    [template, designFrame]
   );
+  const frameTagline = designFrame ? template.frameOptions[designFrame]?.tagline : undefined;
   // Read once the studio is open (fonts come from the page's CSS variables).
   const frameFonts = useMemo(
     () => (open ? templateFonts(template) : { heading: "serif", body: "sans-serif" }),
@@ -486,6 +482,7 @@ export function GuestCollageStudio({
         fonts: frameFonts,
         text: { title: eventName, subtitle: eventSubtitle },
         area: photoArea(geometry),
+        tagline: frameTagline,
       }
     : null;
 
@@ -599,7 +596,7 @@ export function GuestCollageStudio({
         filter,
         frameImage,
         label,
-        design: designFrame ? { palette: framePalette, fonts: frameFonts } : null,
+        design: designFrame ? { palette: framePalette, fonts: frameFonts, tagline: frameTagline } : null,
       });
       const blob = await canvasToJpeg(canvas);
       if (result) {
@@ -1075,14 +1072,15 @@ export function GuestCollageStudio({
                                 >
                                   <CollageFrameThumb
                                     id={id}
-                                    palette={framePalette}
+                                    palette={framePaletteFor(template, id)}
                                     fonts={frameFonts}
+                                    tagline={template.frameOptions[id]?.tagline}
                                     title={eventName}
                                     subtitle={eventSubtitle}
                                     width={48}
                                   />
                                 </span>
-                                {FRAME_DESIGNS[id].label}
+                                {template.frameOptions[id]?.label ?? FRAME_DESIGNS[id].label}
                               </button>
                             ))}
                           </div>

@@ -73,14 +73,15 @@ services:
       - storage_data:/data
       - ./docker/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
 
-  # Installs packages, builds the shared package, creates the database tables
-  # and the storage bucket, then exits.
+  # Installs packages, builds the shared package, creates the database tables,
+  # loads the built-in themes and creates the storage bucket, then exits.
   setup:
     <<: *app
     command: >
       sh -c "pnpm install --frozen-lockfile
       && pnpm --filter @app/shared build
       && pnpm --filter @app/shared exec drizzle-kit push --force
+      && pnpm --filter @app/api exec tsx src/scripts/sync-themes.ts
       && pnpm --filter @app/api storage:ensure-bucket"
     depends_on:
       postgres:

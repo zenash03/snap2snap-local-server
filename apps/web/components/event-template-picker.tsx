@@ -1,12 +1,9 @@
 "use client";
 
 import { CheckIcon, LockIcon } from "lucide-react";
-import {
-  EVENT_TEMPLATES,
-  templateFontVar,
-  type EventTemplate,
-  type EventTemplateId,
-} from "@/lib/event-templates";
+import { useMemo } from "react";
+import { templateFontVar, themeToTemplate, type EventTemplate } from "@/lib/event-templates";
+import { useEventThemes } from "@/lib/use-event-themes";
 import { cn } from "@/lib/utils";
 
 /** A tiny mock of the guest page in a template's colours and heading font. */
@@ -49,9 +46,6 @@ export function EventTemplatePreview({
   );
 }
 
-/** Templates every plan may use; the rest need Premium or Pro. */
-export const FREE_TEMPLATE_IDS: readonly EventTemplateId[] = ["classic"];
-
 export function EventTemplatePicker({
   value,
   onChange,
@@ -59,18 +53,38 @@ export function EventTemplatePicker({
   locked = false,
   className,
 }: {
-  value: EventTemplateId;
-  onChange: (id: EventTemplateId) => void;
+  value: string;
+  onChange: (id: string) => void;
   eventName?: string;
-  /** When true, only the free templates can be picked; the others show as Premium. */
+  /** When true, only free themes can be picked; paid ones show as Premium. */
   locked?: boolean;
   className?: string;
 }) {
+  const themes = useEventThemes();
+  const templates = useMemo(() => themes?.map((theme) => themeToTemplate(theme)) ?? null, [themes]);
+  const gridClass = cn("grid grid-cols-2 gap-2.5 sm:grid-cols-3", className);
+
+  if (!templates) {
+    return (
+      <div aria-busy aria-label="Loading designs" className={gridClass}>
+        {Array.from({ length: 6 }, (_, i) => (
+          <div key={i} className="overflow-hidden rounded-xl border border-border">
+            <div className="aspect-[4/3] animate-pulse bg-muted" />
+            <div className="space-y-1.5 border-t border-border bg-card px-2.5 py-2">
+              <div className="h-3 w-2/3 animate-pulse rounded bg-muted" />
+              <div className="h-2.5 w-full animate-pulse rounded bg-muted" />
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
   return (
-    <div role="radiogroup" aria-label="Design template" className={cn("grid grid-cols-2 gap-2.5 sm:grid-cols-3", className)}>
-      {EVENT_TEMPLATES.map((template) => {
+    <div role="radiogroup" aria-label="Design template" className={gridClass}>
+      {templates.map((template) => {
         const selected = template.id === value;
-        const unavailable = locked && !FREE_TEMPLATE_IDS.includes(template.id);
+        const unavailable = locked && template.tier === "paid";
         return (
           <button
             key={template.id}

@@ -1,0 +1,69 @@
+{
+  "$schema": "./theme.schema.json",
+  "id": "classic",
+  "version": 1,
+  "name": "Snap2Snap",
+  "description": "Bold purple and lime. Fits any event.",
+  "tier": "free",
+  "suggestedFor": [
+    "other"
+  ],
+  "sortOrder": 0,
+  "mode": "dark",
+  "fonts": {
+    "heading": "fredoka",
+    "body": "nunito-sans"
+  },
+  "colors": {
+    "background": "#0B0913",
+    "surface": "#14111F",
+    "soft": "#1E1930",
+    "foreground": "#FFFFFF",
+    "muted": "#A9A3B8",
+    "border": "#FFFFFF1A",
+    "accent": "#C2F22C",
+    "accentForeground": "#101010"
+  },
+  "backdrop": {
+    "type": "glow",
+    "spots": [
+      {
+        "color": "#642AEE",
+        "opacity": 0.28,
+        "shape": "ellipse",
+        "x": 50,
+        "y": 0,
+        "size": 60
+      }
+    ]
+  },
+  "lightVariant": {
+    "mode": "light",
+    "colors": {
+      "background": "#FFFFFF",
+      "surface": "#F7F5F0",
+      "soft": "#EFEBFF",
+      "foreground": "#101010",
+      "muted": "#5A5A5A",
+      "border": "#1010101F",
+      "accent": "#642AEE",
+      "accentForeground": "#FFFFFF"
+    },
+    "backdrop": {
+      "type": "none"
+    }
+  },
+  "collage": {
+    "frames": [
+      {
+        "style": "band"
+      },
+      {
+        "style": "magazine"
+      },
+      {
+        "style": "filmstrip"
+      }
+    ]
+  }
+}

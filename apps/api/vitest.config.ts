@@ -8,6 +8,10 @@ export default defineConfig({
         __dirname,
         "../../packages/shared/src/validators.ts"
       ),
+      "@app/shared/themes": path.resolve(
+        __dirname,
+        "../../packages/shared/src/themes.ts"
+      ),
       "@app/shared/schema": path.resolve(
         __dirname,
         "../../packages/shared/src/schema.ts"

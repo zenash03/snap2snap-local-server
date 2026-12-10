@@ -1,0 +1,57 @@
+{
+  "$schema": "./theme.schema.json",
+  "id": "birthday",
+  "version": 1,
+  "name": "Confetti",
+  "description": "Warm, playful colours with confetti for birthdays.",
+  "tier": "paid",
+  "suggestedFor": [
+    "birthday"
+  ],
+  "sortOrder": 30,
+  "mode": "light",
+  "fonts": {
+    "heading": "fredoka",
+    "body": "nunito-sans"
+  },
+  "colors": {
+    "background": "#FFF8EE",
+    "surface": "#FFFFFF",
+    "soft": "#FFEBDD",
+    "foreground": "#2A1E1A",
+    "muted": "#7B655B",
+    "border": "#F2D9C8",
+    "accent": "#D93A2F",
+    "accentForeground": "#FFFFFF"
+  },
+  "backdrop": {
+    "type": "confetti",
+    "dots": [
+      {
+        "color": "#FF5A4E",
+        "opacity": 0.35
+      },
+      {
+        "color": "#FFC400",
+        "opacity": 0.4
+      },
+      {
+        "color": "#38BDF8",
+        "opacity": 0.35
+      }
+    ]
+  },
+  "collage": {
+    "frames": [
+      {
+        "style": "confetti"
+      },
+      {
+        "style": "band"
+      },
+      {
+        "style": "magazine"
+      }
+    ]
+  }
+}

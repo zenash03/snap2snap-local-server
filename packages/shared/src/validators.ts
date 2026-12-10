@@ -37,17 +37,13 @@ export const eventCategorySchema = z.enum([
   "other",
 ]);
 
-/** Design templates an organizer can pick for the guest page and collage frames. */
-export const EVENT_TEMPLATE_IDS = [
-  "classic",
-  "elegant",
-  "party",
-  "birthday",
-  "minimal",
-  "corporate",
-] as const;
-
-export const eventTemplateSchema = z.enum(EVENT_TEMPLATE_IDS);
+/**
+ * Id of an event theme (see themes.ts). Themes live in the database, so the
+ * API checks that the id exists; this only checks its shape.
+ */
+export const eventTemplateSchema = z
+  .string()
+  .regex(/^[a-z][a-z0-9-]{1,39}$/, "Unknown theme");
 
 export const createEventSchema = z.object({
   name: z.string().min(1).max(120),

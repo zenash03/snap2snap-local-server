@@ -68,7 +68,7 @@ Your code is mounted into the containers, so saving a file reloads the API or we
 | `docker compose up -d` | Start in the background (`docker compose logs -f web` to follow logs) |
 | `docker compose down` | Stop; the database and uploaded files are kept |
 | `docker compose down -v` | Stop and delete the database, files and installed packages |
-| `docker compose down && docker compose up` | Re-run setup (packages, database tables) after changing `package.json` or the schema |
+| `docker compose down && docker compose up` | Re-run setup (packages, database tables, themes) after changing `package.json`, the schema or a theme file |
 
 Google login, guest email recovery and Whop payments are off by default. To turn them on, add their keys to
 `apps/api/.env` (the containers read it), or for `NEXT_PUBLIC_GOOGLE_CLIENT_ID` / `WHOP_WEBHOOK_SECRET`, to a root

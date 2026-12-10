@@ -83,6 +83,7 @@ export function CollageFrameThumb({
   fonts,
   title,
   subtitle,
+  tagline,
   width = 56,
 }: {
   id: FrameDesignId;
@@ -90,6 +91,7 @@ export function CollageFrameThumb({
   fonts: FrameFonts;
   title: string;
   subtitle?: string;
+  tagline?: string;
   width?: number;
 }) {
   const height = Math.round((width * THUMB_H) / THUMB_W);
@@ -102,6 +104,7 @@ export function CollageFrameThumb({
     fonts,
     text: { title, subtitle },
     area: photoArea(geometry),
+    tagline,
   };
   const ref = useCanvasPaint(width, height, width / THUMB_W, JSON.stringify(input), (ctx) => {
     drawFrameUnder(ctx, input);

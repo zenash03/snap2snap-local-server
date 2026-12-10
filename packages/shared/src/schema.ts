@@ -10,6 +10,7 @@ import {
   uniqueIndex,
   index,
   primaryKey,
+  jsonb,
 } from "drizzle-orm/pg-core";
 
 export const mediaTypeEnum = pgEnum("media_type", ["photo", "video"]);
@@ -430,4 +431,26 @@ export const systemLogs = pgTable("system_logs", {
   createdAt: timestamp("created_at", { withTimezone: true })
     .defaultNow()
     .notNull(),
+});
+// ── Event themes ───────────────────────────────────────────────────────
+// One row per theme. Built-in themes come from packages/shared/themes/*.json
+// via `pnpm themes:sync`; the JSON document is kept whole in `definition`
+// (validated by themeDefinitionSchema). Events refer to a theme by `id`.
+export const eventThemes = pgTable("event_themes", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  description: text("description").notNull(),
+  /** "free" | "paid" (paid themes need Premium/Pro). */
+  tier: text("tier").notNull(),
+  /** "published" | "hidden" | "draft". Only published themes can be picked. */
+  status: text("status").default("published").notNull(),
+  /** "builtin" (from the repo's JSON files) | "custom" (made in admin). */
+  source: text("source").default("builtin").notNull(),
+  version: integer("version").notNull(),
+  sortOrder: integer("sort_order").default(100).notNull(),
+  definition: jsonb("definition").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  /** Admin who last changed the row; null for the sync script. */
+  updatedBy: text("updated_by"),
 });
