@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckIcon } from "lucide-react";
+import { CheckIcon, LockIcon } from "lucide-react";
 import {
   EVENT_TEMPLATES,
   templateFontVar,
@@ -49,36 +49,60 @@ export function EventTemplatePreview({
   );
 }
 
+/** Templates every plan may use; the rest need Premium or Pro. */
+export const FREE_TEMPLATE_IDS: readonly EventTemplateId[] = ["classic"];
+
 export function EventTemplatePicker({
   value,
   onChange,
   eventName,
+  locked = false,
   className,
 }: {
   value: EventTemplateId;
   onChange: (id: EventTemplateId) => void;
   eventName?: string;
+  /** When true, only the free templates can be picked; the others show as Premium. */
+  locked?: boolean;
   className?: string;
 }) {
   return (
     <div role="radiogroup" aria-label="Design template" className={cn("grid grid-cols-2 gap-2.5 sm:grid-cols-3", className)}>
       {EVENT_TEMPLATES.map((template) => {
         const selected = template.id === value;
+        const unavailable = locked && !FREE_TEMPLATE_IDS.includes(template.id);
         return (
           <button
             key={template.id}
             type="button"
             role="radio"
             aria-checked={selected}
-            onClick={() => onChange(template.id)}
+            aria-disabled={unavailable || undefined}
+            title={unavailable ? "Available on Premium and Pro" : undefined}
+            onClick={() => {
+              if (!unavailable) onChange(template.id);
+            }}
             className={cn(
               "group relative overflow-hidden rounded-xl border text-left transition-shadow outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              selected ? "border-primary ring-2 ring-primary" : "border-border hover:shadow-md"
+              selected ? "border-primary ring-2 ring-primary" : "border-border",
+              unavailable ? "cursor-not-allowed" : !selected && "hover:shadow-md"
             )}
           >
-            <EventTemplatePreview template={template} eventName={eventName} />
+            <EventTemplatePreview
+              template={template}
+              eventName={eventName}
+              className={unavailable ? "opacity-60 saturate-50" : undefined}
+            />
             <div className="border-t border-border bg-card px-2.5 py-2">
-              <div className="text-xs font-semibold text-foreground">{template.name}</div>
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="truncate text-xs font-semibold text-foreground">{template.name}</span>
+                {unavailable && (
+                  <span className="flex shrink-0 items-center gap-0.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                    <LockIcon className="size-2.5" />
+                    Premium
+                  </span>
+                )}
+              </div>
               <div className="line-clamp-2 text-[11px] leading-snug text-muted-foreground">
                 {template.description}
               </div>

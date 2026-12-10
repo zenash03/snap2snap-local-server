@@ -59,6 +59,7 @@ import crypto from "node:crypto";
 import {
   canUseFeature,
   clampUploadsDeadline,
+  effectiveTemplate,
   effectiveUploadsDeadline,
   getUploadWindowMonths,
   maxUploadsDeadline,
@@ -105,8 +106,10 @@ function wantsCustomization(body: {
   backgroundVariant?: string;
   coverLayout?: string;
   coverOverlay?: string;
+  template?: string;
 }) {
   return (
+    (body.template !== undefined && body.template !== "classic") ||
     (body.primaryColor !== undefined && body.primaryColor !== "#ffffff") ||
     (body.backgroundVariant !== undefined && body.backgroundVariant !== "dark") ||
     (body.coverLayout !== undefined && body.coverLayout !== "banner") ||
@@ -1118,7 +1121,7 @@ export const publicEventRoutes = new Hono()
       protected: event.protected,
       primaryColor: event.primaryColor,
       backgroundVariant: event.backgroundVariant,
-      template: event.template,
+      template: effectiveTemplate(event),
       povEnabled: canUseFeature(event, "pov") && event.povEnabled,
       povMaxPerGuest: event.povMaxPerGuest,
       povRevealAt: event.povRevealAt,

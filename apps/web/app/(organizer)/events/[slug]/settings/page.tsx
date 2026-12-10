@@ -442,9 +442,13 @@ export default function EventSettingsPage() {
     }
   };
 
-  // Design templates are on every plan.
+  // Templates other than classic are part of the Premium/Pro customization feature.
   const handleSaveTemplate = async () => {
     if (!event) return;
+    if (formTemplate !== "classic" && !(event.features?.customization ?? eventHasPaidPlan(event.plan, event.paymentStatus))) {
+      showErrorAlert("This design is included with Premium and Pro.");
+      return;
+    }
     setSaving(true);
     try {
       const updated = await apiFetch<EventRecord>(`/events/${slug}`, {
@@ -912,7 +916,29 @@ export default function EventSettingsPage() {
             </p>
           </CardHeader>
           <CardContent className="space-y-4">
-            <EventTemplatePicker value={formTemplate} onChange={setFormTemplate} eventName={event.name} />
+            {!canCustomize && (
+              <p className="rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground">
+                Designs other than Snap2Snap are included with Premium and Pro.
+                {event.template && event.template !== "classic"
+                  ? " Guests see the Snap2Snap design until this event is on Premium or Pro."
+                  : ""}
+                {ORGANIZER_PLANS_UI_ENABLED ? (
+                  <>
+                    {" "}
+                    <Link href={`/events/${slug}/settings?tab=plan`} className="text-primary hover:underline">
+                      Change plan
+                    </Link>
+                    .
+                  </>
+                ) : null}
+              </p>
+            )}
+            <EventTemplatePicker
+              value={formTemplate}
+              onChange={setFormTemplate}
+              eventName={event.name}
+              locked={!canCustomize}
+            />
             <div className="flex flex-wrap items-center gap-3">
               <Button
                 type="button"

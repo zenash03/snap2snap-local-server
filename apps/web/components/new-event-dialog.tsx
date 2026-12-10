@@ -15,7 +15,7 @@ import { invalidateOrganizerEventsCache } from "@/lib/organizer-events";
 import { EVENT_CATEGORIES, type EventCategory } from "@/lib/event-categories";
 import { cn } from "@/lib/utils";
 import { EventTemplatePicker } from "@/components/event-template-picker";
-import { templateForCategory, type EventTemplateId } from "@/lib/event-templates";
+
 import {
   EVENT_PLANS,
   ORGANIZER_PLANS_UI_ENABLED,
@@ -34,9 +34,6 @@ export function NewEventDialog({ open, onOpenChange }: NewEventDialogProps) {
   const [date, setDate] = useState("");
   const [category, setCategory] = useState<EventCategory>("party");
   const [plan, setPlan] = useState<EventPlan>("free");
-  // Follows the category until the organizer picks a template themselves.
-  const [templateChoice, setTemplateChoice] = useState<EventTemplateId | null>(null);
-  const template = templateChoice ?? templateForCategory(category);
   const [creating, setCreating] = useState(false);
 
   const resetForm = () => {
@@ -44,7 +41,6 @@ export function NewEventDialog({ open, onOpenChange }: NewEventDialogProps) {
     setDate("");
     setCategory("party");
     setPlan("free");
-    setTemplateChoice(null);
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -60,7 +56,6 @@ export function NewEventDialog({ open, onOpenChange }: NewEventDialogProps) {
       const body: Record<string, unknown> = {
         name: name.trim(),
         category,
-        template,
       };
 
       if (date) {
@@ -156,11 +151,13 @@ export function NewEventDialog({ open, onOpenChange }: NewEventDialogProps) {
           </div>
 
           <div className="space-y-2">
-            <label className="text-xs font-medium">Pick a design</label>
+            <label className="text-xs font-medium">Design</label>
             <p className="text-[11px] text-muted-foreground">
-              Guests see this style on the event page and on their collage frames. You can change it later.
+              New events start with the Snap2Snap design. Premium and Pro events can switch to any design in
+              event settings; it styles the guest page and the collage frames.
             </p>
-            <EventTemplatePicker value={template} onChange={setTemplateChoice} eventName={name} />
+            {/* New events are created on Free, so the paid designs show as a preview. */}
+            <EventTemplatePicker value="classic" onChange={() => undefined} eventName={name} locked />
           </div>
 
           {ORGANIZER_PLANS_UI_ENABLED ? (
