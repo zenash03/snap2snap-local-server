@@ -40,6 +40,7 @@ import {
   coverRect,
   filterCss,
   panPlacement,
+  photoArea,
   prefersDarkText,
   threadsShareUrl,
   zoomPlacement,
@@ -51,9 +52,20 @@ import {
 import {
   canvasToJpeg,
   fetchImageAsObjectUrl,
+  frameBackground,
   loadImage,
   renderCollage,
 } from "@/lib/collage-render";
+import { CollageFrameLayer, CollageFrameThumb } from "@/components/collage-frame-canvas";
+import {
+  FRAME_DESIGNS,
+  isFrameDesign,
+  resolveFontFamily,
+  type FrameDrawInput,
+  type FrameFonts,
+  type FramePalette,
+} from "@/lib/collage-frames";
+import { eventTemplate, templateFontVar, type EventTemplate } from "@/lib/event-templates";
 import { uploadGuestFile } from "@/lib/guest-upload-file";
 import { looksLikeMedia, prepareUploadFile } from "@/lib/prepare-upload-files";
 import { INSTAGRAM_WEB_URL, whatsAppShareUrl, xShareUrl } from "@/lib/share-links";
@@ -90,11 +102,24 @@ type GuestCollageStudioProps = {
   /** Album photo to place in the first cell when the studio opens. */
   initialAlbumPhotoId?: string | null;
   framePreviewUrl?: string | null;
+  /** The event's design template: decides the themed frames on offer. */
+  template?: EventTemplate;
   uploadsEnabled: boolean;
   guestId: string;
   guestName: string;
   onUploaded?: () => void;
 };
+
+const DEFAULT_TEMPLATE = eventTemplate("classic");
+
+/** Fonts a template's frames use, read from the page's next/font variables. */
+function templateFonts(template: EventTemplate): FrameFonts {
+  const headingVar = templateFontVar(template.headingFont).slice(4, -1); // "var(--x)" → "--x"
+  return {
+    heading: resolveFontFamily(headingVar, "serif"),
+    body: resolveFontFamily("--font-body", "sans-serif"),
+  };
+}
 
 const emptyCells = (): Cell[] =>
   Array.from({ length: MAX_COLLAGE_PHOTOS }, () => ({ photoId: null, placement: DEFAULT_PLACEMENT }));
@@ -199,6 +224,7 @@ export function GuestCollageStudio({
   albumPhotos,
   initialAlbumPhotoId = null,
   framePreviewUrl = null,
+  template = DEFAULT_TEMPLATE,
   uploadsEnabled,
   guestId,
   guestName,
@@ -208,7 +234,7 @@ export function GuestCollageStudio({
   const [sizeId, setSizeId] = useState<CollageSizeId>("story");
   const [layoutId, setLayoutId] = useState("grid-4");
   const [filterId, setFilterId] = useState("original");
-  const [frameStyle, setFrameStyle] = useState<FrameStyle>("clean");
+  const [frameStyle, setFrameStyle] = useState<FrameStyle>(() => template.frames[0] ?? "clean");
   const [spacing, setSpacing] = useState(16);
   const [rounded, setRounded] = useState(false);
   const [background, setBackground] = useState(BACKGROUND_SWATCHES[0]);
@@ -269,7 +295,24 @@ export function GuestCollageStudio({
 
   const visibleCells = cells.slice(0, layout.cells.length);
   const filledCount = visibleCells.filter((cell) => cell.photoId && photos[cell.photoId]).length;
-  const label = showLabel ? { title: eventName, subtitle: eventSubtitle } : null;
+  const designFrame = isFrameDesign(activeFrame) ? activeFrame : null;
+  // Themed frames always carry the event name and date.
+  const label = showLabel || designFrame ? { title: eventName, subtitle: eventSubtitle } : null;
+  const framePalette = useMemo<FramePalette>(
+    () => ({
+      paper: template.colors.background,
+      ink: template.colors.foreground,
+      accent: template.colors.accent,
+      accentInk: template.colors.accentForeground,
+      muted: template.colors.muted,
+    }),
+    [template]
+  );
+  // Read once the studio is open (fonts come from the page's CSS variables).
+  const frameFonts = useMemo(
+    () => (open ? templateFonts(template) : { heading: "serif", body: "sans-serif" }),
+    [open, template]
+  );
   const radius = rounded ? CORNER_RADIUS : 0;
 
   const track = (url: string) => {
@@ -426,13 +469,25 @@ export function GuestCollageStudio({
   const scale = stage.w && stage.h ? Math.min(stage.w / canvasSize.width, stage.h / canvasSize.height) : 0;
   const previewW = canvasSize.width * scale;
   const previewH = canvasSize.height * scale;
-  const rects = cellRects({
+  const geometry = {
     width: canvasSize.width,
     height: canvasSize.height,
     layout,
     spacing,
     frameStyle: activeFrame,
-  });
+  };
+  const rects = cellRects(geometry);
+  const frameInput: FrameDrawInput | null = designFrame
+    ? {
+        id: designFrame,
+        width: canvasSize.width,
+        height: canvasSize.height,
+        palette: framePalette,
+        fonts: frameFonts,
+        text: { title: eventName, subtitle: eventSubtitle },
+        area: photoArea(geometry),
+      }
+    : null;
 
   // ── Gestures: drag to reposition, pinch / wheel to zoom ──
   const gesture = useRef<{
@@ -522,6 +577,13 @@ export function GuestCollageStudio({
     setRendering(true);
     setShareNotice(null);
     try {
+      if (designFrame && document.fonts) {
+        await Promise.all([
+          document.fonts.load(`italic 600 40px ${frameFonts.heading}`),
+          document.fonts.load(`700 40px ${frameFonts.heading}`),
+          document.fonts.load(`700 40px ${frameFonts.body}`),
+        ]).catch(() => undefined);
+      }
       const canvas = renderCollage({
         width: canvasSize.width,
         height: canvasSize.height,
@@ -537,6 +599,7 @@ export function GuestCollageStudio({
         filter,
         frameImage,
         label,
+        design: designFrame ? { palette: framePalette, fonts: frameFonts } : null,
       });
       const blob = await canvasToJpeg(canvas);
       if (result) {
@@ -655,7 +718,7 @@ export function GuestCollageStudio({
 
   const selectedCell = selected !== null ? cells[selected] : null;
   const selectedPhoto = selectedCell?.photoId ? photos[selectedCell.photoId] : null;
-  const darkOnBackground = prefersDarkText(background);
+  const darkOnBackground = prefersDarkText(frameInput ? frameBackground(frameInput) : background);
   const footerPx = Math.round(canvasSize.height * POLAROID_FOOTER) * scale;
 
   return (
@@ -728,6 +791,7 @@ export function GuestCollageStudio({
                   className="relative overflow-hidden shadow-2xl shadow-black/50"
                   style={{ width: previewW, height: previewH, background }}
                 >
+                  {frameInput && <CollageFrameLayer pass="under" input={frameInput} scale={scale} />}
                   {rects.map((rect, index) => {
                     const cell = cells[index];
                     const photo = cell.photoId ? photos[cell.photoId] : null;
@@ -856,6 +920,8 @@ export function GuestCollageStudio({
                       </span>
                     </div>
                   )}
+
+                  {frameInput && <CollageFrameLayer pass="over" input={frameInput} scale={scale} />}
 
                   {activeFrame === "event" && frameImage && (
                     <img src={frameImage.src} alt="" className="pointer-events-none absolute inset-0 size-full" />
@@ -988,6 +1054,39 @@ export function GuestCollageStudio({
 
                     {tool === "frame" && (
                       <div className="flex flex-col gap-3">
+                        {template.frames.length > 0 && (
+                          <div className="-mx-4 flex items-start gap-2.5 overflow-x-auto px-4 pb-0.5">
+                            {template.frames.map((id) => (
+                              <button
+                                key={id}
+                                type="button"
+                                aria-pressed={activeFrame === id}
+                                onClick={() => setFrameStyle(id)}
+                                className={cn(
+                                  "flex shrink-0 flex-col items-center gap-1 rounded-xl p-1 text-[11px]",
+                                  activeFrame === id ? "bg-white/10 font-semibold text-white" : "text-white/60 hover:bg-white/5"
+                                )}
+                              >
+                                <span
+                                  className={cn(
+                                    "rounded-lg p-0.5",
+                                    activeFrame === id ? "ring-2 ring-[#c6f432]" : "ring-1 ring-white/15"
+                                  )}
+                                >
+                                  <CollageFrameThumb
+                                    id={id}
+                                    palette={framePalette}
+                                    fonts={frameFonts}
+                                    title={eventName}
+                                    subtitle={eventSubtitle}
+                                    width={48}
+                                  />
+                                </span>
+                                {FRAME_DESIGNS[id].label}
+                              </button>
+                            ))}
+                          </div>
+                        )}
                         <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4">
                           {(
                             [
@@ -1013,17 +1112,19 @@ export function GuestCollageStudio({
                             </button>
                           ))}
                           <span className="mx-1 h-5 w-px shrink-0 bg-white/15" />
-                          <button
-                            type="button"
-                            aria-pressed={showLabel}
-                            onClick={() => setShowLabel((v) => !v)}
-                            className={cn(
-                              "h-8 shrink-0 rounded-full px-3.5 text-xs font-semibold",
-                              showLabel ? "bg-[#c6f432] text-neutral-950" : "bg-white/10 text-white/75"
-                            )}
-                          >
-                            Event name
-                          </button>
+                          {!designFrame && (
+                            <button
+                              type="button"
+                              aria-pressed={showLabel}
+                              onClick={() => setShowLabel((v) => !v)}
+                              className={cn(
+                                "h-8 shrink-0 rounded-full px-3.5 text-xs font-semibold",
+                                showLabel ? "bg-[#c6f432] text-neutral-950" : "bg-white/10 text-white/75"
+                              )}
+                            >
+                              Event name
+                            </button>
+                          )}
                           <button
                             type="button"
                             aria-pressed={rounded}
@@ -1049,25 +1150,27 @@ export function GuestCollageStudio({
                             className="h-1 min-w-0 flex-1 accent-[#c6f432]"
                           />
                         </div>
-                        <div className="flex items-center gap-2">
-                          <span className="w-12 shrink-0 text-xs text-white/60">Color</span>
+                        {!designFrame && (
                           <div className="flex items-center gap-2">
-                            {BACKGROUND_SWATCHES.map((color) => (
-                              <button
-                                key={color}
-                                type="button"
-                                aria-label={`Background ${color}`}
-                                aria-pressed={background === color}
-                                onClick={() => setBackground(color)}
-                                className={cn(
-                                  "size-6 rounded-full border border-white/20",
-                                  background === color && "ring-2 ring-[#c6f432] ring-offset-2 ring-offset-[#14111f]"
-                                )}
-                                style={{ background: color }}
-                              />
-                            ))}
+                            <span className="w-12 shrink-0 text-xs text-white/60">Color</span>
+                            <div className="flex items-center gap-2">
+                              {BACKGROUND_SWATCHES.map((color) => (
+                                <button
+                                  key={color}
+                                  type="button"
+                                  aria-label={`Background ${color}`}
+                                  aria-pressed={background === color}
+                                  onClick={() => setBackground(color)}
+                                  className={cn(
+                                    "size-6 rounded-full border border-white/20",
+                                    background === color && "ring-2 ring-[#c6f432] ring-offset-2 ring-offset-[#14111f]"
+                                  )}
+                                  style={{ background: color }}
+                                />
+                              ))}
+                            </div>
                           </div>
-                        </div>
+                        )}
                       </div>
                     )}
 

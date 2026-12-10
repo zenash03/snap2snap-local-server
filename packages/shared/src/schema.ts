@@ -91,6 +91,8 @@ export const events = pgTable("events", {
   backgroundVariant: text("background_variant")
     .default("dark")
     .notNull(),
+  /** Look of the guest page and collage frames; see EVENT_TEMPLATE_IDS. */
+  template: text("template").default("classic").notNull(),
 
   povEnabled: boolean("pov_enabled").default(false).notNull(),
   povMaxPerGuest: integer("pov_max_per_guest").default(0).notNull(),

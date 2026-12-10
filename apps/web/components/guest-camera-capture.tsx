@@ -229,7 +229,7 @@ export function GuestCameraCapture({
               light ? "border-primary/50" : "border-white/80"
             )}
           >
-            <span className={cn("block size-full rounded-full", light ? "bg-primary" : "bg-[#c6f432]")} />
+            <span className={cn("block size-full rounded-full", "bg-primary")} />
           </button>
 
           <Button

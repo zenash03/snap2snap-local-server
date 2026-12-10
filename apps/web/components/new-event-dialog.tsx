@@ -14,6 +14,8 @@ import { apiFetch, reportApiError, showErrorAlert } from "@/lib/api";
 import { invalidateOrganizerEventsCache } from "@/lib/organizer-events";
 import { EVENT_CATEGORIES, type EventCategory } from "@/lib/event-categories";
 import { cn } from "@/lib/utils";
+import { EventTemplatePicker } from "@/components/event-template-picker";
+import { templateForCategory, type EventTemplateId } from "@/lib/event-templates";
 import {
   EVENT_PLANS,
   ORGANIZER_PLANS_UI_ENABLED,
@@ -32,6 +34,9 @@ export function NewEventDialog({ open, onOpenChange }: NewEventDialogProps) {
   const [date, setDate] = useState("");
   const [category, setCategory] = useState<EventCategory>("party");
   const [plan, setPlan] = useState<EventPlan>("free");
+  // Follows the category until the organizer picks a template themselves.
+  const [templateChoice, setTemplateChoice] = useState<EventTemplateId | null>(null);
+  const template = templateChoice ?? templateForCategory(category);
   const [creating, setCreating] = useState(false);
 
   const resetForm = () => {
@@ -39,6 +44,7 @@ export function NewEventDialog({ open, onOpenChange }: NewEventDialogProps) {
     setDate("");
     setCategory("party");
     setPlan("free");
+    setTemplateChoice(null);
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -54,6 +60,7 @@ export function NewEventDialog({ open, onOpenChange }: NewEventDialogProps) {
       const body: Record<string, unknown> = {
         name: name.trim(),
         category,
+        template,
       };
 
       if (date) {
@@ -97,7 +104,7 @@ export function NewEventDialog({ open, onOpenChange }: NewEventDialogProps) {
         if (!next) resetForm();
       }}
     >
-      <DialogContent className="max-w-md rounded-xl sm:max-w-md">
+      <DialogContent className="max-h-[90dvh] max-w-lg overflow-y-auto rounded-xl sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Add new event</DialogTitle>
         </DialogHeader>
@@ -146,6 +153,14 @@ export function NewEventDialog({ open, onOpenChange }: NewEventDialogProps) {
                 </button>
               ))}
             </div>
+          </div>
+
+          <div className="space-y-2">
+            <label className="text-xs font-medium">Pick a design</label>
+            <p className="text-[11px] text-muted-foreground">
+              Guests see this style on the event page and on their collage frames. You can change it later.
+            </p>
+            <EventTemplatePicker value={template} onChange={setTemplateChoice} eventName={name} />
           </div>
 
           {ORGANIZER_PLANS_UI_ENABLED ? (

@@ -1,5 +1,14 @@
 import {
+  drawFrameOver,
+  drawFrameUnder,
+  isFrameDesign,
+  type FrameDrawInput,
+  type FrameFonts,
+  type FramePalette,
+} from "@/lib/collage-frames";
+import {
   applyFilterOps,
+  photoArea,
   cellRects,
   coverRect,
   POLAROID_FOOTER,
@@ -29,6 +38,8 @@ export type CollageRenderSpec = {
   /** Event frame overlay, drawn over everything when frameStyle is "event". */
   frameImage?: HTMLImageElement | null;
   label?: { title: string; subtitle?: string } | null;
+  /** Colours and fonts for themed frame designs (frameStyle is a FrameDesignId). */
+  design?: { palette: FramePalette; fonts: FrameFonts } | null;
 };
 
 const FONT_STACK = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
@@ -96,18 +107,36 @@ export function renderCollage(spec: CollageRenderSpec) {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Your browser could not create the image.");
 
-  ctx.fillStyle = spec.background;
-  ctx.fillRect(0, 0, spec.width, spec.height);
-
-  const rects = cellRects({
+  const geometry = {
     width: spec.width,
     height: spec.height,
     layout: spec.layout,
     spacing: spec.spacing,
     frameStyle: spec.frameStyle,
-  });
+  };
+  const frameInput: FrameDrawInput | null =
+    isFrameDesign(spec.frameStyle) && spec.design
+      ? {
+          id: spec.frameStyle,
+          width: spec.width,
+          height: spec.height,
+          palette: spec.design.palette,
+          fonts: spec.design.fonts,
+          text: spec.label ?? { title: "" },
+          area: photoArea(geometry),
+        }
+      : null;
 
-  const darkText = prefersDarkText(spec.background);
+  if (frameInput) {
+    drawFrameUnder(ctx, frameInput);
+  } else {
+    ctx.fillStyle = spec.background;
+    ctx.fillRect(0, 0, spec.width, spec.height);
+  }
+
+  const rects = cellRects(geometry);
+
+  const darkText = prefersDarkText(frameInput ? frameBackground(frameInput) : spec.background);
 
   rects.forEach((rect, index) => {
     const cell = spec.cells[index];
@@ -163,11 +192,20 @@ export function renderCollage(spec: CollageRenderSpec) {
     ctx.fillText(text, spec.width / 2, y + pillH / 2 + size * 0.04);
   }
 
+  if (frameInput) drawFrameOver(ctx, frameInput);
+
   if (spec.frameStyle === "event" && spec.frameImage) {
     ctx.drawImage(spec.frameImage, 0, 0, spec.width, spec.height);
   }
 
   return canvas;
+}
+
+/** The colour a themed frame paints behind the photos (for empty-cell contrast). */
+export function frameBackground(input: Pick<FrameDrawInput, "id" | "palette">) {
+  if (input.id === "filmstrip") return "#111111";
+  if (input.id === "neon") return "#0A0612";
+  return input.palette.paper;
 }
 
 export function canvasToJpeg(canvas: HTMLCanvasElement, quality = 0.92) {

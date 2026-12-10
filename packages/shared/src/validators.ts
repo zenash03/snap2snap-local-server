@@ -37,6 +37,18 @@ export const eventCategorySchema = z.enum([
   "other",
 ]);
 
+/** Design templates an organizer can pick for the guest page and collage frames. */
+export const EVENT_TEMPLATE_IDS = [
+  "classic",
+  "elegant",
+  "party",
+  "birthday",
+  "minimal",
+  "corporate",
+] as const;
+
+export const eventTemplateSchema = z.enum(EVENT_TEMPLATE_IDS);
+
 export const createEventSchema = z.object({
   name: z.string().min(1).max(120),
   category: eventCategorySchema.optional(),
@@ -46,6 +58,7 @@ export const createEventSchema = z.object({
 
   primaryColor: z.string().min(4).max(32).optional(),
   backgroundVariant: z.enum(["dark", "light"]).optional(),
+  template: eventTemplateSchema.optional(),
 
   povEnabled: z.boolean().optional(),
   povMaxPerGuest: z.number().int().min(0).max(100).optional(),
@@ -70,6 +83,7 @@ export const updateEventSchema = z.object({
 
   primaryColor: z.string().min(4).max(32).optional(),
   backgroundVariant: z.enum(["dark", "light"]).optional(),
+  template: eventTemplateSchema.optional(),
 
   povEnabled: z.boolean().optional(),
   povMaxPerGuest: z.number().int().min(0).max(100).optional(),

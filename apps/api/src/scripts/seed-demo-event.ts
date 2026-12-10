@@ -149,6 +149,7 @@ async function main() {
       requireMediaApproval: false,
       maxMediaCount: 500,
       backgroundVariant: "dark",
+      template: "elegant",
       coverLayout: "banner",
       coverOverlay: "gradient",
       plan: "pro",

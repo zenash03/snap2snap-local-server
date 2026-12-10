@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, FormEvent, ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, FormEvent, ReactNode } from "react";
 import { useParams } from "next/navigation";
 import { API_URL, apiFetch, ApiError, reportApiError, showErrorAlert } from "@/lib/api";
 import { formatEventDate } from "@/lib/format-date";
@@ -54,7 +54,8 @@ import {
   waitMs,
   type LoadMoreOptions,
 } from "@/lib/media-list";
-import { guestTheme } from "@/lib/guest-theme";
+import { guestTheme, useGuestTemplateOnRoot } from "@/lib/guest-theme";
+import { eventTemplate, templatePageStyle } from "@/lib/event-templates";
 import { cn } from "@/lib/utils";
 
 type PublicEvent = {
@@ -73,6 +74,7 @@ type PublicEvent = {
 
   primaryColor: string;
   backgroundVariant: "dark" | "light";
+  template?: string;
   povEnabled: boolean;
   povMaxPerGuest: number;
   povRevealAt: string | null;
@@ -164,7 +166,6 @@ async function postLike(slug: string, mediaId: string, guestId: string) {
 
 function MediaTile({
   item,
-  light,
   likesEnabled,
   downloadsEnabled,
   canLike,
@@ -174,7 +175,6 @@ function MediaTile({
   onLike,
 }: {
   item: MediaItem;
-  light: boolean;
   likesEnabled: boolean;
   downloadsEnabled: boolean;
   canLike: boolean;
@@ -192,7 +192,7 @@ function MediaTile({
       className={cn(
         "group relative w-full overflow-hidden rounded-xl",
         aspectClass ?? "aspect-[4/5]",
-        light ? "bg-muted" : "bg-white/5"
+        "bg-muted"
       )}
     >
       <button
@@ -205,7 +205,7 @@ function MediaTile({
           <span
             className={cn(
               "flex size-full flex-col items-center justify-center gap-2 text-xs",
-              light ? "text-muted-foreground" : "text-white/50"
+              "text-muted-foreground"
             )}
           >
             <ImageIcon className="size-7" />
@@ -589,6 +589,12 @@ export default function GuestEventPage() {
     setLightboxOpen(true);
   };
 
+  const template = useMemo(
+    () => (event ? eventTemplate(event.template, event.backgroundVariant) : null),
+    [event]
+  );
+  useGuestTemplateOnRoot(template);
+
   if (loadingEvent) {
     return (
       <div className="flex min-h-screen flex-1 items-center justify-center bg-background p-6">
@@ -605,8 +611,10 @@ export default function GuestEventPage() {
     );
   }
 
-  const isLightAlbum = event.backgroundVariant === "light";
+  const activeTemplate = template ?? eventTemplate("classic");
+  const isLightAlbum = activeTemplate.mode === "light";
   const t = guestTheme(isLightAlbum);
+  const pageStyle = templatePageStyle(activeTemplate);
   const hasCover = Boolean(event.coverImageUrl);
   const galleryLocked = event.protected && !galleryUnlocked;
   const povLimited = event.povEnabled && event.povMaxPerGuest > 0;
@@ -665,6 +673,7 @@ export default function GuestEventPage() {
           "flex min-h-screen flex-col items-center justify-center gap-6 px-4 py-8",
           t.page
         )}
+        style={pageStyle}
       >
         <img
           src="/snap2snap-logo.svg"
@@ -674,7 +683,7 @@ export default function GuestEventPage() {
 
         <div
           className={cn(
-            "guest-entrance-item w-full max-w-md overflow-hidden rounded-[2rem] border shadow-[0_24px_80px_-24px_rgba(109,74,174,0.45)]",
+            "guest-entrance-item w-full max-w-md overflow-hidden rounded-[2rem] border shadow-[0_24px_80px_-24px_color-mix(in_oklch,var(--primary)_40%,transparent)]",
             t.surface
           )}
         >
@@ -738,7 +747,7 @@ export default function GuestEventPage() {
 
   // ── Step 2: Album ──────────────────────────────────────────────────
   return (
-    <div className={cn("min-h-screen pb-28 sm:pb-12", t.page)}>
+    <div className={cn("min-h-screen pb-28 sm:pb-12", t.page)} style={pageStyle}>
       <header className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 pb-3 pt-4 sm:px-6">
         <img src="/snap2snap-logo.svg" alt="Snap2Snap" className="h-8 w-auto" />
         <div className="flex items-center gap-3">
@@ -801,7 +810,7 @@ export default function GuestEventPage() {
         <div className={cn("flex divide-x rounded-3xl border py-4", t.surface, t.divide)}>
           {stats.map((stat) => (
             <div key={stat.label} className="flex-1 px-2 text-center">
-              <p className="text-xl font-extrabold tracking-tight sm:text-2xl">{stat.value}</p>
+              <p className="font-heading text-xl font-bold tracking-tight sm:text-2xl">{stat.value}</p>
               <p className={cn("mt-0.5 text-xs", t.muted)}>{stat.label}</p>
             </div>
           ))}
@@ -956,7 +965,6 @@ export default function GuestEventPage() {
                 <div key={item.id} className="mb-2 break-inside-avoid">
                   <MediaTile
                     item={item}
-                    light={isLightAlbum}
                     likesEnabled={likesEnabled && votingOpen}
                     downloadsEnabled={downloadsEnabled}
                     canLike={Boolean(guestId)}
@@ -989,7 +997,7 @@ export default function GuestEventPage() {
       <div
         className={cn(
           "fixed inset-x-0 bottom-0 z-40 px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md sm:hidden",
-          isLightAlbum ? "border-t border-border bg-background/95" : "border-t border-white/10 bg-[#0b0913]/95"
+          "border-t border-border bg-background/95"
         )}
       >
         <div className="flex gap-2">
@@ -1053,6 +1061,7 @@ export default function GuestEventPage() {
         }
         eventUrl={eventPageUrl(baseWebUrl, slug)}
         albumPhotos={collageAlbumPhotos}
+        template={activeTemplate}
         initialAlbumPhotoId={collageStartId}
         framePreviewUrl={
           framesEnabled
@@ -1102,7 +1111,7 @@ export default function GuestEventPage() {
                 />
               )
             ) : (
-              <p className="text-sm text-white/60">No media available.</p>
+              <p className="text-sm text-muted-foreground">No media available.</p>
             )}
           </div>
 

@@ -207,6 +207,7 @@ export const eventRoutes = new Hono()
         
           primaryColor: body.primaryColor ?? "#ffffff",
           backgroundVariant: body.backgroundVariant ?? "dark",
+          template: body.template ?? "classic",
           povEnabled: body.povEnabled ?? false,
           povMaxPerGuest: body.povMaxPerGuest ?? 0,
           povRevealAt: body.povRevealAt
@@ -294,6 +295,7 @@ export const eventRoutes = new Hono()
 
           primaryColor: event.primaryColor,
           backgroundVariant: event.backgroundVariant,
+          template: event.template,
           povEnabled: event.povEnabled,
           povMaxPerGuest: event.povMaxPerGuest,
           povRevealAt: event.povRevealAt,
@@ -526,6 +528,9 @@ export const eventRoutes = new Hono()
       }
       if (updates.backgroundVariant) {
         patch.backgroundVariant = updates.backgroundVariant;
+      }
+      if (updates.template) {
+        patch.template = updates.template;
       }
 
       // POV updates
@@ -1113,6 +1118,7 @@ export const publicEventRoutes = new Hono()
       protected: event.protected,
       primaryColor: event.primaryColor,
       backgroundVariant: event.backgroundVariant,
+      template: event.template,
       povEnabled: canUseFeature(event, "pov") && event.povEnabled,
       povMaxPerGuest: event.povMaxPerGuest,
       povRevealAt: event.povRevealAt,
