@@ -22,7 +22,7 @@ import {
   guideSlugParamSchema,
   testimonialPhotoUploadSchema,
 } from "@app/shared/validators";
-import { r2, R2_BUCKET, getSignedUploadUrl } from "../lib/r2.js";
+import { r2Signer, R2_BUCKET, getSignedUploadUrl } from "../lib/r2.js";
 import { clientIp } from "../lib/client-ip.js";
 import { recordSystemLog } from "../lib/system-log.js";
 import { cached } from "../lib/ttl-cache.js";
@@ -141,7 +141,7 @@ export const publicRoutes = new Hono()
             createdAt: row.createdAt,
             photoUrl: row.photoKey
               ? await getSignedUrl(
-                  r2,
+                  r2Signer,
                   new GetObjectCommand({ Bucket: R2_BUCKET, Key: row.photoKey }),
                   { expiresIn: 3600 }
                 )
