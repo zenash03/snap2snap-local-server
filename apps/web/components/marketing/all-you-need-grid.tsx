@@ -298,7 +298,7 @@ function BentoGrid({
   let featureIdx = 0;
 
   return (
-    <div className="grid auto-rows-[12.5rem] grid-flow-dense grid-cols-2 gap-3 md:auto-rows-[14rem] md:grid-cols-4 md:gap-4 lg:auto-rows-[16rem]">
+    <div data-reveal-stagger className="grid auto-rows-[12.5rem] grid-flow-dense grid-cols-2 gap-3 md:auto-rows-[14rem] md:grid-cols-4 md:gap-4 lg:auto-rows-[16rem]">
       {LAYOUT.map((slot, i) => {
         if (slot.kind === "photo") {
           const occasion = occasions[slot.photo];

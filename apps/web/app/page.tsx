@@ -128,13 +128,19 @@ export default async function LandingPage() {
         <section
           id="top"
           aria-labelledby="hero-title"
-          className="mx-auto grid max-w-7xl items-center gap-10 px-5 pb-16 pt-10 sm:px-8 sm:pb-20 sm:pt-14 lg:grid-cols-[0.92fr_1.08fr] lg:gap-14 lg:pb-24 lg:pt-16"
+          className="relative mx-auto grid max-w-7xl items-center gap-10 px-5 pb-16 pt-10 sm:px-8 sm:pb-20 sm:pt-14 lg:grid-cols-[0.92fr_1.08fr] lg:gap-14 lg:pb-24 lg:pt-16"
         >
+          {/* Drifting glow behind the hero */}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-0 overflow-visible">
+            <div className="hero-aurora absolute -left-24 top-0 size-[26rem] rounded-full bg-brand-purple/30 blur-[110px] sm:size-[34rem]" />
+            <div className="hero-aurora hero-aurora-alt absolute -right-10 bottom-0 size-[20rem] rounded-full bg-[var(--highlight)]/12 blur-[120px] sm:size-[28rem]" />
+          </div>
+
           {/* ── Left: copy ── */}
           <div className="relative z-[1]">
 
             {/* Eyebrow pill */}
-            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.05] px-3 py-1.5 text-[10px] font-semibold tracking-[0.08em] text-white/85 sm:text-[11px]">
+            <div className="hero-in mb-6 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.05] px-3 py-1.5 text-[10px] font-semibold tracking-[0.08em] text-white/85 sm:text-[11px]">
               <span aria-hidden="true" className="relative flex size-2.5 ">
                 <span className="absolute inline-flex size-full animate-ping rounded-full bg-[var(--highlight)] opacity-75" />
                 <span className="absolute inline-flex size-full animate-pulse rounded-full bg-[var(--highlight)] opacity-60 blur-[2px]" />
@@ -148,24 +154,47 @@ export default async function LandingPage() {
               id="hero-title"
               className="max-w-[12ch] text-[clamp(2.75rem,6.2vw,4.5rem)] font-semibold leading-[0.97] tracking-[-0.065em] text-white"
             >
-              Every guest&apos;s photos,
-              <span className="mt-1 block font-normal italic tracking-[-0.055em] text-[var(--highlight)]">
+              <span className="hero-in block" style={{ ["--d" as string]: "80ms" }}>
+                Every guest&apos;s photos,
+              </span>
+              <span
+                className="hero-in relative mt-1 inline-block font-normal italic tracking-[-0.055em] text-[var(--highlight)]"
+                style={{ ["--d" as string]: "260ms" }}
+              >
                 in one album.
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 300 20"
+                  preserveAspectRatio="none"
+                  className="hero-underline absolute -bottom-2 left-0 h-[0.28em] w-full overflow-visible"
+                >
+                  <path
+                    d="M4 14 C 70 4, 150 4, 296 10"
+                    pathLength={1}
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="5"
+                    strokeLinecap="round"
+                  />
+                </svg>
               </span>
             </h1>
 
             {/* Description */}
-            <p className="mt-6 max-w-[31rem] text-base leading-7 text-white/75 sm:text-lg sm:leading-8">
+            <p style={{ ["--d" as string]: "420ms" }} className="hero-in mt-6 max-w-[31rem] text-base leading-7 text-white/75 sm:text-lg sm:leading-8">
               Guests scan a QR code and upload from their phone. Nothing to
               install, nothing to sign up for. You get one shared album and a
               live slideshow.
             </p>
 
             {/* CTAs */}
-            <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div
+              className="hero-in mt-7 flex flex-col gap-3 sm:flex-row sm:items-center"
+              style={{ ["--d" as string]: "560ms" }}
+            >
               <Link
                 href={"/login"}
-                className="group inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[var(--highlight)] px-6 text-sm font-bold text-[var(--highlight-foreground)] transition-colors hover:bg-[var(--highlight-hover)]"
+                className="btn-shine group relative inline-flex overflow-hidden min-h-12 items-center justify-center gap-2 rounded-full bg-[var(--highlight)] px-6 text-sm font-bold text-[var(--highlight-foreground)] transition-colors hover:bg-[var(--highlight-hover)]"
               >
                 Create your event
                 <ArrowRight aria-hidden="true" className="size-4 transition-transform group-hover:translate-x-1" />
@@ -179,7 +208,7 @@ export default async function LandingPage() {
             </div>
 
             {/* Assurances */}
-            <ul className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-white/75">
+            <ul style={{ ["--d" as string]: "700ms" }} className="hero-in mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-white/75">
               {[
                 "No need Install App",
                 "Original-quality files",
@@ -246,16 +275,14 @@ export default async function LandingPage() {
             </div>
 
             {/* Three stat tiles */}
-            <div className="mt-14 grid gap-6 sm:grid-cols-3">
+            <div data-reveal-stagger className="mt-14 grid gap-6 sm:grid-cols-3">
               {[
                 { value: stats.totalMedia, label: "moments snapped" },
                 { value: stats.totalEvents, label: "events created" },
                 { value: stats.totalHosts, label: "happy hosts" },
               ].map(({ value, label }) => (
-                <div
-                  key={label}
-                  className="rounded-[2rem] border border-white/10 bg-white/5 px-6 py-8 text-center backdrop-blur-sm"
-                >
+                <div key={label}>
+                <div className="stat-tile h-full rounded-[2rem] border border-white/10 bg-white/5 px-6 py-8 text-center backdrop-blur-sm">
                   <div className="text-[clamp(2.25rem,4vw,3.5rem)] font-black leading-none text-white">
                     <CountUp value={value} />
                     <span className="text-[var(--highlight)]">+</span>
@@ -263,6 +290,7 @@ export default async function LandingPage() {
                   <div className="mt-3 text-sm font-medium text-[var(--brand-surface-muted)]">
                     {label}
                   </div>
+                </div>
                 </div>
               ))}
             </div>
@@ -273,7 +301,7 @@ export default async function LandingPage() {
                 href="/dashboard"
                 className={cn(
                   buttonVariants({ size: "lg" }),
-                  "rounded-full bg-[var(--highlight)] px-8 py-5 text-sm font-bold text-[var(--highlight-foreground)] shadow-lg transition-transform hover:scale-105 hover:bg-[var(--highlight-hover)]"
+                  "btn-shine relative overflow-hidden rounded-full bg-[var(--highlight)] px-8 py-5 text-sm font-bold text-[var(--highlight-foreground)] shadow-lg transition-transform hover:scale-105 hover:bg-[var(--highlight-hover)]"
                 )}
               >
                 Create your event
