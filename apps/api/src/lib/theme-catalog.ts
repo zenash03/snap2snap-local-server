@@ -114,8 +114,10 @@ export async function findPublishedTheme(id: string) {
 
 /**
  * The theme guests actually see for an event. Falls back to the default
- * theme when the stored one is missing or hidden, or when it's a paid theme
- * and the event isn't on a paid plan (the choice is kept for later).
+ * theme when the stored one is missing or still a draft, or when it's a paid
+ * theme and the event isn't on a paid plan (the choice is kept for later).
+ * A hidden theme is no longer offered to organizers, but events that already
+ * use it keep it.
  */
 export async function resolveEventTheme(
   event: PlanSubject & { template?: string | null }
@@ -123,7 +125,7 @@ export async function resolveEventTheme(
   const themes = await loadThemeCatalog();
   const fallback = themes.get(DEFAULT_THEME_ID)!.definition;
   const stored = event.template ? themes.get(event.template) : undefined;
-  if (!stored || stored.status !== "published") return fallback;
+  if (!stored || stored.status === "draft") return fallback;
   if (stored.definition.tier === "paid" && !canUseFeature(event, "customization")) return fallback;
   return stored.definition;
 }

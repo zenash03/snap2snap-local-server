@@ -38,6 +38,8 @@ x-app: &app
     CORS_ORIGIN: http://localhost:3000,http://127.0.0.1:3000
     BASE_WEB_URL: http://localhost:3000
     WEB_APP_URL: http://localhost:3000
+    # Local only: the demo organizer (docker compose run --rm seed) can open /admin.
+    ADMIN_EMAILS: ${ADMIN_EMAILS:-demo@snap2snap.test}
     GUEST_COOKIE_SAMESITE: lax
     # Payments are off locally; the API only needs these to be set to start.
     WHOP_WEBHOOK_SECRET: ${WHOP_WEBHOOK_SECRET:-local-docker-not-used}

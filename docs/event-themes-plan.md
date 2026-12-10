@@ -229,7 +229,13 @@ Hidden themes disappear from the picker but keep working for events that already
    event type, until the organizer picks one. Paid themes carry a Premium badge and a note: guests
    see them once the event is on Premium or Pro (Snap2Snap until then). The API only checks that the
    theme exists and is published; `resolveEventTheme` applies the plan rule on every guest request.
-4. **Admin page:** list, create from JSON, validate, preview, publish/hide, export.
+4. **Admin page (done):** `/admin/themes` lists every theme (preview, plan, status, source, events
+   using it). A JSON editor validates as you type (syntax locally, every theme rule via
+   `POST /admin/themes/validate`) beside a live preview of the guest page and frames. Custom themes
+   can be created, duplicated, edited (each save is a new version), exported and deleted (only
+   when no event uses them); built-in themes are read-only there but can be published or hidden.
+   Statuses: draft (admin only), published (offered), hidden (no longer offered; events that use it
+   keep it). Organizer-made themes stay out of scope for now.
 5. **Later:** uploaded PNG frames.
 
 Each phase ships on its own, with tests (schema validation, contrast rules, theme resolution per

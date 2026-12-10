@@ -75,6 +75,12 @@ describe("theme catalog", () => {
 });
 
 describe("resolveEventTheme", () => {
+  it("keeps a hidden theme for events that already use it", async () => {
+    rows.push({ id: "party", status: "hidden", source: "builtin", definition: party });
+    expect((await resolveEventTheme({ ...pro, template: "party" })).id).toBe("party");
+    expect(await findPublishedTheme("party")).toBeUndefined();
+  });
+
   it("gives paid themes to paid Premium and Pro events only", async () => {
     expect((await resolveEventTheme({ ...free, template: "elegant" })).id).toBe("classic");
     expect((await resolveEventTheme({ ...pro, template: "elegant" })).id).toBe("elegant");
@@ -99,8 +105,8 @@ describe("resolveEventTheme", () => {
     expect((await resolveEventTheme({ ...free, template: "sunny" })).id).toBe("sunny");
   });
 
-  it("falls back when the theme is missing or hidden", async () => {
-    rows.push({ id: "party", status: "hidden", source: "builtin", definition: party });
+  it("falls back when the theme is missing or a draft", async () => {
+    rows.push({ id: "party", status: "draft", source: "builtin", definition: party });
     expect((await resolveEventTheme({ ...pro, template: "nope" })).id).toBe("classic");
     expect((await resolveEventTheme({ ...pro, template: "party" })).id).toBe("classic");
     expect((await resolveEventTheme({ ...pro, template: null })).id).toBe("classic");

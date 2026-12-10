@@ -272,10 +272,14 @@ export type ThemeValidation =
 export function validateTheme(input: unknown): ThemeValidation {
   const parsed = themeDefinitionSchema.safeParse(input);
   if (!parsed.success) {
-    return {
-      ok: false,
-      errors: parsed.error.issues.map((issue) => `${issue.path.join(".") || "theme"}: ${issue.message}`),
-    };
+    const errors = parsed.error.issues.map((issue) => `${issue.path.join(".") || "theme"}: ${issue.message}`);
+    // Report readability problems too, when the colours themselves are well formed.
+    const raw = (input ?? {}) as { colors?: unknown; lightVariant?: { colors?: unknown } };
+    const colors = colorsSchema.safeParse(raw.colors);
+    if (colors.success) errors.push(...contrastProblems(colors.data, "colors."));
+    const lightColors = colorsSchema.safeParse(raw.lightVariant?.colors);
+    if (lightColors.success) errors.push(...contrastProblems(lightColors.data, "lightVariant.colors."));
+    return { ok: false, errors };
   }
   const theme = parsed.data;
   const errors = contrastProblems(theme.colors, "colors.");

@@ -77,6 +77,15 @@ it("fills in gallery and camera defaults", () => {
   }
 });
 
+it("reports contrast problems alongside structure errors", () => {
+  const result = validateTheme(withChanges({ sparkle: true, colors: { ...classic.colors, foreground: "#1A1A1A" } }));
+  expect(result.ok).toBe(false);
+  if (!result.ok) {
+    expect(result.errors.join()).toMatch(/sparkle/);
+    expect(result.errors.join()).toMatch(/foreground on background/);
+  }
+});
+
 describe("contrastRatio", () => {
   it("matches the WCAG extremes", () => {
     expect(contrastRatio("#000000", "#FFFFFF")).toBeCloseTo(21, 0);

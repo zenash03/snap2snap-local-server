@@ -16,6 +16,7 @@ import { dashboardRoutes } from "./routes/dashboard.js";
 import { publicRoutes } from "./routes/public.js";
 import { adminRoutes } from "./routes/admin.js";
 import { themeRoutes } from "./routes/themes.js";
+import { adminThemeRoutes } from "./routes/admin-themes.js";
 import { guestIdentityRoutes } from "./routes/guest-identity.js";
 import {
   organizerLeaderboardRoutes,
@@ -99,6 +100,7 @@ app.route("/billing", billingRoutes);
 app.route("/webhooks", whopWebhookRoutes);
 app.route("/dashboard", dashboardRoutes);
 app.route("/public", publicRoutes);
+app.route("/admin/themes", adminThemeRoutes);
 app.route("/admin", adminRoutes);
 app.route("/themes", themeRoutes);
 

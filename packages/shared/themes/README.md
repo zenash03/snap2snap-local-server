@@ -21,6 +21,18 @@ The sync rejects a theme with unknown keys, a font or frame style that doesn't e
 that is too hard to read (`foreground` on `background`/`surface` needs 4.5:1 contrast; `accentForeground` on
 `accent` needs 3:1). It never changes whether a theme is published or hidden.
 
+## Custom themes in admin
+
+Admins can also make themes without a code change, at **/admin/themes**:
+
+- **New theme** (or **Duplicate** on any theme) opens a JSON editor with a live preview of the guest page
+  and the collage frames. Every rule above is checked as you type.
+- New themes start as **Draft** (visible only in admin). **Published** themes can be picked by organizers.
+  **Hidden** themes aren't offered any more, but events that already use them keep them.
+- Built-in themes are read-only there (their source is the file here); you can publish or hide them.
+  The default theme (`classic`) is always published.
+- **Export JSON** downloads a theme, e.g. to turn a custom theme into a built-in file here.
+
 ## Reference
 
 | Key | Values |

@@ -17,6 +17,7 @@ import {
 } from "@app/shared/schema";
 import { getMaxMediaCount, limitsFromStoredPlan, storedCapabilityColumns } from "../lib/event-limits.js";
 import { refreshPlanCatalog } from "../lib/plan-catalog.js";
+import { requireAdmin } from "../lib/admin-auth.js";
 import { getSignedReadUrl, r2, R2_BUCKET } from "../lib/r2.js";
 import { deleteMediaObjects } from "../lib/media-storage.js";
 import { presentAdminMedia } from "../lib/media-present.js";
@@ -56,12 +57,6 @@ type StatsWindow = {
   to: string;
 };
 
-function adminEmails() {
-  return (process.env.ADMIN_EMAILS ?? "")
-    .split(",")
-    .map((email) => email.trim().toLowerCase())
-    .filter(Boolean);
-}
 
 function asNumber(value: unknown) {
   return Number(value ?? 0);
@@ -82,33 +77,6 @@ function isUniqueViolation(error: unknown) {
   );
 }
 
-async function requireAdmin(c: Context) {
-  const { sub } = c.get("jwtPayload") as { sub: string };
-  const [organizer] = await db
-    .select({
-      id: organizers.id,
-      email: organizers.email,
-      name: organizers.name,
-    })
-    .from(organizers)
-    .where(eq(organizers.id, sub));
-
-  if (!organizer) {
-    return {
-      ok: false as const,
-      error: c.json({ error: "Organizer not found" }, 401),
-    };
-  }
-
-  if (!adminEmails().includes(organizer.email.toLowerCase())) {
-    return {
-      ok: false as const,
-      error: c.json({ error: "Admin access required" }, 403),
-    };
-  }
-
-  return { ok: true as const, admin: organizer };
-}
 
 function utcDateString(date: Date) {
   return date.toISOString().slice(0, 10);
