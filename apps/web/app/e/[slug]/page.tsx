@@ -34,6 +34,7 @@ import {
   LockKeyIcon,
   PlusIcon,
   ShareNetworkIcon,
+  SquaresFourIcon,
 } from "@phosphor-icons/react";
 import { LazyGalleryPhoto, GalleryViewPhoto, LazyVideo } from "@/components/lazy-media";
 import { GuestUploadDialog } from "@/components/guest-upload-dialog";
@@ -41,7 +42,8 @@ import { GuestMyUploadsDialog } from "@/components/guest-my-uploads";
 import { getGuestSession, saveGuestSession } from "@/lib/guest-session";
 import { ShareSheet } from "@/components/share-sheet";
 import { GuestRecoveryDialog } from "@/components/guest-recovery-dialog";
-import { eventAnnouncement, mediaPageUrl, INSTAGRAM_SHARE_NOTE } from "@/lib/share-links";
+import { GuestCollageStudio } from "@/components/guest-collage-studio";
+import { eventAnnouncement, eventPageUrl, mediaPageUrl, INSTAGRAM_SHARE_NOTE } from "@/lib/share-links";
 import { useBaseWebUrl } from "@/lib/use-base-web-url";
 import {
   MEDIA_PAGE_RETRIES,
@@ -286,6 +288,8 @@ export default function GuestEventPage() {
 
   // Upload popup
   const [uploadPanelOpen, setUploadPanelOpen] = useState(false);
+  const [collageOpen, setCollageOpen] = useState(false);
+  const [collageStartId, setCollageStartId] = useState<string | null>(null);
 
   // Gallery protection
   const [galleryUnlocked, setGalleryUnlocked] = useState(false);
@@ -615,6 +619,15 @@ export default function GuestEventPage() {
   const downloadsEnabled = event.guestDownloadsEnabled !== false;
   const framesEnabled = Boolean(event.useFrame);
   const originalsEnabled = downloadsEnabled && (!framesEnabled || event.allowOriginalDownload !== false);
+  // Album photos may be reused in a collage only when guests are allowed to download them.
+  const collageAlbumPhotos =
+    downloadsEnabled && !galleryLocked
+      ? media.filter((item) => item.type === "photo" || item.mimeType.startsWith("image/"))
+      : [];
+  const openCollage = (startWithId: string | null = null) => {
+    setCollageStartId(startWithId);
+    setCollageOpen(true);
+  };
   const galleryFilters = GALLERY_FILTERS.filter(
     (option) => option.value !== "liked" || likesEnabled
   );
@@ -805,6 +818,16 @@ export default function GuestEventPage() {
             Add photos
           </Button>
 
+          <Button
+            type="button"
+            variant="outline"
+            className={cn("hidden h-14 flex-1 rounded-2xl border text-base font-bold sm:inline-flex", t.tileBtn)}
+            onClick={() => openCollage()}
+          >
+            <SquaresFourIcon weight="bold" className="size-5" />
+            Create collage
+          </Button>
+
           {guestId && (
             <GuestMyUploadsDialog
               slug={slug}
@@ -979,6 +1002,15 @@ export default function GuestEventPage() {
             <PlusIcon weight="bold" className="size-4" />
             Add photos
           </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className={cn("h-12 flex-1 rounded-2xl border text-sm font-bold", t.tileBtn)}
+            onClick={() => openCollage()}
+          >
+            <SquaresFourIcon weight="bold" className="size-4" />
+            Collage
+          </Button>
         </div>
       </div>
 
@@ -1003,6 +1035,33 @@ export default function GuestEventPage() {
             ? `${API_URL}/e/${slug}/frame-preview?name=${encodeURIComponent(guestName || "Guest")}`
             : null
         }
+        onUploaded={() => {
+          setMyUploadsRefreshKey((key) => key + 1);
+          loadMedia(true);
+        }}
+      />
+
+      <GuestCollageStudio
+        open={collageOpen}
+        onOpenChange={setCollageOpen}
+        slug={slug}
+        eventName={event.name}
+        eventSubtitle={
+          event.eventDate
+            ? formatEventDate(event.eventDate).replace(/^[A-Za-z]+,?\s+/, "")
+            : undefined
+        }
+        eventUrl={eventPageUrl(baseWebUrl, slug)}
+        albumPhotos={collageAlbumPhotos}
+        initialAlbumPhotoId={collageStartId}
+        framePreviewUrl={
+          framesEnabled
+            ? `${API_URL}/e/${slug}/frame-preview?name=${encodeURIComponent(guestName || "Guest")}`
+            : null
+        }
+        uploadsEnabled={event.uploadsEnabled}
+        guestId={guestId}
+        guestName={guestName}
         onUploaded={() => {
           setMyUploadsRefreshKey((key) => key + 1);
           loadMedia(true);
@@ -1100,6 +1159,22 @@ export default function GuestEventPage() {
               <span className={cn("text-xs tabular-nums", t.muted)}>
                 {media.length > 0 ? `${lightboxIndex + 1} / ${media.length}` : "0 / 0"}
               </span>
+              {currentLightboxItem && collageAlbumPhotos.some((p) => p.id === currentLightboxItem.id) && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  aria-label="Make a collage with this photo"
+                  title="Make a collage"
+                  className={cn("h-12 gap-2 rounded-full border px-3 sm:px-5", t.tileBtn)}
+                  onClick={() => {
+                    setLightboxOpen(false);
+                    openCollage(currentLightboxItem.id);
+                  }}
+                >
+                  <SquaresFourIcon weight="bold" className="size-5" />
+                  <span className="hidden sm:inline">Collage</span>
+                </Button>
+              )}
               {currentLightboxItem && (
                 <Button
                   type="button"
