@@ -33,6 +33,8 @@ import {
   ImageIcon,
   LockKeyIcon,
   CameraIcon,
+  UserCircleIcon,
+  UploadSimpleIcon,
   ImagesIcon,
   PlusIcon,
   ShareNetworkIcon,
@@ -40,7 +42,7 @@ import {
 } from "@phosphor-icons/react";
 import { LazyGalleryPhoto, GalleryViewPhoto, LazyVideo } from "@/components/lazy-media";
 import { GuestUploadDialog } from "@/components/guest-upload-dialog";
-import { GuestMyUploadsDialog } from "@/components/guest-my-uploads";
+import { GuestMyPhotos, GuestMyUploadsDialog, type GuestMediaItem } from "@/components/guest-my-uploads";
 import { getGuestSession, saveGuestSession } from "@/lib/guest-session";
 import { ShareSheet } from "@/components/share-sheet";
 import { GuestRecoveryDialog } from "@/components/guest-recovery-dialog";
@@ -331,6 +333,8 @@ export default function GuestEventPage() {
   const [collageStartId, setCollageStartId] = useState<string | null>(null);
   const [collageFiles, setCollageFiles] = useState<File[] | null>(null);
   const [cameraMode, setCameraMode] = useState<"photo" | "collage" | null>(null);
+  // Phones: bottom bar switches between the album and the guest's own photos.
+  const [mobileTab, setMobileTab] = useState<"album" | "mine">("album");
 
   // Gallery protection
   const [galleryUnlocked, setGalleryUnlocked] = useState(false);
@@ -674,6 +678,13 @@ export default function GuestEventPage() {
     downloadsEnabled && !galleryLocked
       ? media.filter((item) => item.type === "photo" || item.mimeType.startsWith("image/"))
       : [];
+  const shareOwnUpload = (item: GuestMediaItem) =>
+    setShareItem({
+      ...item,
+      storageKey: "",
+      fileSize: 0,
+      createdAt: item.createdAt ?? "",
+    });
   const openCollage = (startWithId: string | null = null) => {
     setCollageStartId(startWithId);
     setCollageFiles(null);
@@ -805,7 +816,7 @@ export default function GuestEventPage() {
 
       {/* Cover only exists when there is one — no empty band otherwise. */}
       {hasCover && (
-        <div className="mx-auto max-w-3xl px-4 sm:px-6">
+        <div className={cn("mx-auto max-w-3xl px-4 sm:px-6", mobileTab === "mine" && "max-sm:hidden")}>
           <div className="relative aspect-[16/10] max-h-80 w-full overflow-hidden rounded-3xl">
             <img
               src={event.coverImageUrl!}
@@ -818,7 +829,7 @@ export default function GuestEventPage() {
         </div>
       )}
 
-      <div className="mx-auto mt-6 max-w-3xl space-y-5 px-4 sm:px-6">
+      <div className={cn("mx-auto mt-6 max-w-3xl space-y-5 px-4 sm:px-6", mobileTab === "mine" && "max-sm:hidden")}>
         <div className="space-y-1.5 text-center">
           <h1 className="text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">
             {event.name}
@@ -891,12 +902,28 @@ export default function GuestEventPage() {
             Create collage
           </Button>
 
+          <Button
+            type="button"
+            variant="outline"
+            aria-label="Upload from library"
+            title="Upload from library"
+            className={cn("size-12 shrink-0 rounded-2xl border p-0 sm:hidden", t.tileBtn)}
+            onClick={() => setUploadPanelOpen(true)}
+            disabled={!event.uploadsEnabled}
+          >
+            <UploadSimpleIcon weight="bold" className="size-5" />
+          </Button>
+
           {guestId && (
             <GuestMyUploadsDialog
               slug={slug}
               guestId={guestId}
+              guestName={guestName}
               refreshKey={myUploadsRefreshKey}
               light={isLightAlbum}
+              triggerClassName="max-sm:hidden"
+              onShare={shareOwnUpload}
+              onDeleted={() => loadMedia(true)}
             />
           )}
 
@@ -967,7 +994,7 @@ export default function GuestEventPage() {
         )}
       </div>
 
-      <section className="mx-auto mt-6 max-w-6xl px-4 sm:px-6">
+      <section className={cn("mx-auto mt-6 max-w-6xl px-4 sm:px-6", mobileTab === "mine" && "max-sm:hidden")}>
         {galleryLocked ? (
           <div className={cn("mx-auto max-w-sm rounded-3xl border p-6", t.surface)}>
             <div className="flex flex-col items-center gap-3 text-center">
@@ -1078,44 +1105,77 @@ export default function GuestEventPage() {
         )}
       </section>
 
-      <div
+      {mobileTab === "mine" && guestId && (
+        <section className="mx-auto mt-2 max-w-3xl px-4 sm:hidden">
+          <GuestMyPhotos
+            slug={slug}
+            guestId={guestId}
+            guestName={guestName}
+            refreshKey={myUploadsRefreshKey}
+            light={isLightAlbum}
+            showProfile
+            uploadsEnabled={event.uploadsEnabled}
+            onOpenCamera={() => setCameraMode("photo")}
+            onOpenUpload={() => setUploadPanelOpen(true)}
+            onShare={shareOwnUpload}
+            onDeleted={() => loadMedia(true)}
+          />
+        </section>
+      )}
+
+      <nav
+        aria-label="Album navigation"
         className={cn(
-          "fixed inset-x-0 bottom-0 z-40 px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md sm:hidden",
-          "border-t border-border bg-background/95"
+          "fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 mx-auto flex w-[min(20rem,calc(100%-2.5rem))] items-center justify-between rounded-full border px-3 py-1.5 shadow-xl backdrop-blur-xl sm:hidden",
+          t.line,
+          isLightAlbum ? "bg-white/85 shadow-black/10" : "bg-black/60 shadow-black/40"
         )}
       >
-        <div className="flex items-end justify-between gap-3">
-          <button
-            type="button"
-            className={cn("flex h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] font-bold disabled:opacity-40", t.muted)}
-            onClick={() => setUploadPanelOpen(true)}
-            disabled={!event.uploadsEnabled}
-          >
-            <ImagesIcon weight="bold" className="size-5" />
-            Upload
-          </button>
-          <button
-            type="button"
-            aria-label="Take a photo"
-            className={cn(
-              "-mt-6 flex size-[4.5rem] shrink-0 items-center justify-center rounded-full shadow-lg ring-4 ring-background transition-transform active:scale-95 disabled:opacity-40",
-              t.cta
-            )}
-            onClick={() => setCameraMode("photo")}
-            disabled={!event.uploadsEnabled}
-          >
-            <CameraIcon weight="fill" className="size-8" />
-          </button>
-          <button
-            type="button"
-            className={cn("flex h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] font-bold", t.muted)}
-            onClick={() => setCameraMode("collage")}
-          >
-            <SquaresFourIcon weight="bold" className="size-5" />
-            Collage
-          </button>
-        </div>
-      </div>
+        {(
+          [
+            { tab: "album", label: "Album", Icon: SquaresFourIcon },
+            { tab: "mine", label: "Mine", Icon: UserCircleIcon },
+          ] as const
+        ).map(({ tab, label, Icon }, index) => {
+          const active = mobileTab === tab;
+          const button = (
+            <button
+              key={tab}
+              type="button"
+              aria-current={active ? "page" : undefined}
+              onClick={() => {
+                setMobileTab(tab);
+                window.scrollTo({ top: 0 });
+              }}
+              className={cn(
+                "flex h-12 w-20 flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-bold transition-colors",
+                active ? "text-primary" : t.muted
+              )}
+            >
+              <Icon weight={active ? "fill" : "bold"} className="size-6" />
+              {label}
+            </button>
+          );
+          if (index === 0) return button;
+          return [
+            <button
+              key="camera"
+              type="button"
+              aria-label="Take a photo"
+              className={cn(
+                "-my-5 flex size-16 shrink-0 items-center justify-center rounded-full shadow-lg ring-4 transition-transform active:scale-95 disabled:opacity-40",
+                isLightAlbum ? "ring-white" : "ring-black/70",
+                t.cta
+              )}
+              onClick={() => setCameraMode("photo")}
+              disabled={!event.uploadsEnabled}
+            >
+              <CameraIcon weight="fill" className="size-7" />
+            </button>,
+            button,
+          ];
+        })}
+      </nav>
 
       <GuestUploadDialog
         open={uploadPanelOpen}
