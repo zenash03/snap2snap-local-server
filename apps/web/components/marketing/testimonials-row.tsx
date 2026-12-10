@@ -102,7 +102,7 @@ function FeaturedTestimonial({ testimonial }: { testimonial: Testimonial }) {
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -bottom-28 -left-20 size-72 rounded-full bg-[#C2F22C]/20 blur-3xl"
+        className="pointer-events-none absolute -bottom-28 -left-20 size-72 rounded-full bg-brand-lime/20 blur-3xl"
       />
       <Quote
         aria-hidden="true"

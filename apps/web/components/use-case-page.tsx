@@ -78,7 +78,7 @@ export function UseCasePage({ useCase }: { useCase: UseCase }) {
   ];
 
   return (
-    <div className="min-h-screen overflow-hidden bg-background text-foreground">
+    <div className="marketing-shell min-h-screen overflow-hidden bg-background text-foreground">
       <PublicHeader />
 
       <main>

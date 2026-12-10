@@ -22,7 +22,7 @@ export function PolicyStatementPage({
   signatureEmail: string;
 }) {
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="marketing-shell min-h-screen bg-background text-foreground">
       <PublicHeader />
 
       <main className="mx-auto max-w-2xl px-4 py-20 text-center sm:px-6 lg:px-8">

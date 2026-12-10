@@ -151,7 +151,7 @@ function StaggeredCards({ steps }: { steps: HowItWorksStep[] }) {
                       buttonVariants({}),
                       "mt-4 rounded-full text-xs font-bold",
                       text === "#101010"
-                        ? "bg-[#101010] text-white hover:bg-[#222]"
+                        ? "bg-brand-black-2 text-white hover:bg-brand-black-1"
                         : "bg-white/20 text-white hover:bg-white/30"
                     )}
                   >

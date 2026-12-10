@@ -81,7 +81,7 @@ const switchFaqs = [
 
 export default function SwitchPage() {
   return (
-    <div className="min-h-screen overflow-hidden bg-background text-foreground">
+    <div className="marketing-shell min-h-screen overflow-hidden bg-background text-foreground">
       <PublicHeader />
 
       <main>
@@ -113,18 +113,18 @@ export default function SwitchPage() {
         />
 
         <section className="px-4 pb-20 sm:px-6 lg:px-8 lg:pb-28">
-          <div className="mx-auto max-w-7xl rounded-[2.5rem] bg-brand-deep-navy px-6 py-14 text-center text-brand-off-white sm:px-10 sm:py-20">
+          <div className="mx-auto max-w-7xl landing-brand-block rounded-[2.5rem] bg-gradient-to-br from-brand-purple to-[var(--brand-purple-strong)] px-6 py-14 text-center text-white sm:px-10 sm:py-20">
             <h2 className="text-4xl font-semibold tracking-[-0.05em] sm:text-5xl">
               Make the switch in about 2 minutes.
             </h2>
-            <p className="mx-auto mt-5 max-w-xl text-sm leading-7 text-brand-off-white/55 sm:text-base">
+            <p className="mx-auto mt-5 max-w-xl text-sm leading-7 text-white/70 sm:text-base">
               Create your gallery, share the new QR code, and let the
               memories come to you.
             </p>
             <Link href="/dashboard" className="mt-8 inline-block">
               <Button
                 size="lg"
-                className="rounded-full bg-primary px-7 text-primary-foreground hover:bg-[var(--primary-hover)]"
+                className="rounded-full bg-highlight px-7 text-highlight-foreground hover:bg-highlight-hover"
               >
                 Create your event
                 <span className="ml-2">↗</span>

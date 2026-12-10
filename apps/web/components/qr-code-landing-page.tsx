@@ -61,7 +61,7 @@ export type QrCodeLandingPageProps = {
 
 export function QrCodeLandingPage(props: QrCodeLandingPageProps) {
   return (
-    <div className="min-h-screen overflow-hidden bg-background text-foreground">
+    <div className="marketing-shell min-h-screen overflow-hidden bg-background text-foreground">
       <PublicHeader />
 
       <main>

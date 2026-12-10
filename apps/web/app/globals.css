@@ -66,6 +66,8 @@
   --color-brand-lime: var(--brand-lime);
   --color-brand-black-1: var(--brand-black-1);
   --color-brand-black-2: var(--brand-black-2);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-ink-raised: var(--brand-ink-raised);
 
   --color-highlight: var(--highlight);
   --color-highlight-hover: var(--highlight-hover);
@@ -154,6 +156,11 @@
   --brand-black-1: #303030;
   --brand-black-2: #101010;
   --brand-paper: #F7F5F0;
+  /* Near-black purple: the dark background of every marketing page (and guest pages). */
+  --brand-ink: #0B0913;
+  --brand-ink-raised: #14111F;
+  --brand-ink-soft: #1E1930;
+  --brand-ink-muted-foreground: #A9A3B8;
 
   /* Semantic tokens shared by both modes */
   --highlight: var(--brand-lime);
@@ -382,44 +389,26 @@
   color: var(--foreground);
 }
 
-.guide-page-shell {
-  background-color: #faf8ff;
-  background-image:
-    radial-gradient(ellipse 90% 55% at 50% -15%, rgba(111, 0, 255, 0.1), transparent 68%),
-    radial-gradient(ellipse 55% 45% at 100% 35%, rgba(234, 224, 250, 0.85), transparent 70%),
-    radial-gradient(ellipse 50% 40% at 0% 75%, rgba(241, 238, 251, 0.9), transparent 72%),
-    linear-gradient(180deg, #ffffff 0%, #f7f2ff 42%, #f4eeff 100%);
-}
-
-.dark .guide-page-shell {
-  background-color: #0f172a;
-  background-image:
-    radial-gradient(ellipse 90% 55% at 50% -15%, rgba(111, 0, 255, 0.18), transparent 68%),
-    radial-gradient(ellipse 55% 45% at 100% 35%, rgba(91, 35, 255, 0.12), transparent 70%),
-    radial-gradient(ellipse 50% 40% at 0% 75%, rgba(114, 62, 195, 0.1), transparent 72%),
-    linear-gradient(180deg, #0f172a 0%, #151032 42%, #0f172a 100%);
-}
-
 /* Landing palette — dark-first, scoped so app screens keep their own theme.
    The base is near-black; light sections opt in via .landing-section-light. */
 .landing-shell {
-  --background: #0D0D0D;
+  --background: var(--brand-ink);
   --foreground: #FFFFFF;
-  --card: #1A1A1A;
+  --card: var(--brand-ink-raised);
   --card-foreground: #FFFFFF;
-  --popover: #1A1A1A;
+  --popover: var(--brand-ink-raised);
   --popover-foreground: #FFFFFF;
   --primary: var(--brand-purple);
   --primary-hover: var(--brand-purple-strong);
   --primary-foreground: #FFFFFF;
-  --secondary: #222222;
+  --secondary: var(--brand-ink-soft);
   --secondary-foreground: #FFFFFF;
-  --muted: #222222;
-  --muted-foreground: #A3A3A3;
-  --accent: #222222;
+  --muted: var(--brand-ink-soft);
+  --muted-foreground: var(--brand-ink-muted-foreground);
+  --accent: var(--brand-ink-soft);
   --accent-foreground: #FFFFFF;
   --border: color-mix(in oklch, #FFFFFF 10%, transparent);
-  --input: #555555;
+  --input: color-mix(in oklch, #FFFFFF 22%, transparent);
   --ring: var(--brand-purple);
   background-color: var(--background);
   color: var(--foreground);
@@ -453,30 +442,102 @@
 /* Dark theme: landing-shell already looks good (white on near-black).
    Light sections in dark mode flip back to dark cards for consistency. */
 .dark .landing-shell {
-  --background: #0D0D0D;
+  --background: var(--brand-ink);
   --foreground: #FFFFFF;
-  --card: #1A1A1A;
+  --card: var(--brand-ink-raised);
   --card-foreground: #FFFFFF;
   --primary: var(--brand-lime);
   --primary-hover: var(--brand-lime-strong);
   --primary-foreground: var(--brand-black-2);
-  --muted-foreground: #A3A3A3;
+  --muted-foreground: var(--brand-ink-muted-foreground);
   --border: color-mix(in oklch, #FFFFFF 10%, transparent);
   --ring: var(--brand-lime);
 }
 
 .dark .landing-section-light {
-  --background: #1A1A1A;
+  --background: var(--brand-ink-raised);
   --foreground: #FFFFFF;
-  --card: #222222;
+  --card: var(--brand-ink-soft);
   --card-foreground: #FFFFFF;
+  --secondary: var(--brand-ink-soft);
+  --secondary-foreground: #FFFFFF;
+  --muted: var(--brand-ink-soft);
+  --accent: var(--brand-ink-soft);
+  --accent-foreground: #FFFFFF;
   --border: color-mix(in oklch, #FFFFFF 10%, transparent);
-  --muted-foreground: #A3A3A3;
+  --muted-foreground: var(--brand-ink-muted-foreground);
   --primary: var(--brand-lime);
   --primary-hover: var(--brand-lime-strong);
   --primary-foreground: var(--brand-black-2);
   background-color: var(--background);
   color: var(--foreground);
+}
+
+/* Marketing pages that follow the light/dark toggle (use cases, business, QR,
+   switch, help, legal). Light = the landing page's white sections; dark = the
+   same near-black purple as the landing page. Same purple/lime rules as above. */
+.marketing-shell {
+  --background: #FFFFFF;
+  --foreground: #101010;
+  --card: var(--brand-paper);
+  --card-foreground: #101010;
+  --popover: #FFFFFF;
+  --popover-foreground: #101010;
+  --primary: var(--brand-purple);
+  --primary-hover: var(--brand-purple-strong);
+  --primary-foreground: #FFFFFF;
+  --secondary: #EFEBFF;
+  --secondary-foreground: #101010;
+  --muted: #EFEBFF;
+  --muted-foreground: #5A5A5A;
+  --accent: #EFEBFF;
+  --accent-foreground: #101010;
+  --border: color-mix(in oklch, #101010 12%, transparent);
+  --input: color-mix(in oklch, #101010 28%, transparent);
+  --ring: var(--brand-purple);
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+.dark .marketing-shell {
+  --background: var(--brand-ink);
+  --foreground: #FFFFFF;
+  --card: var(--brand-ink-raised);
+  --card-foreground: #FFFFFF;
+  --popover: var(--brand-ink-raised);
+  --popover-foreground: #FFFFFF;
+  --primary: var(--brand-lime);
+  --primary-hover: var(--brand-lime-strong);
+  --primary-foreground: var(--brand-black-2);
+  --secondary: var(--brand-ink-soft);
+  --secondary-foreground: #FFFFFF;
+  --muted: var(--brand-ink-soft);
+  --muted-foreground: var(--brand-ink-muted-foreground);
+  --accent: var(--brand-ink-soft);
+  --accent-foreground: #FFFFFF;
+  --border: color-mix(in oklch, #FFFFFF 10%, transparent);
+  --input: color-mix(in oklch, #FFFFFF 22%, transparent);
+  --ring: var(--brand-lime);
+}
+
+/* One heading weight across marketing pages. In the base layer (one class of
+   specificity, enough to beat Tailwind's reset) so a font-* class on a heading
+   still wins. */
+@layer base {
+  .landing-shell :where(h1, h2),
+  .marketing-shell :where(h1, h2) {
+    font-weight: 700;
+  }
+
+  .landing-shell :where(h3),
+  .marketing-shell :where(h3) {
+    font-weight: 600;
+  }
+}
+
+.marketing-shell :focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
 }
 
 .landing-shell :focus-visible {

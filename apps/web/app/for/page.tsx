@@ -24,7 +24,7 @@ export const metadata: Metadata = {
 
 export default function UseCasesIndexPage() {
   return (
-    <div className="min-h-screen overflow-hidden bg-background text-foreground">
+    <div className="marketing-shell min-h-screen overflow-hidden bg-background text-foreground">
       <PublicHeader />
 
       <main>
@@ -52,7 +52,7 @@ export default function UseCasesIndexPage() {
                   className="absolute inset-0 h-full w-full object-cover opacity-25 transition duration-500 group-hover:scale-105 group-hover:opacity-40"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-card via-card/80 to-card/30" />
-                <div className="absolute -right-10 -top-10 h-36 w-36 rounded-full bg-primary/20 blur-2xl transition group-hover:scale-150" />
+                <div className="absolute -right-10 -top-10 h-36 w-36 rounded-full bg-brand-purple/30 blur-2xl transition group-hover:scale-150" />
                 <div className="relative flex h-full flex-col justify-between">
                   <div className="text-xs font-bold uppercase tracking-[0.15em] text-muted-foreground">
                     {useCase.navLabel}
