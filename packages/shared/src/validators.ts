@@ -37,6 +37,14 @@ export const eventCategorySchema = z.enum([
   "other",
 ]);
 
+/**
+ * Id of an event theme (see themes.ts). Themes live in the database, so the
+ * API checks that the id exists; this only checks its shape.
+ */
+export const eventTemplateSchema = z
+  .string()
+  .regex(/^[a-z][a-z0-9-]{1,39}$/, "Unknown theme");
+
 export const createEventSchema = z.object({
   name: z.string().min(1).max(120),
   category: eventCategorySchema.optional(),
@@ -46,6 +54,7 @@ export const createEventSchema = z.object({
 
   primaryColor: z.string().min(4).max(32).optional(),
   backgroundVariant: z.enum(["dark", "light"]).optional(),
+  template: eventTemplateSchema.optional(),
 
   povEnabled: z.boolean().optional(),
   povMaxPerGuest: z.number().int().min(0).max(100).optional(),
@@ -70,6 +79,7 @@ export const updateEventSchema = z.object({
 
   primaryColor: z.string().min(4).max(32).optional(),
   backgroundVariant: z.enum(["dark", "light"]).optional(),
+  template: eventTemplateSchema.optional(),
 
   povEnabled: z.boolean().optional(),
   povMaxPerGuest: z.number().int().min(0).max(100).optional(),
@@ -349,3 +359,17 @@ export const adminSystemLogsQuerySchema = z.object({
   level: z.enum(["error", "warn", "info"]).optional(),
   category: z.string().trim().min(1).max(80).optional(),
 });
+// ── Admin: event themes ────────────────────────────────────────────────
+// The theme JSON itself is checked by validateTheme (themes.ts), which
+// returns readable messages; these only shape the request bodies.
+
+export const adminThemeStatusSchema = z.enum(["published", "hidden", "draft"]);
+
+export const adminThemeDefinitionSchema = z.object({ definition: z.unknown() });
+
+export const adminThemeCreateSchema = z.object({
+  definition: z.unknown(),
+  status: adminThemeStatusSchema.default("draft"),
+});
+
+export const adminThemeStatusUpdateSchema = z.object({ status: adminThemeStatusSchema });

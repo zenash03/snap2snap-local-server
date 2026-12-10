@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, FormEvent, ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, FormEvent, ReactNode } from "react";
 import { useParams } from "next/navigation";
 import { API_URL, apiFetch, ApiError, reportApiError, showErrorAlert } from "@/lib/api";
 import { formatEventDate } from "@/lib/format-date";
@@ -54,7 +54,14 @@ import {
   waitMs,
   type LoadMoreOptions,
 } from "@/lib/media-list";
-import { guestTheme } from "@/lib/guest-theme";
+import { guestTheme, useGuestTemplateOnRoot } from "@/lib/guest-theme";
+import {
+  templatePageStyle,
+  themeToTemplate,
+  type EventTemplate,
+  type GalleryGap,
+  type ThemeDefinition,
+} from "@/lib/event-templates";
 import { cn } from "@/lib/utils";
 
 type PublicEvent = {
@@ -73,6 +80,11 @@ type PublicEvent = {
 
   primaryColor: string;
   backgroundVariant: "dark" | "light";
+  template?: string;
+  /** The resolved theme (plan rules already applied by the API). */
+  theme?: ThemeDefinition;
+  /** Loadable URLs for the theme's uploaded frame images. */
+  themeImages?: Record<string, string>;
   povEnabled: boolean;
   povMaxPerGuest: number;
   povRevealAt: string | null;
@@ -164,22 +176,25 @@ async function postLike(slug: string, mediaId: string, guestId: string) {
 
 function MediaTile({
   item,
-  light,
   likesEnabled,
   downloadsEnabled,
   canLike,
   showCounts,
   aspectClass,
+  showNames = true,
+  className,
   onOpen,
   onLike,
 }: {
   item: MediaItem;
-  light: boolean;
   likesEnabled: boolean;
   downloadsEnabled: boolean;
   canLike: boolean;
   showCounts: boolean;
   aspectClass?: string;
+  /** Guest name and caption over the photo (off for polaroid prints, which show them below). */
+  showNames?: boolean;
+  className?: string;
   onOpen: () => void;
   onLike: () => void;
 }) {
@@ -192,7 +207,8 @@ function MediaTile({
       className={cn(
         "group relative w-full overflow-hidden rounded-xl",
         aspectClass ?? "aspect-[4/5]",
-        light ? "bg-muted" : "bg-white/5"
+        "bg-muted",
+        className
       )}
     >
       <button
@@ -205,7 +221,7 @@ function MediaTile({
           <span
             className={cn(
               "flex size-full flex-col items-center justify-center gap-2 text-xs",
-              light ? "text-muted-foreground" : "text-white/50"
+              "text-muted-foreground"
             )}
           >
             <ImageIcon className="size-7" />
@@ -230,15 +246,22 @@ function MediaTile({
         )}
       </button>
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-gradient-to-t from-black/75 via-black/30 to-transparent p-2.5 pt-10">
-        <div className="min-w-0 text-white">
-          {item.guestName && (
-            <p className="truncate text-xs font-semibold">{item.guestName}</p>
-          )}
-          {item.caption && (
-            <p className="truncate text-[11px] text-white/75">{item.caption}</p>
-          )}
-        </div>
+      <div
+        className={cn(
+          "pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-2.5",
+          showNames ? "bg-gradient-to-t from-black/75 via-black/30 to-transparent pt-10" : "justify-end"
+        )}
+      >
+        {showNames && (
+          <div className="min-w-0 text-white">
+            {item.guestName && (
+              <p className="truncate text-xs font-semibold">{item.guestName}</p>
+            )}
+            {item.caption && (
+              <p className="truncate text-[11px] text-white/75">{item.caption}</p>
+            )}
+          </div>
+        )}
 
         {likesEnabled && (
           <button
@@ -260,6 +283,19 @@ function MediaTile({
       </div>
     </div>
   );
+}
+
+const GALLERY_GAP: Record<GalleryGap, string> = { tight: "gap-1", normal: "gap-2", airy: "gap-4" };
+const GALLERY_ITEM_GAP: Record<GalleryGap, string> = { tight: "mb-1", normal: "mb-2", airy: "mb-4" };
+
+/** Container classes for the theme's gallery layout. */
+function galleryLayoutClass(gallery: EventTemplate["gallery"]) {
+  const gap = GALLERY_GAP[gallery.gap];
+  if (gallery.layout === "grid") return cn("grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5", gap);
+  if (gallery.layout === "polaroid") {
+    return cn("grid grid-cols-2 px-1 py-1 sm:grid-cols-3 lg:grid-cols-4", gallery.gap === "tight" ? "gap-3" : "gap-5");
+  }
+  return cn("columns-2 sm:columns-3 lg:columns-4", gap);
 }
 
 function StateMessage({ children, className }: { children: ReactNode; className?: string }) {
@@ -589,6 +625,12 @@ export default function GuestEventPage() {
     setLightboxOpen(true);
   };
 
+  const template = useMemo(
+    () => (event ? themeToTemplate(event.theme, event.backgroundVariant, event.themeImages) : null),
+    [event]
+  );
+  useGuestTemplateOnRoot(template);
+
   if (loadingEvent) {
     return (
       <div className="flex min-h-screen flex-1 items-center justify-center bg-background p-6">
@@ -605,8 +647,11 @@ export default function GuestEventPage() {
     );
   }
 
-  const isLightAlbum = event.backgroundVariant === "light";
+  const activeTemplate = template ?? themeToTemplate(null);
+  const gallery = activeTemplate.gallery;
+  const isLightAlbum = activeTemplate.mode === "light";
   const t = guestTheme(isLightAlbum);
+  const pageStyle = templatePageStyle(activeTemplate);
   const hasCover = Boolean(event.coverImageUrl);
   const galleryLocked = event.protected && !galleryUnlocked;
   const povLimited = event.povEnabled && event.povMaxPerGuest > 0;
@@ -665,6 +710,7 @@ export default function GuestEventPage() {
           "flex min-h-screen flex-col items-center justify-center gap-6 px-4 py-8",
           t.page
         )}
+        style={pageStyle}
       >
         <img
           src="/snap2snap-logo.svg"
@@ -674,7 +720,7 @@ export default function GuestEventPage() {
 
         <div
           className={cn(
-            "guest-entrance-item w-full max-w-md overflow-hidden rounded-[2rem] border shadow-[0_24px_80px_-24px_rgba(109,74,174,0.45)]",
+            "guest-entrance-item w-full max-w-md overflow-hidden rounded-[calc(var(--radius)*3.2)] border shadow-[0_24px_80px_-24px_color-mix(in_oklch,var(--primary)_40%,transparent)]",
             t.surface
           )}
         >
@@ -738,7 +784,7 @@ export default function GuestEventPage() {
 
   // ── Step 2: Album ──────────────────────────────────────────────────
   return (
-    <div className={cn("min-h-screen pb-28 sm:pb-12", t.page)}>
+    <div className={cn("min-h-screen pb-28 sm:pb-12", t.page)} style={pageStyle}>
       <header className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 pb-3 pt-4 sm:px-6">
         <img src="/snap2snap-logo.svg" alt="Snap2Snap" className="h-8 w-auto" />
         <div className="flex items-center gap-3">
@@ -801,7 +847,7 @@ export default function GuestEventPage() {
         <div className={cn("flex divide-x rounded-3xl border py-4", t.surface, t.divide)}>
           {stats.map((stat) => (
             <div key={stat.label} className="flex-1 px-2 text-center">
-              <p className="text-xl font-extrabold tracking-tight sm:text-2xl">{stat.value}</p>
+              <p className="font-heading text-xl font-bold tracking-tight sm:text-2xl">{stat.value}</p>
               <p className={cn("mt-0.5 text-xs", t.muted)}>{stat.label}</p>
             </div>
           ))}
@@ -951,22 +997,51 @@ export default function GuestEventPage() {
           </StateMessage>
         ) : (
           <>
-            <div className="columns-2 gap-2 sm:columns-3 lg:columns-4">
-              {media.map((item, idx) => (
-                <div key={item.id} className="mb-2 break-inside-avoid">
+            <div className={galleryLayoutClass(gallery)}>
+              {media.map((item, idx) => {
+                const tile = (
                   <MediaTile
                     item={item}
-                    light={isLightAlbum}
                     likesEnabled={likesEnabled && votingOpen}
                     downloadsEnabled={downloadsEnabled}
                     canLike={Boolean(guestId)}
                     showCounts={showCounts}
-                    aspectClass={MASONRY_ASPECTS[idx % MASONRY_ASPECTS.length]}
+                    aspectClass={
+                      gallery.layout === "masonry"
+                        ? MASONRY_ASPECTS[idx % MASONRY_ASPECTS.length]
+                        : "aspect-square"
+                    }
+                    showNames={gallery.showNames && gallery.layout !== "polaroid"}
+                    className={gallery.layout === "polaroid" ? "rounded-none" : undefined}
                     onOpen={() => openLightbox(idx)}
                     onLike={() => handleLike(item)}
                   />
-                </div>
-              ))}
+                );
+                if (gallery.layout === "polaroid") {
+                  return (
+                    <div
+                      key={item.id}
+                      className={cn(
+                        "bg-white p-2 pb-1 text-[#2A2A2A] shadow-md ring-1 ring-black/5",
+                        idx % 3 === 0 ? "-rotate-1" : idx % 3 === 1 ? "rotate-1" : "rotate-0"
+                      )}
+                    >
+                      {tile}
+                      <p className="h-7 truncate px-0.5 pt-1.5 font-heading text-sm leading-tight">
+                        {gallery.showNames ? (item.caption ?? item.guestName ?? "") : ""}
+                      </p>
+                    </div>
+                  );
+                }
+                return (
+                  <div
+                    key={item.id}
+                    className={gallery.layout === "masonry" ? cn(GALLERY_ITEM_GAP[gallery.gap], "break-inside-avoid") : undefined}
+                  >
+                    {tile}
+                  </div>
+                );
+              })}
             </div>
 
             {mediaHasMore && (
@@ -989,7 +1064,7 @@ export default function GuestEventPage() {
       <div
         className={cn(
           "fixed inset-x-0 bottom-0 z-40 px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md sm:hidden",
-          isLightAlbum ? "border-t border-border bg-background/95" : "border-t border-white/10 bg-[#0b0913]/95"
+          "border-t border-border bg-background/95"
         )}
       >
         <div className="flex gap-2">
@@ -1053,6 +1128,7 @@ export default function GuestEventPage() {
         }
         eventUrl={eventPageUrl(baseWebUrl, slug)}
         albumPhotos={collageAlbumPhotos}
+        template={activeTemplate}
         initialAlbumPhotoId={collageStartId}
         framePreviewUrl={
           framesEnabled
@@ -1102,7 +1178,7 @@ export default function GuestEventPage() {
                 />
               )
             ) : (
-              <p className="text-sm text-white/60">No media available.</p>
+              <p className="text-sm text-muted-foreground">No media available.</p>
             )}
           </div>
 

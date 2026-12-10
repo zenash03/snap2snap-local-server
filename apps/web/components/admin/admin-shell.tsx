@@ -8,6 +8,7 @@ import {
   CreditCard,
   LayoutDashboard,
   LogOut,
+  Palette,
   ScrollText,
   Settings,
   Users,
@@ -25,6 +26,7 @@ const links = [
   { href: "/admin/organizers", label: "Organizers", icon: Users },
   { href: "/admin/events", label: "Events", icon: CalendarDays },
   { href: "/admin/plans", label: "Plans", icon: CreditCard },
+  { href: "/admin/themes", label: "Themes", icon: Palette },
   { href: "/admin/logs", label: "System logs", icon: ScrollText },
   { href: "/admin/settings", label: "Settings", icon: Settings },
 ];

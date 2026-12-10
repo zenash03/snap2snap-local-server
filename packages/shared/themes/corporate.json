@@ -1,0 +1,56 @@
+{
+  "$schema": "./theme.schema.json",
+  "id": "corporate",
+  "version": 2,
+  "name": "Professional",
+  "description": "Calm navy and blue for conferences and company events.",
+  "tier": "paid",
+  "suggestedFor": [
+    "conference"
+  ],
+  "sortOrder": 50,
+  "mode": "light",
+  "fonts": {
+    "heading": "poppins",
+    "body": "inter"
+  },
+  "colors": {
+    "background": "#F5F7FB",
+    "surface": "#FFFFFF",
+    "soft": "#E9EEF7",
+    "foreground": "#0E1B33",
+    "muted": "#5B6B84",
+    "border": "#D9E1EE",
+    "accent": "#1F5EFF",
+    "accentForeground": "#FFFFFF"
+  },
+  "backdrop": {
+    "type": "grid",
+    "color": "#0E1B33",
+    "opacity": 0.035,
+    "size": 32
+  },
+  "shape": {
+    "radius": "sharp",
+    "buttons": "rounded"
+  },
+  "gallery": {
+    "layout": "grid",
+    "gap": "normal",
+    "showNames": true
+  },
+  "collage": {
+    "frames": [
+      {
+        "style": "header"
+      },
+      {
+        "style": "band"
+      },
+      {
+        "style": "magazine",
+        "tagline": "Team moments"
+      }
+    ]
+  }
+}

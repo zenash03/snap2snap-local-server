@@ -1,43 +1,55 @@
+"use client";
+
+import { useEffect } from "react";
+import type { EventTemplate } from "@/lib/event-templates";
+import { templateCssVars, templateDataAttributes } from "@/lib/event-templates";
+
 /**
  * One place for the look of the guest pages (event page, upload popup,
- * camera, "My uploads"). Dark = landing-page style (near-black + violet + lime).
+ * camera, "My uploads"). Every class reads the design tokens, which the
+ * event's template sets (see lib/event-templates.ts), so one set of classes
+ * serves every template in light and dark.
  *
- * The lime is written literally as #c6f432 / #d4ff4a (Tailwind needs full class
- * strings). If your landing page uses a slightly different lime, search & replace
- * those two hex values in this file only.
+ * `light` is kept for callers that still pass it; the template decides now.
  */
-export function guestTheme(light: boolean) {
-  if (light) {
-    return {
-      page: "guest-welcome-shell text-foreground",
-      muted: "text-muted-foreground",
-      surface: "border-border bg-card",
-      soft: "border-border bg-muted/60",
-      divide: "divide-border",
-      line: "border-border",
-      tileBtn: "border-border bg-card text-foreground hover:bg-muted",
-      cta: "bg-primary text-primary-foreground hover:bg-primary/90",
-      dialog: "border-border bg-card text-foreground",
-      input:
-        "border-input bg-background text-foreground placeholder:text-muted-foreground focus:border-primary focus:ring-primary/20",
-      progress: "bg-primary",
-    };
-  }
-
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export function guestTheme(_light?: boolean) {
   return {
-    page: "bg-[#0b0913] text-white",
-    muted: "text-white/60",
-    surface: "border-white/10 bg-white/[0.04]",
-    soft: "border-white/10 bg-white/[0.06]",
-    divide: "divide-white/10",
-    line: "border-white/10",
-    tileBtn: "border-white/10 bg-white/10 text-white hover:bg-white/15",
-    cta: "bg-[#c6f432] text-neutral-950 hover:bg-[#d4ff4a]",
-    dialog: "border-white/10 bg-[#14111f] text-white",
+    page: "text-foreground",
+    muted: "text-muted-foreground",
+    surface: "border-border bg-card",
+    soft: "border-border bg-muted/60",
+    divide: "divide-border",
+    line: "border-border",
+    tileBtn: "border-border bg-card text-foreground hover:bg-muted",
+    // guest-cta: lets a theme reshape the main buttons (globals.css).
+    cta: "guest-cta bg-primary text-primary-foreground hover:bg-primary/90",
+    dialog: "border-border bg-card text-foreground",
     input:
-      "border-white/15 bg-white/10 text-white placeholder:text-white/40 focus:border-[#c6f432] focus:ring-[#c6f432]/25",
-    progress: "bg-[#c6f432]",
+      "border-input bg-background text-foreground placeholder:text-muted-foreground focus:border-primary focus:ring-primary/20",
+    progress: "bg-primary",
   };
 }
 
 export type GuestTheme = ReturnType<typeof guestTheme>;
+
+/**
+ * Puts the template's tokens and data attributes on <html> while the guest
+ * page is open, so dialogs and menus (rendered into <body>) match the page.
+ */
+export function useGuestTemplateOnRoot(template: EventTemplate | null) {
+  useEffect(() => {
+    if (!template) return;
+    const root = document.documentElement;
+    const vars = templateCssVars(template);
+    const attributes = templateDataAttributes(template);
+    for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
+    for (const [name, value] of Object.entries(attributes)) root.setAttribute(name, value);
+    root.style.setProperty("color-scheme", template.mode);
+    return () => {
+      for (const name of Object.keys(vars)) root.style.removeProperty(name);
+      for (const name of Object.keys(attributes)) root.removeAttribute(name);
+      root.style.removeProperty("color-scheme");
+    };
+  }, [template]);
+}

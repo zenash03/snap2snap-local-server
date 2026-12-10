@@ -13,7 +13,8 @@
     "test:watch": "vitest",
     "backfill-thumbnails": "tsx src/scripts/backfill-media-thumbnails.ts",
     "storage:ensure-bucket": "tsx src/scripts/ensure-storage-bucket.ts",
-    "seed:demo": "pnpm -C ../../packages/shared run build && tsx src/scripts/seed-demo-event.ts"
+    "seed:demo": "pnpm -C ../../packages/shared run build && tsx src/scripts/seed-demo-event.ts",
+    "themes:sync": "pnpm -C ../../packages/shared run build && tsx src/scripts/sync-themes.ts"
   },
   "dependencies": {
     "@app/shared": "workspace:*",

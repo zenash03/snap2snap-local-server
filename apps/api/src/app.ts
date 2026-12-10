@@ -15,6 +15,8 @@ import { whopWebhookRoutes } from "./routes/whop-webhook.js";
 import { dashboardRoutes } from "./routes/dashboard.js";
 import { publicRoutes } from "./routes/public.js";
 import { adminRoutes } from "./routes/admin.js";
+import { themeRoutes } from "./routes/themes.js";
+import { adminThemeRoutes } from "./routes/admin-themes.js";
 import { guestIdentityRoutes } from "./routes/guest-identity.js";
 import {
   organizerLeaderboardRoutes,
@@ -67,6 +69,7 @@ const tooLarge = (c: { json: (body: unknown, status: number) => Response }) =>
 app.use("/auth/*", bodyLimit({ maxSize: 64 * 1024, onError: tooLarge }));
 app.use("/events/*", bodyLimit({ maxSize: 256 * 1024, onError: tooLarge }));
 app.use("/e/*", bodyLimit({ maxSize: 256 * 1024, onError: tooLarge }));
+app.use("/admin/themes/assets", bodyLimit({ maxSize: 5 * 1024 * 1024 + 1024, onError: tooLarge }));
 
 app.use("*", globalRateLimiter);
 
@@ -98,7 +101,9 @@ app.route("/billing", billingRoutes);
 app.route("/webhooks", whopWebhookRoutes);
 app.route("/dashboard", dashboardRoutes);
 app.route("/public", publicRoutes);
+app.route("/admin/themes", adminThemeRoutes);
 app.route("/admin", adminRoutes);
+app.route("/themes", themeRoutes);
 
 app.route(
   "/e",

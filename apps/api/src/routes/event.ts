@@ -1,3 +1,6 @@
+import { DEFAULT_THEME_ID } from "@app/shared/themes";
+import { findPublishedTheme, resolveEventTheme } from "../lib/theme-catalog.js";
+import { themeImageUrls } from "../lib/theme-assets.js";
 import { Hono, type Context } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { jwt, sign, verify as jwtVerify } from "hono/jwt";
@@ -114,6 +117,16 @@ function wantsCustomization(body: {
   );
 }
 
+/**
+ * Checks a requested theme id: it must exist and be published. Any theme can
+ * be saved on any plan; a paid one only reaches guests once the event is on
+ * Premium/Pro (see resolveEventTheme). Returns an error message, or null.
+ */
+async function themeProblem(themeId: string | undefined): Promise<string | null> {
+  if (themeId === undefined) return null;
+  return (await findPublishedTheme(themeId)) ? null : "This theme isn't available";
+}
+
 async function hasGalleryAccess(c: Context, event: EventRow): Promise<boolean> {
   if (!event.protected) return true;
 
@@ -162,6 +175,11 @@ export const eventRoutes = new Hono()
         return c.json({ error: PLAN_FEATURE_ERRORS.customization }, 403);
       }
 
+      const newThemeProblem = await themeProblem(body.template);
+      if (newThemeProblem) {
+        return c.json({ error: newThemeProblem }, 400);
+      }
+
       if (body.povEnabled && !canUseFeature(NEW_EVENT, "pov")) {
         return c.json({ error: PLAN_FEATURE_ERRORS.pov }, 403);
       }
@@ -207,6 +225,7 @@ export const eventRoutes = new Hono()
         
           primaryColor: body.primaryColor ?? "#ffffff",
           backgroundVariant: body.backgroundVariant ?? "dark",
+          template: body.template ?? DEFAULT_THEME_ID,
           povEnabled: body.povEnabled ?? false,
           povMaxPerGuest: body.povMaxPerGuest ?? 0,
           povRevealAt: body.povRevealAt
@@ -294,6 +313,7 @@ export const eventRoutes = new Hono()
 
           primaryColor: event.primaryColor,
           backgroundVariant: event.backgroundVariant,
+          template: event.template,
           povEnabled: event.povEnabled,
           povMaxPerGuest: event.povMaxPerGuest,
           povRevealAt: event.povRevealAt,
@@ -502,6 +522,11 @@ export const eventRoutes = new Hono()
         return c.json({ error: PLAN_FEATURE_ERRORS.customization }, 403);
       }
 
+      const updateThemeProblem = await themeProblem(updates.template);
+      if (updateThemeProblem) {
+        return c.json({ error: updateThemeProblem }, 400);
+      }
+
       if (
         updates.povEnabled === true &&
         !canUseFeature(event, "pov")
@@ -526,6 +551,9 @@ export const eventRoutes = new Hono()
       }
       if (updates.backgroundVariant) {
         patch.backgroundVariant = updates.backgroundVariant;
+      }
+      if (updates.template) {
+        patch.template = updates.template;
       }
 
       // POV updates
@@ -1097,6 +1125,7 @@ export const publicEventRoutes = new Hono()
 
     const url = await getSignedReadUrl(event.coverImageKey);
     const uploadsOpen = guestUploadsOpen(event);
+    const theme = await resolveEventTheme(event);
 
     return c.json({
       slug: event.slug,
@@ -1113,6 +1142,9 @@ export const publicEventRoutes = new Hono()
       protected: event.protected,
       primaryColor: event.primaryColor,
       backgroundVariant: event.backgroundVariant,
+      template: theme.id,
+      theme,
+      themeImages: await themeImageUrls(theme),
       povEnabled: canUseFeature(event, "pov") && event.povEnabled,
       povMaxPerGuest: event.povMaxPerGuest,
       povRevealAt: event.povRevealAt,

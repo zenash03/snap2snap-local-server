@@ -10,6 +10,7 @@ import {
   filterCss,
   panPlacement,
   photoArea,
+  imageFrameIndex,
   prefersDarkText,
   threadsShareUrl,
   zoomPlacement,
@@ -66,6 +67,22 @@ describe("collage layouts", () => {
     expect(area.x).toBe(40);
     expect(area.y).toBe(40);
     expect(area.y + area.h).toBe(1000 - 130);
+  });
+
+  it("puts photos in an image frame's window, inset by the border", () => {
+    const input = {
+      width: 1000,
+      height: 2000,
+      layout: collageLayout("single"),
+      spacing: 10,
+      frameStyle: "image:0" as const,
+      imageArea: { x: 0.1, y: 0.05, w: 0.8, h: 0.5 },
+    };
+    expect(photoArea(input)).toEqual({ x: 110, y: 110, w: 780, h: 980 });
+    // Without a window it falls back to the plain layout.
+    expect(photoArea({ ...input, imageArea: null })).toEqual({ x: 10, y: 10, w: 980, h: 1980 });
+    expect(imageFrameIndex("image:3")).toBe(3);
+    expect(imageFrameIndex("clean")).toBe(-1);
   });
 });
 

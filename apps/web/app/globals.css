@@ -4,6 +4,15 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* App font tokens, pointing at the fonts declared in app/fonts.ts. A guest
+   page theme re-points --font-heading and --font-body (lib/event-templates.ts). */
+:root {
+  --font-heading: var(--ff-fredoka);
+  --font-body: var(--ff-nunito-sans);
+  --font-display: var(--ff-playfair-display);
+  --font-script: var(--ff-cormorant);
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -925,4 +934,30 @@
 
 .animate-beacon {
   animation: beacon-pulse 2s ease-out infinite;
+}
+
+/* ── Guest page themes (lib/event-templates.ts sets these attributes on <html>) ── */
+
+/* Single-weight theme fonts (e.g. Pacifico) look smeared when faked bold. */
+html[data-guest-theme] {
+  font-synthesis-weight: none;
+}
+
+html[data-guest-buttons="pill"] .guest-cta {
+  border-radius: 9999px;
+}
+html[data-guest-buttons="rounded"] .guest-cta {
+  border-radius: var(--radius-xl);
+}
+html[data-guest-buttons="square"] .guest-cta {
+  border-radius: calc(var(--radius) * 0.5);
+}
+
+/* White shutter: a ring in the theme's text colour keeps it visible on light pages too. */
+html[data-guest-shutter="white"] .guest-shutter-ring {
+  border-color: color-mix(in oklch, var(--foreground) 75%, transparent);
+}
+html[data-guest-shutter="white"] .guest-shutter-dot {
+  background-color: #fff;
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--foreground) 20%, transparent);
 }

@@ -1,3 +1,5 @@
+import { frameInsets, isFrameDesign, type FrameDesignId } from "@/lib/collage-frames";
+
 /**
  * Pure building blocks of the guest collage studio: layouts, sizes, filters
  * and the geometry shared by the on-screen preview and the exported image.
@@ -127,7 +129,16 @@ export const MAX_COLLAGE_PHOTOS = Math.max(...COLLAGE_LAYOUTS.map((l) => l.cells
 
 // ── Frame styles ───────────────────────────────────────────────────────
 
-export type FrameStyle = "clean" | "polaroid" | "event";
+/**
+ * Built-in styles, the organizer's uploaded frame ("event"), a themed design,
+ * or one of the theme's image frames ("image:<index>").
+ */
+export type FrameStyle = "clean" | "polaroid" | "event" | FrameDesignId | `image:${number}`;
+
+export const isImageFrameStyle = (style: FrameStyle): style is `image:${number}` => style.startsWith("image:");
+
+/** Index into the template's image frames, or -1. */
+export const imageFrameIndex = (style: FrameStyle) => (isImageFrameStyle(style) ? Number(style.slice(6)) : -1);
 
 export const BACKGROUND_SWATCHES = [
   "#ffffff",
@@ -149,12 +160,34 @@ export type CollageGeometryInput = {
   /** Gap between photos and around the edge, in canvas pixels. */
   spacing: number;
   frameStyle: FrameStyle;
+  /** The photo window of an image frame, as fractions of the canvas. */
+  imageArea?: { x: number; y: number; w: number; h: number } | null;
 };
 
 export type PixelRect = { x: number; y: number; w: number; h: number };
 
 /** The area photos are laid out in (the canvas minus any polaroid strip). */
-export function photoArea({ width, height, spacing, frameStyle }: CollageGeometryInput): PixelRect {
+export function photoArea({ width, height, spacing, frameStyle, imageArea }: CollageGeometryInput): PixelRect {
+  if (isImageFrameStyle(frameStyle) && imageArea) {
+    // The photos fill the window, with the border slider as an inner margin.
+    const x = imageArea.x * width + spacing;
+    const y = imageArea.y * height + spacing;
+    return {
+      x,
+      y,
+      w: Math.max(1, imageArea.w * width - spacing * 2),
+      h: Math.max(1, imageArea.h * height - spacing * 2),
+    };
+  }
+  if (isFrameDesign(frameStyle)) {
+    const inset = frameInsets(frameStyle, width, height, spacing);
+    return {
+      x: inset.left,
+      y: inset.top,
+      w: Math.max(1, width - inset.left - inset.right),
+      h: Math.max(1, height - inset.top - inset.bottom),
+    };
+  }
   const footer = frameStyle === "polaroid" ? Math.round(height * POLAROID_FOOTER) : 0;
   // A polaroid always keeps a visible white edge even with spacing at 0.
   const pad = frameStyle === "polaroid" ? Math.max(spacing, Math.round(width * 0.04)) : spacing;
@@ -312,6 +345,44 @@ export const COLLAGE_FILTERS: CollageFilter[] = [
     ops: [op("brightness", 1.1), op("saturate", 1.1), op("contrast", 0.9)],
     tint: "rgba(255,182,193,0.12)",
   },
+  {
+    id: "film",
+    label: "Film",
+    ops: [op("sepia", 0.15), op("contrast", 1.05), op("saturate", 0.85)],
+    tint: "rgba(0,90,70,0.06)",
+  },
+  {
+    id: "retro",
+    label: "Retro",
+    ops: [op("sepia", 0.25), op("saturate", 1.3), op("contrast", 1.1)],
+    tint: "rgba(255,120,0,0.06)",
+  },
+  {
+    id: "rose",
+    label: "Rosé",
+    ops: [op("saturate", 1.1), op("brightness", 1.04)],
+    tint: "rgba(255,105,180,0.10)",
+  },
+  { id: "lush", label: "Lush", ops: [op("saturate", 1.5), op("contrast", 1.05), op("brightness", 0.98)] },
+  {
+    id: "matte",
+    label: "Matte",
+    ops: [op("contrast", 0.8), op("brightness", 1.05), op("saturate", 0.9)],
+    tint: "rgba(40,30,60,0.08)",
+  },
+  {
+    id: "sunset",
+    label: "Sunset",
+    ops: [op("sepia", 0.2), op("saturate", 1.3)],
+    tint: "rgba(255,94,58,0.12)",
+  },
+  {
+    id: "frost",
+    label: "Frost",
+    ops: [op("saturate", 0.7), op("brightness", 1.08)],
+    tint: "rgba(180,220,255,0.14)",
+  },
+  { id: "silver", label: "Silver", ops: [op("grayscale", 1), op("contrast", 0.9), op("brightness", 1.1)] },
 ];
 
 export function collageFilter(id: string) {

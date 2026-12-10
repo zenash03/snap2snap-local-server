@@ -15,13 +15,18 @@
     "./db": {
       "types": "./dist/db.d.ts",
       "import": "./dist/db.js"
+    },
+    "./themes": {
+      "types": "./dist/themes.d.ts",
+      "import": "./dist/themes.js"
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "node scripts/bundle-themes.mjs && tsc -p tsconfig.json",
     "db:push": "drizzle-kit push",
     "db:generate": "drizzle-kit generate",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "themes:schema": "pnpm run build && node scripts/write-theme-schema.mjs"
   },
   "dependencies": {
     "drizzle-orm": "^0.44.0",
@@ -31,6 +36,7 @@
   "devDependencies": {
     "@types/node": "^22.0.0",
     "drizzle-kit": "^0.31.0",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "zod-to-json-schema": "3.25.2"
   }
 }

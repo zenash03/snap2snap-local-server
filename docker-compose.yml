@@ -38,6 +38,8 @@ x-app: &app
     CORS_ORIGIN: http://localhost:3000,http://127.0.0.1:3000
     BASE_WEB_URL: http://localhost:3000
     WEB_APP_URL: http://localhost:3000
+    # Local only: the demo organizer (docker compose run --rm seed) can open /admin.
+    ADMIN_EMAILS: ${ADMIN_EMAILS:-demo@snap2snap.test}
     GUEST_COOKIE_SAMESITE: lax
     # Payments are off locally; the API only needs these to be set to start.
     WHOP_WEBHOOK_SECRET: ${WHOP_WEBHOOK_SECRET:-local-docker-not-used}
@@ -73,14 +75,15 @@ services:
       - storage_data:/data
       - ./docker/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
 
-  # Installs packages, builds the shared package, creates the database tables
-  # and the storage bucket, then exits.
+  # Installs packages, builds the shared package, creates the database tables,
+  # loads the built-in themes and creates the storage bucket, then exits.
   setup:
     <<: *app
     command: >
       sh -c "pnpm install --frozen-lockfile
       && pnpm --filter @app/shared build
       && pnpm --filter @app/shared exec drizzle-kit push --force
+      && pnpm --filter @app/api exec tsx src/scripts/sync-themes.ts
       && pnpm --filter @app/api storage:ensure-bucket"
     depends_on:
       postgres:

@@ -1,0 +1,113 @@
+{
+  "$schema": "./theme.schema.json",
+  "id": "elegant",
+  "version": 3,
+  "name": "Elegant",
+  "description": "Ivory, gold and serif type for weddings and formal dinners.",
+  "tier": "paid",
+  "suggestedFor": [
+    "wedding"
+  ],
+  "sortOrder": 10,
+  "mode": "light",
+  "fonts": {
+    "heading": "playfair-display",
+    "body": "lora"
+  },
+  "colors": {
+    "background": "#FBF7F0",
+    "surface": "#FFFFFF",
+    "soft": "#F3ECDF",
+    "foreground": "#2B2420",
+    "muted": "#7A6E63",
+    "border": "#E6DCCB",
+    "accent": "#8C6A35",
+    "accentForeground": "#FFFFFF"
+  },
+  "backdrop": {
+    "type": "glow",
+    "spots": [
+      {
+        "color": "#B08D57",
+        "opacity": 0.18,
+        "shape": "circle",
+        "x": 0,
+        "y": 0,
+        "size": 38
+      },
+      {
+        "color": "#B08D57",
+        "opacity": 0.14,
+        "shape": "circle",
+        "x": 100,
+        "y": 0,
+        "size": 34
+      }
+    ]
+  },
+  "shape": {
+    "radius": "soft",
+    "buttons": "pill"
+  },
+  "gallery": {
+    "layout": "polaroid",
+    "gap": "normal",
+    "showNames": true
+  },
+  "collage": {
+    "defaultFilter": "golden",
+    "frames": [
+      {
+        "style": "image",
+        "label": "Golden arch",
+        "images": {
+          "story": {
+            "src": "/theme-frames/elegant-arch-story.png",
+            "area": {
+              "x": 0.089,
+              "y": 0.078,
+              "w": 0.822,
+              "h": 0.693
+            }
+          },
+          "post": {
+            "src": "/theme-frames/elegant-arch-post.png",
+            "area": {
+              "x": 0.089,
+              "y": 0.081,
+              "w": 0.822,
+              "h": 0.696
+            }
+          },
+          "square": {
+            "src": "/theme-frames/elegant-arch-square.png",
+            "area": {
+              "x": 0.089,
+              "y": 0.083,
+              "w": 0.822,
+              "h": 0.685
+            }
+          }
+        },
+        "background": "#FAF5EC",
+        "text": {
+          "y": 0.875,
+          "color": "#5C4524",
+          "size": 0.042,
+          "font": "heading",
+          "date": true
+        }
+      },
+      {
+        "style": "elegant"
+      },
+      {
+        "style": "band"
+      },
+      {
+        "style": "magazine",
+        "tagline": "Our special day"
+      }
+    ]
+  }
+}

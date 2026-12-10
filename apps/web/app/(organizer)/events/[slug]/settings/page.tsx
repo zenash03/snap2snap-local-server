@@ -34,6 +34,8 @@ import { eventPageUrl, winnerAnnouncement } from "@/lib/share-links";
 import { ShareSheet } from "@/components/share-sheet";
 import { useBaseWebUrl } from "@/lib/use-base-web-url";
 import { useEventRoute } from "@/components/organizer/event-route-context";
+import { EventTemplatePicker } from "@/components/event-template-picker";
+import { useEventThemes } from "@/lib/use-event-themes";
 import {
   EventSettingsFormSkeleton,
   EventSettingsSkeleton,
@@ -69,6 +71,7 @@ type EventRecord = {
   hasPassword: boolean;
   primaryColor: string;
   backgroundVariant: "dark" | "light";
+  template?: string;
   povEnabled: boolean;
   povMaxPerGuest: number;
   povRevealAt: string | null;
@@ -166,6 +169,8 @@ export default function EventSettingsPage() {
   const [formPrimaryColor, setFormPrimaryColor] = useState("#ffffff");
   const [formBackgroundVariant, setFormBackgroundVariant] =
     useState<"dark" | "light">("dark");
+  const [formTemplate, setFormTemplate] = useState("classic");
+  const themes = useEventThemes();
   const [formPOVEnabled, setFormPOVEnabled] = useState(false);
   const [formPovMaxPerGuest, setFormPovMaxPerGuest] = useState(0);
   const [formPovRevealAt, setFormPovRevealAt] = useState("");
@@ -255,6 +260,7 @@ export default function EventSettingsPage() {
               setFormProtected(found.protected);
               setFormPrimaryColor(found.primaryColor ?? "#ffffff");
               setFormBackgroundVariant(found.backgroundVariant ?? "dark");
+              setFormTemplate(found.template || "classic");
               setFormPOVEnabled(found.povEnabled ?? false);
               setFormPovMaxPerGuest(found.povMaxPerGuest ?? 0);
               setFormPovRevealAt(
@@ -337,6 +343,7 @@ export default function EventSettingsPage() {
     setFormProtected(event.protected);
     setFormPrimaryColor(event.primaryColor ?? "#ffffff");
     setFormBackgroundVariant(event.backgroundVariant ?? "dark");
+    setFormTemplate(event.template || "classic");
     setFormPOVEnabled(event.povEnabled ?? false);
     setFormPovMaxPerGuest(event.povMaxPerGuest ?? 0);
     setFormPovRevealAt(event.povRevealAt ? event.povRevealAt.slice(0, 10) : "");
@@ -431,6 +438,31 @@ export default function EventSettingsPage() {
       showSuccessToast("Settings saved", "Your general event settings were updated.");
     } catch (err) {
       reportApiError(err, "Failed to save settings");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Any design can be saved; a paid one reaches guests once the event is on Premium or Pro.
+  const handleSaveTemplate = async () => {
+    if (!event) return;
+    setSaving(true);
+    try {
+      const updated = await apiFetch<EventRecord>(`/events/${slug}`, {
+        method: "PATCH",
+        body: JSON.stringify({ template: formTemplate }),
+      });
+      setEvent((prev) => (prev ? { ...prev, ...updated } : updated));
+      const live = event.features?.customization ?? eventHasPaidPlan(event.plan, event.paymentStatus);
+      const waits = !live && themes?.find((theme) => theme.id === formTemplate)?.tier === "paid";
+      showSuccessToast(
+        "Design saved",
+        waits
+          ? "Guests see it once this event is on Premium or Pro."
+          : "Guests now see the new design on the event page and collage frames."
+      );
+    } catch (err) {
+      reportApiError(err, "Failed to save design");
     } finally {
       setSaving(false);
     }
@@ -610,6 +642,9 @@ export default function EventSettingsPage() {
   const hasPaid = eventHasPaidPlan(event.plan, event.paymentStatus);
   const canPassword = event.features?.passwordProtection ?? hasPaid;
   const canCustomize = event.features?.customization ?? hasPaid;
+  // A paid design can be saved on any plan; guests see it once the event is on Premium or Pro.
+  const formTheme = themes?.find((theme) => theme.id === formTemplate);
+  const designWaitsForPlan = !canCustomize && formTheme?.tier === "paid";
   const canPov = event.features?.pov ?? eventHasProPlan(event.plan, event.paymentStatus);
   const canReveal = event.features?.revealDate ?? eventHasProPlan(event.plan, event.paymentStatus);
   const canPhotoWall = event.features?.photoWall ?? hasPaid;
@@ -882,6 +917,59 @@ export default function EventSettingsPage() {
       {formsHydrated && tab === "appearance" && (
         <Card className="rounded-2xl">
           <CardHeader>
+            <CardTitle className="text-base">Design template</CardTitle>
+            <p className="text-sm text-muted-foreground">
+              Sets the colours and fonts of the guest page, and the themed frames guests get in the collage maker.
+            </p>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {!canCustomize && (
+              <p className="rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground">
+                {designWaitsForPlan
+                  ? `${formTheme.name} is a Premium design. Guests see it once this event is on Premium or Pro; until then they see Snap2Snap.`
+                  : "Designs marked Premium can be chosen now and go live for guests once this event is on Premium or Pro."}
+                {ORGANIZER_PLANS_UI_ENABLED ? (
+                  <>
+                    {" "}
+                    <Link href={`/events/${slug}/settings?tab=plan`} className="text-primary hover:underline">
+                      Change plan
+                    </Link>
+                    .
+                  </>
+                ) : null}
+              </p>
+            )}
+            <EventTemplatePicker
+              value={formTemplate}
+              onChange={setFormTemplate}
+              eventName={event.name}
+              paidActive={canCustomize}
+            />
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                type="button"
+                className="rounded-xl"
+                disabled={saving || formTemplate === (event.template ?? "classic")}
+                onClick={() => void handleSaveTemplate()}
+              >
+                {saving ? "Saving…" : "Save design"}
+              </Button>
+              <a
+                href={`/e/${event.slug}`}
+                target="_blank"
+                rel="noreferrer"
+                className="text-sm font-medium text-primary hover:underline"
+              >
+                Preview guest page
+              </a>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {formsHydrated && tab === "appearance" && (
+        <Card className="rounded-2xl">
+          <CardHeader>
             <CardTitle className="text-base">Appearance</CardTitle>
           </CardHeader>
           <CardContent className="space-y-5">
@@ -952,6 +1040,7 @@ export default function EventSettingsPage() {
               </div>
               <div className="space-y-1.5">
                 <label className="text-sm font-medium">Background</label>
+                <p className="text-xs text-muted-foreground">Used by the Snap2Snap design only.</p>
                 <select
                   className="w-full rounded-xl border px-3 py-2 text-sm disabled:opacity-60"
                   value={formBackgroundVariant}
