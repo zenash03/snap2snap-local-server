@@ -719,7 +719,7 @@ export default function EventSettingsPage() {
                       className={cn(
                         "rounded-xl border px-3 py-2 text-sm transition-colors",
                         formCategory === cat.value
-                          ? "border-primary bg-primary/5 text-primary"
+                          ? "border-primary bg-primary/5 text-primary dark:bg-accent"
                           : "hover:border-primary/40"
                       )}
                     >
@@ -1133,7 +1133,7 @@ export default function EventSettingsPage() {
                         "rounded-xl border px-3 py-3",
                         canPhotoWall ? "cursor-pointer" : "cursor-not-allowed opacity-60",
                         formSlideshowStyle === option.value
-                          ? "border-primary bg-primary/10"
+                          ? "border-primary bg-primary/10 dark:bg-accent"
                           : "border-border hover:bg-muted/50"
                       )}
                     >
@@ -1175,7 +1175,7 @@ export default function EventSettingsPage() {
                           ? "cursor-pointer"
                           : "cursor-not-allowed opacity-60",
                         formPhotoWallCoverBackground === option.value
-                          ? "border-primary bg-primary/10"
+                          ? "border-primary bg-primary/10 dark:bg-accent"
                           : "border-border hover:bg-muted/50"
                       )}
                     >

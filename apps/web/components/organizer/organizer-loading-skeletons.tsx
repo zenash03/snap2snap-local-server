@@ -7,15 +7,17 @@ export function EventsGridSkeleton() {
       {Array.from({ length: 6 }).map((_, index) => (
         <div
           key={index}
-          className="flex flex-col rounded-2xl border border-border/70 bg-card p-5 shadow-sm"
+          className="overflow-hidden rounded-2xl border border-border bg-card"
         >
-          <Skeleton className="h-5 w-3/4" />
-          <Skeleton className="mt-2 h-4 w-1/3" />
-          <div className="mt-4 flex gap-3">
-            <Skeleton className="h-4 w-16" />
-            <Skeleton className="h-4 w-20" />
+          <Skeleton className="aspect-[16/9] w-full rounded-none" />
+          <div className="space-y-2 p-4">
+            <Skeleton className="h-5 w-3/4" />
+            <div className="flex gap-3">
+              <Skeleton className="h-4 w-24" />
+              <Skeleton className="h-4 w-20" />
+            </div>
+            <Skeleton className="h-5 w-16 rounded-full" />
           </div>
-          <Skeleton className="mt-6 h-9 w-full rounded-xl" />
         </div>
       ))}
     </div>

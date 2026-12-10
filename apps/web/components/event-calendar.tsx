@@ -238,7 +238,7 @@ export function EventCalendar({
                 className={cn(
                   "flex min-h-11 flex-col items-stretch gap-0.5 bg-card p-0.5 text-left transition-colors hover:bg-muted/50 sm:min-h-24 sm:p-1",
                   !inMonth && "bg-muted/30",
-                  isSelected && "bg-primary/10 hover:bg-primary/15"
+                  isSelected && "bg-primary/10 hover:bg-primary/15 dark:bg-accent"
                 )}
               >
                 <span className="flex items-center justify-between gap-0.5">

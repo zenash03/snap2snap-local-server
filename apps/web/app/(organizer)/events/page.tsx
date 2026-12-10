@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Calendar, Camera, MoreHorizontal } from "lucide-react";
+import { ArrowRight, Calendar, Camera, ImageIcon, MoreHorizontal, Plus } from "lucide-react";
 import { apiFetch, reportApiError } from "@/lib/api";
 import {
   fetchOrganizerEvents,
@@ -11,6 +11,8 @@ import {
 } from "@/lib/organizer-events";
 import { EventsGridSkeleton } from "@/components/organizer/organizer-loading-skeletons";
 import { formatEventDate } from "@/lib/format-date";
+import { getEventSchedulePhase, type EventSchedulePhase } from "@/lib/event-schedule";
+import { cn } from "@/lib/utils";
 import { NewEventDialog } from "@/components/new-event-dialog";
 import { Button } from "@/components/ui/button";
 import {
@@ -28,6 +30,7 @@ type Event = {
   mediaCount: number;
   plan: string;
   createdAt: string;
+  coverImageUrl?: string | null;
 };
 
 export default function EventsPage() {
@@ -88,108 +91,174 @@ export default function EventsPage() {
 
   return (
     <div className="min-w-0 space-y-6">
-      <div className="space-y-1">
-        <h2 className="font-heading text-2xl font-semibold tracking-tight sm:text-3xl">
-          My Events
-        </h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
-          Here you can find all your events or create new ones.
+          {loading
+            ? "Loading your events…"
+            : events.length === 1
+              ? "1 event"
+              : `${events.length} events`}
         </p>
+        <Button className="h-10 gap-1.5 rounded-xl px-4" onClick={() => setNewEventOpen(true)}>
+          <Plus className="h-4 w-4" />
+          Create event
+        </Button>
       </div>
-
-      <Button
-        variant="outline"
-        className="rounded-xl border-primary text-primary hover:bg-primary/5"
-        onClick={() => setNewEventOpen(true)}
-      >
-        + Create new event
-      </Button>
 
       {loading ? (
         <EventsGridSkeleton />
       ) : events.length === 0 ? (
-        <div className="rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">
-          No events yet. Create your first event to get started.
+        <div className="flex flex-col items-center rounded-3xl border border-dashed border-border bg-card px-6 py-14 text-center">
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-purple text-white">
+            <ImageIcon className="h-6 w-6" />
+          </div>
+          <h3 className="mt-4 font-heading text-xl">Create your first event</h3>
+          <p className="mt-1 max-w-sm text-sm text-muted-foreground">
+            You&apos;ll get a guest link and QR code, so everyone can add their photos to one album.
+          </p>
+          <Button className="mt-5 h-10 gap-1.5 rounded-xl px-4" onClick={() => setNewEventOpen(true)}>
+            <Plus className="h-4 w-4" />
+            Create event
+          </Button>
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {events.map((evt) => {
-            const isCurrent = currentSlug === evt.slug;
-            return (
-              <div
-                key={evt.id}
-                className={`flex flex-col rounded-2xl border bg-card p-5 shadow-sm ${
-                  isCurrent ? "border-primary" : "border-border/70"
-                }`}
-              >
-                <div className="mb-3 flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <h3 className="truncate font-semibold">{evt.name}</h3>
-                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                      <span className="inline-block rounded-full bg-muted px-2 py-0.5 text-[11px] capitalize text-muted-foreground">
-                        {evt.plan} plan
-                      </span>
-                      {isCurrent && (
-                        <span className="inline-block rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
-                          Current
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger className="rounded-lg p-1 text-muted-foreground hover:bg-muted">
-                      <MoreHorizontal className="h-4 w-4" />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="rounded-xl">
-                      <DropdownMenuItem
-                        className="cursor-pointer rounded-lg"
-                        onClick={() => handleOpenEvent(evt.slug)}
-                      >
-                        Open dashboard
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        className="cursor-pointer rounded-lg"
-                        onClick={() => router.push(`/events/${evt.slug}/settings`)}
-                      >
-                        Event settings
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        className="cursor-pointer rounded-lg text-destructive"
-                        onClick={() => void handleDeleteEvent(evt)}
-                      >
-                        Delete event
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
-
-                <div className="mb-4 space-y-2 text-sm text-muted-foreground">
-                  <div className="flex items-center gap-2">
-                    <Camera className="h-4 w-4 text-primary" />
-                    {evt.mediaCount ?? 0} uploads
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Calendar className="h-4 w-4 text-primary" />
-                    Created on {formatEventDate(evt.createdAt)}
-                  </div>
-                </div>
-
-                <div className="mt-auto border-t pt-4">
-                  <button
-                    type="button"
-                    className="text-sm font-medium text-primary hover:underline"
-                    onClick={() => handleOpenEvent(evt.slug)}
-                  >
-                    View Event →
-                  </button>
-                </div>
-              </div>
-            );
-          })}
+          {events.map((evt) => (
+            <EventCard
+              key={evt.id}
+              event={evt}
+              isCurrent={currentSlug === evt.slug}
+              onOpen={() => handleOpenEvent(evt.slug)}
+              onSettings={() => router.push(`/events/${evt.slug}/settings`)}
+              onDelete={() => void handleDeleteEvent(evt)}
+            />
+          ))}
+          <button
+            type="button"
+            onClick={() => setNewEventOpen(true)}
+            className="flex min-h-48 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border text-sm font-medium text-muted-foreground transition-colors hover:border-primary hover:text-foreground"
+          >
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-muted">
+              <Plus className="h-5 w-5" />
+            </span>
+            New event
+          </button>
         </div>
       )}
 
       <NewEventDialog open={newEventOpen} onOpenChange={setNewEventOpen} />
+    </div>
+  );
+}
+
+const PHASE_BADGE: Record<EventSchedulePhase, { label: string; className: string }> = {
+  ongoing: { label: "Live today", className: "bg-brand-lime text-brand-black-2" },
+  upcoming: { label: "Upcoming", className: "bg-white/90 text-brand-black-2" },
+  past: { label: "Past", className: "bg-black/55 text-white" },
+  undated: { label: "No date", className: "bg-black/55 text-white" },
+};
+
+function EventCard({
+  event,
+  isCurrent,
+  onOpen,
+  onSettings,
+  onDelete,
+}: {
+  event: Event;
+  isCurrent: boolean;
+  onOpen: () => void;
+  onSettings: () => void;
+  onDelete: () => void;
+}) {
+  const phase = PHASE_BADGE[getEventSchedulePhase(event.eventDate)];
+  const uploads = event.mediaCount ?? 0;
+
+  return (
+    <div
+      className={cn(
+        "group relative overflow-hidden rounded-2xl border bg-card shadow-[0_4px_24px_-8px_rgba(16,16,16,0.10)] transition-shadow hover:shadow-[0_10px_32px_-10px_rgba(16,16,16,0.22)] dark:shadow-none",
+        isCurrent ? "border-primary ring-1 ring-primary" : "border-border"
+      )}
+    >
+      <button
+        type="button"
+        onClick={onOpen}
+        className="block w-full text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        aria-label={`Open ${event.name}`}
+      >
+        <div className="relative aspect-[16/9] overflow-hidden bg-brand-purple">
+          {event.coverImageUrl ? (
+            // Signed storage URL; next/image would need every storage host configured.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={event.coverImageUrl}
+              alt=""
+              loading="lazy"
+              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+            />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-brand-purple to-[var(--brand-purple-strong)]">
+              <span className="font-heading text-5xl font-bold text-white/90">
+                {event.name.trim().charAt(0).toUpperCase() || "E"}
+              </span>
+            </div>
+          )}
+          <div className="absolute left-3 top-3 flex gap-1.5">
+            <span className={cn("rounded-full px-2.5 py-1 text-[11px] font-semibold backdrop-blur", phase.className)}>
+              {phase.label}
+            </span>
+            {isCurrent && (
+              <span className="rounded-full bg-brand-purple px-2.5 py-1 text-[11px] font-semibold text-white">
+                Current
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="space-y-2 p-4">
+          <h3 className="truncate font-heading text-lg leading-tight">{event.name}</h3>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+            <span className="flex items-center gap-1.5">
+              <Calendar className="h-4 w-4" />
+              {event.eventDate ? formatEventDate(event.eventDate) : "No date set"}
+            </span>
+            <span className="flex items-center gap-1.5">
+              <Camera className="h-4 w-4" />
+              {uploads === 1 ? "1 upload" : `${uploads} uploads`}
+            </span>
+          </div>
+          <div className="flex items-center justify-between pt-1">
+            <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium capitalize text-muted-foreground">
+              {event.plan} plan
+            </span>
+            <span className="flex items-center gap-1 text-sm font-semibold text-foreground">
+              Open
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+            </span>
+          </div>
+        </div>
+      </button>
+
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          className="absolute right-3 top-3 rounded-full bg-black/45 p-1.5 text-white backdrop-blur transition-colors hover:bg-black/65"
+          aria-label={`More actions for ${event.name}`}
+        >
+          <MoreHorizontal className="h-4 w-4" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="rounded-xl">
+          <DropdownMenuItem className="cursor-pointer rounded-lg" onClick={onOpen}>
+            Open dashboard
+          </DropdownMenuItem>
+          <DropdownMenuItem className="cursor-pointer rounded-lg" onClick={onSettings}>
+            Event settings
+          </DropdownMenuItem>
+          <DropdownMenuItem className="cursor-pointer rounded-lg text-destructive" onClick={onDelete}>
+            Delete event
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   );
 }

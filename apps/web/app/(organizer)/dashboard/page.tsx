@@ -284,7 +284,7 @@ export default function DashboardPage() {
                     <Bar
                       dataKey="media"
                       name="Media"
-                      fill="#6366f1"
+                      fill="var(--brand-purple)"
                       radius={[5, 5, 0, 0]}
                     />
                   </BarChart>
@@ -447,7 +447,7 @@ export default function DashboardPage() {
                     type="monotone"
                     dataKey="uploads"
                     name="Uploads"
-                    stroke="#8b5cf6"
+                    stroke="var(--brand-purple)"
                     strokeWidth={3}
                     dot={{ r: 3 }}
                     activeDot={{ r: 5 }}

@@ -89,8 +89,8 @@ function NavLink({
       data-active={active ? "true" : "false"}
       className={
         compact
-          ? "flex min-w-0 flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[10px] text-sidebar-foreground/70 transition-all duration-200 hover:bg-sidebar-accent hover:text-sidebar-foreground data-[active=true]:bg-primary/15 data-[active=true]:font-medium data-[active=true]:text-primary"
-          : "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-sidebar-foreground/70 transition-all duration-200 hover:bg-sidebar-accent hover:text-sidebar-foreground data-[active=true]:border-l-2 data-[active=true]:border-primary data-[active=true]:bg-primary/15 data-[active=true]:font-medium data-[active=true]:text-primary"
+          ? "flex min-w-0 flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[10px] text-sidebar-foreground/70 transition-all duration-200 hover:bg-sidebar-accent hover:text-sidebar-foreground data-[active=true]:bg-primary/15 data-[active=true]:font-medium data-[active=true]:text-primary dark:data-[active=true]:bg-sidebar-accent"
+          : "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-sidebar-foreground/70 transition-all duration-200 hover:bg-sidebar-accent hover:text-sidebar-foreground data-[active=true]:border-l-2 data-[active=true]:border-primary data-[active=true]:bg-primary/15 data-[active=true]:font-medium data-[active=true]:text-primary dark:data-[active=true]:bg-sidebar-accent"
       }
     >
       <Icon className={compact ? "h-5 w-5" : "h-4 w-4 shrink-0"} />
@@ -279,7 +279,7 @@ export function Sidebar() {
   return (
     <>
       <aside className="fixed left-4 top-4 z-30 hidden h-[calc(100dvh-2rem)] w-[17rem] md:flex xl:left-5 xl:top-5 xl:h-[calc(100dvh-2.5rem)] xl:w-72">
-        <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-sidebar-border bg-sidebar p-3 text-sidebar-foreground shadow-[0_8px_30px_-12px_rgba(15,23,42,0.2)] lg:rounded-3xl dark:shadow-[0_8px_30px_-12px_rgba(0,0,0,0.35)]">
+        <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-sidebar-border bg-sidebar p-3 text-sidebar-foreground shadow-[0_8px_30px_-12px_rgba(16,16,16,0.12)] lg:rounded-3xl dark:shadow-[0_8px_30px_-12px_rgba(0,0,0,0.35)]">
           {sidebarInner}
         </div>
       </aside>
@@ -287,7 +287,7 @@ export function Sidebar() {
       <nav className="fixed inset-x-0 bottom-0 z-40 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden">
         <div
           className={cn(
-            "mx-auto grid max-w-md gap-0.5 rounded-2xl border border-sidebar-border bg-sidebar/95 p-1 text-sidebar-foreground shadow-[0_10px_40px_-12px_rgba(15,23,42,0.25)] backdrop-blur-md",
+            "mx-auto grid max-w-md gap-0.5 rounded-2xl border border-sidebar-border bg-sidebar/95 p-1 text-sidebar-foreground shadow-[0_10px_40px_-12px_rgba(16,16,16,0.18)] backdrop-blur-md",
             mobileNav.length > 3 ? "grid-cols-4" : "grid-cols-3"
           )}
         >

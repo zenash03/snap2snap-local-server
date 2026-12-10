@@ -252,7 +252,7 @@
 }
 
 .organizer-shell [data-slot="card"] {
-  @apply rounded-2xl border-0 shadow-[0_4px_24px_-8px_rgba(15,23,42,0.12)] ring-1 ring-border/70;
+  @apply rounded-2xl border-0 shadow-[0_4px_24px_-8px_rgba(16,16,16,0.10)] ring-1 ring-border/70;
 }
 
 .dark .organizer-shell [data-slot="card"] {
@@ -476,7 +476,9 @@
 /* Marketing pages that follow the light/dark toggle (use cases, business, QR,
    switch, help, legal). Light = the landing page's white sections; dark = the
    same near-black purple as the landing page. Same purple/lime rules as above. */
-.marketing-shell {
+.marketing-shell,
+.organizer-shell,
+.organizer-theme {
   --background: #FFFFFF;
   --foreground: #101010;
   --card: var(--brand-paper);
@@ -495,11 +497,21 @@
   --border: color-mix(in oklch, #101010 12%, transparent);
   --input: color-mix(in oklch, #101010 28%, transparent);
   --ring: var(--brand-purple);
+  --sidebar: #FFFFFF;
+  --sidebar-foreground: #101010;
+  --sidebar-primary: var(--brand-purple);
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #EFEBFF;
+  --sidebar-accent-foreground: #101010;
+  --sidebar-border: color-mix(in oklch, #101010 12%, transparent);
+  --sidebar-ring: var(--brand-purple);
   background-color: var(--background);
   color: var(--foreground);
 }
 
-.dark .marketing-shell {
+.dark .marketing-shell,
+.dark .organizer-shell,
+.dark.organizer-theme {
   --background: var(--brand-ink);
   --foreground: #FFFFFF;
   --card: var(--brand-ink-raised);
@@ -518,6 +530,32 @@
   --border: color-mix(in oklch, #FFFFFF 10%, transparent);
   --input: color-mix(in oklch, #FFFFFF 22%, transparent);
   --ring: var(--brand-lime);
+  --sidebar: var(--brand-ink);
+  --sidebar-foreground: #FFFFFF;
+  --sidebar-primary: var(--brand-lime);
+  --sidebar-primary-foreground: var(--brand-black-2);
+  --sidebar-accent: var(--brand-ink-soft);
+  --sidebar-accent-foreground: #FFFFFF;
+  --sidebar-border: color-mix(in oklch, #FFFFFF 10%, transparent);
+  --sidebar-ring: var(--brand-lime);
+}
+
+/* Organizer area: the marketing palette above, plus a backdrop behind the
+   floating sidebar and content panel. .organizer-theme goes on <html> while the
+   organizer layout is mounted, so dialogs and menus (portaled to <body>) match. */
+.organizer-shell {
+  --organizer-backdrop: var(--brand-paper);
+  accent-color: var(--primary);
+  background:
+    radial-gradient(ellipse at top, color-mix(in oklch, var(--brand-purple) 12%, transparent) 0%, transparent 55%),
+    var(--organizer-backdrop);
+}
+
+.dark .organizer-shell {
+  --organizer-backdrop: #07060C;
+  background:
+    radial-gradient(ellipse at top, color-mix(in oklch, var(--brand-purple) 22%, transparent) 0%, transparent 55%),
+    var(--organizer-backdrop);
 }
 
 /* One heading weight across marketing pages. In the base layer (one class of
@@ -525,12 +563,14 @@
    still wins. */
 @layer base {
   .landing-shell :where(h1, h2),
-  .marketing-shell :where(h1, h2) {
+  .marketing-shell :where(h1, h2),
+  .organizer-shell :where(h1, h2) {
     font-weight: 700;
   }
 
   .landing-shell :where(h3),
-  .marketing-shell :where(h3) {
+  .marketing-shell :where(h3),
+  .organizer-shell :where(h3) {
     font-weight: 600;
   }
 }

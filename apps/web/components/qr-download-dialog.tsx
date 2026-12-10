@@ -266,7 +266,7 @@ export function QrDownloadDialog({
                   className={cn(
                     "cursor-pointer rounded-3xl border p-3 transition duration-300 hover:-translate-y-0.5 hover:shadow-md",
                     isActive
-                      ? "border-primary bg-primary/5 shadow-lg"
+                      ? "border-primary bg-primary/5 shadow-lg dark:bg-accent"
                       : "border-border bg-background"
                   )}
                 >
