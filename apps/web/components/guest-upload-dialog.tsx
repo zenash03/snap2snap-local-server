@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
+  CameraIcon,
   CheckCircleIcon,
   ImagesIcon,
   VideoCameraIcon,
@@ -51,6 +52,8 @@ type GuestUploadDialogProps = {
   framePreviewUrl?: string | null;
   /** Called after at least one file finished uploading. */
   onUploaded: () => void;
+  /** Opens the full-screen camera instead of an inline viewfinder. */
+  onOpenCamera?: () => void;
 };
 
 let seq = 0;
@@ -70,6 +73,7 @@ export function GuestUploadDialog({
   light,
   framePreviewUrl = null,
   onUploaded,
+  onOpenCamera,
 }: GuestUploadDialogProps) {
   const t = guestTheme(light);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -299,13 +303,28 @@ export function GuestUploadDialog({
               )}
 
               <div className="space-y-2.5">
-                <GuestCameraCapture
-                  active={open}
-                  light={light}
-                  framePreviewUrl={framePreviewUrl}
-                  disabled={uploading || queueFull}
-                  onCapture={(file) => void addFiles([file])}
-                />
+                {onOpenCamera ? (
+                  <Button
+                    type="button"
+                    className={cn("h-12 w-full rounded-2xl text-sm font-semibold sm:h-14 sm:text-base", t.cta)}
+                    disabled={uploading}
+                    onClick={() => {
+                      onOpenChange(false);
+                      onOpenCamera();
+                    }}
+                  >
+                    <CameraIcon weight="bold" className="size-4 sm:size-5" />
+                    Take a photo
+                  </Button>
+                ) : (
+                  <GuestCameraCapture
+                    active={open}
+                    light={light}
+                    framePreviewUrl={framePreviewUrl}
+                    disabled={uploading || queueFull}
+                    onCapture={(file) => void addFiles([file])}
+                  />
+                )}
 
                 <Button
                   type="button"

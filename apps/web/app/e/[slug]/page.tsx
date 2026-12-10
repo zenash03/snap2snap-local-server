@@ -32,6 +32,8 @@ import {
   HeartIcon,
   ImageIcon,
   LockKeyIcon,
+  CameraIcon,
+  ImagesIcon,
   PlusIcon,
   ShareNetworkIcon,
   SquaresFourIcon,
@@ -43,6 +45,7 @@ import { getGuestSession, saveGuestSession } from "@/lib/guest-session";
 import { ShareSheet } from "@/components/share-sheet";
 import { GuestRecoveryDialog } from "@/components/guest-recovery-dialog";
 import { GuestCollageStudio } from "@/components/guest-collage-studio";
+import { GuestQuickCamera } from "@/components/guest-quick-camera";
 import { eventAnnouncement, eventPageUrl, mediaPageUrl, INSTAGRAM_SHARE_NOTE } from "@/lib/share-links";
 import { useBaseWebUrl } from "@/lib/use-base-web-url";
 import {
@@ -326,6 +329,8 @@ export default function GuestEventPage() {
   const [uploadPanelOpen, setUploadPanelOpen] = useState(false);
   const [collageOpen, setCollageOpen] = useState(false);
   const [collageStartId, setCollageStartId] = useState<string | null>(null);
+  const [collageFiles, setCollageFiles] = useState<File[] | null>(null);
+  const [cameraMode, setCameraMode] = useState<"photo" | "collage" | null>(null);
 
   // Gallery protection
   const [galleryUnlocked, setGalleryUnlocked] = useState(false);
@@ -671,6 +676,7 @@ export default function GuestEventPage() {
       : [];
   const openCollage = (startWithId: string | null = null) => {
     setCollageStartId(startWithId);
+    setCollageFiles(null);
     setCollageOpen(true);
   };
   const galleryFilters = GALLERY_FILTERS.filter(
@@ -862,6 +868,17 @@ export default function GuestEventPage() {
           >
             <PlusIcon weight="bold" className="size-5" />
             Add photos
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            className={cn("hidden h-14 flex-1 rounded-2xl border text-base font-bold sm:inline-flex", t.tileBtn)}
+            onClick={() => setCameraMode("photo")}
+            disabled={!event.uploadsEnabled}
+          >
+            <CameraIcon weight="bold" className="size-5" />
+            Take photo
           </Button>
 
           <Button
@@ -1067,25 +1084,36 @@ export default function GuestEventPage() {
           "border-t border-border bg-background/95"
         )}
       >
-        <div className="flex gap-2">
-          <Button
+        <div className="flex items-end justify-between gap-3">
+          <button
             type="button"
-            className={cn("h-12 flex-1 rounded-2xl text-sm font-bold", t.cta)}
+            className={cn("flex h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] font-bold disabled:opacity-40", t.muted)}
             onClick={() => setUploadPanelOpen(true)}
             disabled={!event.uploadsEnabled}
           >
-            <PlusIcon weight="bold" className="size-4" />
-            Add photos
-          </Button>
-          <Button
+            <ImagesIcon weight="bold" className="size-5" />
+            Upload
+          </button>
+          <button
             type="button"
-            variant="outline"
-            className={cn("h-12 flex-1 rounded-2xl border text-sm font-bold", t.tileBtn)}
-            onClick={() => openCollage()}
+            aria-label="Take a photo"
+            className={cn(
+              "-mt-6 flex size-[4.5rem] shrink-0 items-center justify-center rounded-full shadow-lg ring-4 ring-background transition-transform active:scale-95 disabled:opacity-40",
+              t.cta
+            )}
+            onClick={() => setCameraMode("photo")}
+            disabled={!event.uploadsEnabled}
           >
-            <SquaresFourIcon weight="bold" className="size-4" />
+            <CameraIcon weight="fill" className="size-8" />
+          </button>
+          <button
+            type="button"
+            className={cn("flex h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] font-bold", t.muted)}
+            onClick={() => setCameraMode("collage")}
+          >
+            <SquaresFourIcon weight="bold" className="size-5" />
             Collage
-          </Button>
+          </button>
         </div>
       </div>
 
@@ -1114,11 +1142,44 @@ export default function GuestEventPage() {
           setMyUploadsRefreshKey((key) => key + 1);
           loadMedia(true);
         }}
+        onOpenCamera={() => setCameraMode("photo")}
       />
+
+      {cameraMode && (
+        <GuestQuickCamera
+          key={cameraMode}
+          initialMode={cameraMode}
+          uploadsEnabled={event.uploadsEnabled}
+          onClose={() => setCameraMode(null)}
+          slug={slug}
+          guestId={guestId}
+          guestName={guestName}
+          requireMediaApproval={Boolean(event.requireMediaApproval)}
+          framePreviewUrl={
+            framesEnabled
+              ? `${API_URL}/e/${slug}/frame-preview?name=${encodeURIComponent(guestName || "Guest")}`
+              : null
+          }
+          onUploaded={() => {
+            setMyUploadsRefreshKey((key) => key + 1);
+            loadMedia(true);
+          }}
+          onCollage={(files) => {
+            setCameraMode(null);
+            setCollageStartId(null);
+            setCollageFiles(files);
+            setCollageOpen(true);
+          }}
+        />
+      )}
 
       <GuestCollageStudio
         open={collageOpen}
-        onOpenChange={setCollageOpen}
+        onOpenChange={(next) => {
+          setCollageOpen(next);
+          if (!next) setCollageFiles(null);
+        }}
+        initialFiles={collageFiles}
         slug={slug}
         eventName={event.name}
         eventSubtitle={

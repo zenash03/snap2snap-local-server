@@ -1180,3 +1180,22 @@ html[data-guest-shutter="white"] .guest-shutter-dot {
   background-color: #fff;
   box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--foreground) 20%, transparent);
 }
+
+/* Guest camera: shots and toasts pop in. */
+@keyframes guest-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.9);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .guest-toast-in {
+    animation: guest-toast-in 0.35s cubic-bezier(0.22, 0.9, 0.3, 1) both;
+  }
+}
