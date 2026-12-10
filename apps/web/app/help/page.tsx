@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function HelpCenterPage() {
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="marketing-shell min-h-screen bg-background text-foreground">
       <HelpHero variant="home" heading="Guides, tutorials and answers" />
 
       <main className="mx-auto max-w-3xl px-4 py-14 sm:px-6 lg:px-8">

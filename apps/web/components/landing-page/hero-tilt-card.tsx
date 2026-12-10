@@ -116,7 +116,7 @@ export function HeroTiltCard() {
         {/* Decorative blobs — pushed back / forward in 3D for parallax */}
         <div
           aria-hidden="true"
-          className="absolute -right-5 -top-5 size-24 rounded-full bg-[#642AEE]/45 sm:-right-7 sm:-top-7 sm:size-36"
+          className="absolute -right-5 -top-5 size-24 rounded-full bg-brand-purple/45 sm:-right-7 sm:-top-7 sm:size-36"
           style={{ transform: "translateZ(-50px)" }}
         />
         <div
@@ -137,7 +137,7 @@ export function HeroTiltCard() {
           />
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-t from-[#101010]/75 via-transparent to-[#101010]/15"
+            className="absolute inset-0 bg-gradient-to-t from-brand-black-2/75 via-transparent to-brand-black-2/15"
           />
           {/* Cursor glare */}
           <div

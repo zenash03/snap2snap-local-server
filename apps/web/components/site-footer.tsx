@@ -65,7 +65,7 @@ export function SiteFooter() {
         <div className="relative overflow-hidden rounded-[2rem] border border-border bg-card px-6 py-10 sm:px-10 sm:py-12">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -right-10 -top-12 size-40 rounded-full bg-primary/25 blur-2xl sm:size-56 dark:bg-[#642AEE]/45"
+            className="pointer-events-none absolute -right-10 -top-12 size-40 rounded-full bg-primary/25 blur-2xl sm:size-56 dark:bg-brand-purple/45"
           />
           <div
             aria-hidden="true"

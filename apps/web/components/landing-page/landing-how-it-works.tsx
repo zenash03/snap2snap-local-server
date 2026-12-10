@@ -512,7 +512,7 @@ function UploadScreen() {
                   <span className="text-[#241a3a]/60">{t.name}</span>
                 </div>
                 <div className="h-1 overflow-hidden rounded-full bg-[#241a3a]/10">
-                  <div className={cn("h-full rounded-full bg-[#642AEE]", t.bar)} />
+                  <div className={cn("h-full rounded-full bg-brand-purple", t.bar)} />
                 </div>
               </div>
             </div>
@@ -521,7 +521,7 @@ function UploadScreen() {
         <div className="mt-3 rounded-lg border border-[#241a3a]/15 bg-white px-2.5 py-2 text-[10px] text-[#241a3a]/50">
           Add caption (optional)
         </div>
-        <div className="mt-auto us-btn rounded-full bg-[#642AEE] py-2.5 text-center text-[11px] font-semibold text-white">
+        <div className="mt-auto us-btn rounded-full bg-brand-purple py-2.5 text-center text-[11px] font-semibold text-white">
           Upload
         </div>
       </div>
@@ -547,7 +547,7 @@ function UploadScreen() {
           ))}
         </div>
         <div className="mt-auto flex items-center gap-2 rounded-xl border border-[#241a3a]/10 bg-white p-3 text-[10px] text-[#241a3a]/70">
-          <Check aria-hidden="true" className="size-3.5 shrink-0 text-[#642AEE]" />
+          <Check aria-hidden="true" className="size-3.5 shrink-0 text-brand-purple" />
           Photos appear after the organizer approves them.
         </div>
       </div>
@@ -740,7 +740,7 @@ export function LandingHowItWorks() {
                   )}
                 >
                   <div className="flex items-baseline gap-3">
-                    <span aria-hidden="true" className="font-serif text-4xl italic leading-none text-white/50">
+                    <span aria-hidden="true" className="font-heading text-4xl italic leading-none text-white/50">
                       {index + 1}
                     </span>
                     <h3 className="text-xl font-semibold tracking-[-0.03em] lg:text-3xl">{step.title}</h3>
