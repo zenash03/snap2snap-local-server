@@ -138,7 +138,7 @@ export function NewEventDialog({ open, onOpenChange }: NewEventDialogProps) {
                   className={cn(
                     "rounded-xl border px-2 py-2 text-xs font-medium transition-colors",
                     category === cat.value
-                      ? "border-primary bg-primary/5 text-primary"
+                      ? "border-primary bg-primary/5 text-primary dark:bg-accent"
                       : "hover:border-primary/40"
                   )}
                 >
@@ -161,7 +161,7 @@ export function NewEventDialog({ open, onOpenChange }: NewEventDialogProps) {
                       className={cn(
                         "rounded-xl border px-2 py-2 text-left transition-colors",
                         plan === details.id
-                          ? "border-primary bg-primary/5 text-primary"
+                          ? "border-primary bg-primary/5 text-primary dark:bg-accent"
                           : "hover:border-primary/40"
                       )}
                     >

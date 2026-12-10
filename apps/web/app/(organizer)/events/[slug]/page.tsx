@@ -272,7 +272,7 @@ export default function EventDashboardPage() {
       </Card>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card className="overflow-hidden rounded-2xl border-border/70 bg-gradient-to-br from-primary/5 via-background to-background">
+        <Card className="overflow-hidden rounded-2xl border-border/70 bg-gradient-to-br from-brand-purple/5 dark:from-brand-purple/15 via-background to-background">
           <CardHeader className="border-b border-border/50 pb-4">
             <CardTitle className="text-lg">Your Digital Album</CardTitle>
           </CardHeader>
@@ -404,7 +404,7 @@ export default function EventDashboardPage() {
                   className={cn(
                     "rounded-full border px-3 py-1.5 text-xs font-semibold transition",
                     event.photoWallCoverBackground
-                      ? "border-primary bg-primary/10 text-foreground"
+                      ? "border-primary bg-primary/10 text-foreground dark:bg-accent"
                       : "border-border bg-background text-muted-foreground hover:text-foreground",
                     !event.coverImageUrl && "cursor-not-allowed opacity-50"
                   )}
@@ -418,7 +418,7 @@ export default function EventDashboardPage() {
                   className={cn(
                     "rounded-full border px-3 py-1.5 text-xs font-semibold transition",
                     !event.photoWallCoverBackground
-                      ? "border-primary bg-primary/10 text-foreground"
+                      ? "border-primary bg-primary/10 text-foreground dark:bg-accent"
                       : "border-border bg-background text-muted-foreground hover:text-foreground"
                   )}
                 >
