@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Quote, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -12,6 +12,8 @@ export type Testimonial = {
   /** kept for compatibility with older data; not shown in the stack */
   photoLabel?: string;
   photoSrc?: string;
+  /** Featured card only: a phrase from the quote to mark in lime. */
+  highlight?: string;
 };
 
 /* ─── Config ─────────────────────────────────────────────────────────────── */
@@ -88,46 +90,214 @@ function Avatar({
 
 /* ─── 1 review: big featured card ────────────────────────────────────────── */
 
+/** Whether the element has scrolled into view, and whether it is waiting to animate in. */
+function useInView<T extends Element>() {
+  const ref = useRef<T>(null);
+  const [inView, setInView] = useState(false);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // Content is only hidden (waiting to animate in) once this has run.
+    node.classList.add("is-armed");
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setInView(true);
+          io.disconnect();
+        }
+      },
+      { threshold: 0.35 }
+    );
+    io.observe(node);
+    return () => io.disconnect();
+  }, []);
+  return [ref, inView] as const;
+}
+
+const FEATURED_CSS = `
+  .ft-border { background: conic-gradient(from var(--ft-angle, 0deg), #642AEE, #C2F22C, #FF3EB5, #642AEE); }
+  @property --ft-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+  @keyframes ft-spin { to { --ft-angle: 360deg; } }
+  @keyframes ft-star { 0% { opacity: 0; transform: scale(.2) rotate(-90deg); } 70% { opacity: 1; transform: scale(1.35) rotate(10deg); } 100% { opacity: 1; transform: none; } }
+  @keyframes ft-word { from { opacity: 0; transform: translateY(.5em); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+  @keyframes ft-mark { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  @keyframes ft-pop  { 0% { opacity: 0; transform: translateY(14px) scale(.85); } 100% { opacity: 1; transform: none; } }
+  @keyframes ft-sway { 0%,100% { rotate: var(--r); } 50% { rotate: calc(var(--r) + 3deg); } }
+  @keyframes ft-rise { 0% { opacity: 0; transform: translateY(0) scale(.5); } 15% { opacity: 1; transform: translateY(-12px) scale(1.1); } 100% { opacity: 0; transform: translateY(-150px) translateX(var(--dx)) scale(.9) rotate(var(--rot)); } }
+  @keyframes ft-quote { 0%,100% { transform: rotate(180deg) translateY(0); } 50% { transform: rotate(180deg) translateY(8px); } }
+
+  .ft-anim.is-armed:not(.is-in) :is(.ft-word, .ft-star, .ft-pop, .ft-mark) { opacity: 0; }
+  .ft-anim.is-in .ft-star { animation: ft-star .6s cubic-bezier(.22,.9,.3,1) both; }
+  .ft-anim.is-in .ft-word { animation: ft-word .6s cubic-bezier(.22,.9,.3,1) both; }
+  .ft-mark { transform-origin: left; }
+  .ft-anim.is-in .ft-mark { animation: ft-mark .7s cubic-bezier(.65,0,.35,1) both; }
+  .ft-anim.is-in .ft-pop  { animation: ft-pop .7s cubic-bezier(.22,.9,.3,1) both; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .ft-border { animation: ft-spin 8s linear infinite; }
+    .ft-sway { animation: ft-sway 6s ease-in-out infinite; }
+    .ft-rise { animation: ft-rise 4.5s ease-out infinite; }
+    .ft-quote { animation: ft-quote 5s ease-in-out infinite; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ft-rise { display: none; }
+  }
+`;
+
+const FEATURED_PHOTOS = [
+  { src: "/images/hero-moments/dance.webp", r: "-8deg", x: "0%", y: "10%", z: 1 },
+  { src: "/images/hero-moments/laugh.webp", r: "6deg", x: "34%", y: "0%", z: 2 },
+  { src: "/images/hero-moments/cake.webp", r: "-3deg", x: "16%", y: "38%", z: 3 },
+];
+
+const REACTIONS = [
+  { e: "❤️", left: "18%", delay: "0s", dx: "-20px", rot: "-20deg" },
+  { e: "😍", left: "46%", delay: "1.1s", dx: "16px", rot: "15deg" },
+  { e: "🥂", left: "70%", delay: "2.2s", dx: "-10px", rot: "-10deg" },
+  { e: "🎉", left: "32%", delay: "3.3s", dx: "22px", rot: "25deg" },
+];
+
+/** Splits the quote into words, wrapping the highlighted phrase in a lime marker. */
+function QuoteWords({ quote, highlight, start }: { quote: string; highlight?: string; start: number }) {
+  const at = highlight ? quote.indexOf(highlight) : -1;
+  const parts =
+    at >= 0
+      ? [
+          { text: quote.slice(0, at), mark: false },
+          { text: highlight as string, mark: true },
+          { text: quote.slice(at + (highlight as string).length), mark: false },
+        ]
+      : [{ text: quote, mark: false }];
+
+  let index = 0;
+  return (
+    <>
+      {parts.map((part, p) => {
+        const words = part.text.split(/(\s+)/).filter((w) => w.length > 0);
+        const nodes = words.map((word, w) => {
+          if (/^\s+$/.test(word)) return word;
+          const delay = start + index++ * 45;
+          return (
+            <span key={`${p}-${w}`} className="ft-word inline-block" style={{ animationDelay: `${delay}ms` }}>
+              {word}
+            </span>
+          );
+        });
+        if (!part.mark) return <span key={p}>{nodes}</span>;
+        return (
+          <span key={p} className="relative inline whitespace-nowrap">
+            <span
+              aria-hidden="true"
+              className="ft-mark absolute -inset-x-1 bottom-[0.06em] top-[0.55em] -z-0 rounded-md bg-[#C2F22C]/90"
+              style={{ animationDelay: `${start + index * 45 + 150}ms` }}
+            />
+            <span className="relative text-[#101010]">{nodes}</span>
+          </span>
+        );
+      })}
+    </>
+  );
+}
+
 function FeaturedTestimonial({ testimonial }: { testimonial: Testimonial }) {
   const tone = TONES[0];
+  const [ref, inView] = useInView<HTMLElement>();
 
   return (
     <figure
-      className="relative mx-auto max-w-4xl overflow-hidden rounded-[2rem] p-8 md:rounded-[2.5rem] md:p-14"
-      style={{ backgroundColor: tone.bg, color: tone.fg }}
+      ref={ref}
+      className={cn("ft-anim relative mx-auto max-w-5xl", inView && "is-in")}
     >
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-[#FF3EB5]/40 blur-3xl"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -bottom-28 -left-20 size-72 rounded-full bg-brand-lime/20 blur-3xl"
-      />
-      <Quote
-        aria-hidden="true"
-        className="pointer-events-none absolute right-6 top-6 size-20 rotate-180 text-white/10 md:right-10 md:top-10 md:size-32"
-        strokeWidth={1.5}
-      />
+      <style>{FEATURED_CSS}</style>
 
-      <div className="relative">
-        <Stars className="size-5 md:size-6" color={tone.star} />
-        <blockquote className="mt-6 text-balance text-2xl font-bold leading-[1.2] tracking-tight md:mt-8 md:text-[2.5rem]">
-          &ldquo;{testimonial.quote}&rdquo;
-        </blockquote>
-        <figcaption className="mt-8 flex items-center gap-4 md:mt-10">
-          <Avatar
-            name={testimonial.name}
-            className="size-12 text-base md:size-14 md:text-lg"
-            style={{ backgroundColor: tone.avatarBg, color: tone.avatarFg }}
+      {/* glowing animated border */}
+      <div aria-hidden="true" className="ft-border absolute -inset-[2px] rounded-[2.1rem] opacity-90 md:rounded-[2.6rem]" />
+      <div aria-hidden="true" className="ft-border absolute -inset-2 rounded-[2.5rem] opacity-30 blur-2xl md:rounded-[3rem]" />
+
+      <div
+        className="relative grid overflow-hidden rounded-[2rem] md:grid-cols-[1.35fr_1fr] md:rounded-[2.5rem]"
+        style={{ backgroundColor: tone.bg, color: tone.fg }}
+      >
+        <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 size-80 rounded-full bg-[#FF3EB5]/40 blur-3xl" />
+        <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 -left-20 size-72 rounded-full bg-brand-lime/20 blur-3xl" />
+
+        {/* quote side */}
+        <div className="relative order-2 p-8 md:order-1 md:p-14">
+          <Quote
+            aria-hidden="true"
+            className="ft-quote pointer-events-none absolute right-6 top-6 size-16 rotate-180 text-white/10 md:hidden"
+            strokeWidth={1.5}
           />
-          <div>
-            <div className="text-base font-bold md:text-lg">{testimonial.name}</div>
-            <div className="text-sm" style={{ color: tone.muted }}>
-              {testimonial.location}
+          <div className="flex items-center gap-3">
+            <div className="flex gap-1" style={{ color: tone.star }} role="img" aria-label="5 out of 5 stars">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <Star
+                  key={i}
+                  className="ft-star size-5 fill-current md:size-6"
+                  style={{ animationDelay: `${i * 110}ms` }}
+                />
+              ))}
             </div>
           </div>
-        </figcaption>
+
+          <blockquote className="relative mt-6 text-balance text-2xl font-bold leading-[1.25] tracking-tight md:mt-8 md:text-[2.4rem]">
+            <span className="ft-word inline-block" style={{ animationDelay: "500ms" }}>&ldquo;</span>
+            <QuoteWords quote={testimonial.quote} highlight={testimonial.highlight} start={540} />
+            &rdquo;
+          </blockquote>
+
+          <figcaption className="ft-pop mt-8 flex items-center gap-4 md:mt-10" style={{ animationDelay: "1500ms" }}>
+            <span className="relative">
+              <span aria-hidden="true" className="absolute -inset-1 rounded-full border-2 border-dashed border-[#C2F22C]/70 motion-safe:animate-[spin_12s_linear_infinite]" />
+              <Avatar
+                name={testimonial.name}
+                className="relative size-12 text-base md:size-14 md:text-lg"
+                style={{ backgroundColor: tone.avatarBg, color: tone.avatarFg }}
+              />
+            </span>
+            <div>
+              <div className="text-base font-bold md:text-lg">{testimonial.name}</div>
+              <div className="text-sm" style={{ color: tone.muted }}>
+                {testimonial.location}
+              </div>
+            </div>
+          </figcaption>
+        </div>
+
+        {/* decorative event photos with floating reactions */}
+        <div aria-hidden="true" className="relative order-1 h-56 md:order-2 md:h-auto md:min-h-[24rem]">
+          <div className="absolute inset-x-[12%] bottom-[8%] top-[14%] md:inset-x-[10%] md:bottom-[16%] md:top-[16%]">
+            {FEATURED_PHOTOS.map((photo, i) => (
+              <div
+                key={photo.src}
+                className="ft-pop absolute w-[46%] md:w-[58%]"
+                style={{ left: photo.x, top: photo.y, zIndex: photo.z, animationDelay: `${200 + i * 160}ms` }}
+              >
+                <div
+                  className="ft-sway rounded-lg bg-white p-1.5 pb-6 shadow-[0_20px_40px_-16px_rgba(0,0,0,0.6)] md:p-2 md:pb-8"
+                  style={{ ["--r" as string]: photo.r, rotate: photo.r, animationDelay: `${i * -2}s` }}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={photo.src} alt="" loading="lazy" className="aspect-square w-full rounded-[3px] object-cover" />
+                </div>
+              </div>
+            ))}
+          </div>
+          {REACTIONS.map((r) => (
+            <span
+              key={r.e}
+              className="ft-rise absolute bottom-[10%] text-2xl md:text-3xl"
+              style={{ left: r.left, animationDelay: r.delay, ["--dx" as string]: r.dx, ["--rot" as string]: r.rot }}
+            >
+              {r.e}
+            </span>
+          ))}
+          <Quote
+            className="ft-quote pointer-events-none absolute right-8 top-8 hidden size-24 rotate-180 text-white/15 md:block"
+            strokeWidth={1.5}
+          />
+        </div>
       </div>
     </figure>
   );
@@ -345,6 +515,10 @@ export function TestimonialsRow({
     <div className={cn(className)}>
       <section className="landing-reveal mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8 lg:py-28">
         <div className="mx-auto max-w-2xl text-center">
+          <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-brand-purple/25 bg-brand-purple/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.12em] text-brand-purple dark:border-[var(--highlight)]/30 dark:bg-[var(--highlight)]/10 dark:text-[var(--highlight)]">
+            <Star aria-hidden="true" className="size-3.5 fill-current" />
+            From our hosts
+          </p>
           <h2 className="text-balance text-[clamp(2rem,4vw+1rem,3.75rem)] font-bold leading-[1.05] tracking-tight">
             {heading}
           </h2>

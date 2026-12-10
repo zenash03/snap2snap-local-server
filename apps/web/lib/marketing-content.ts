@@ -29,6 +29,7 @@ export const defaultTestimonials: Testimonial[] = [
   {
     quote:
       "I really like this web app. Everyone can use it so easily at my wedding. Thank you, Snap2Snap!",
+    highlight: "so easily",
     name: "Surya",
     location: "Indonesia",
   },
