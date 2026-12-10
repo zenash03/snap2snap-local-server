@@ -2,12 +2,20 @@ import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
 import { ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { DigitalAlbumVisual } from "./digital-album-visual";
+import { BentoSpotlight } from "./bento-spotlight";
+import {
+  AlbumWallVisual,
+  FeatureMiniStyles,
+  FeatureMiniVisual,
+  type FeatureVisualKind,
+} from "./feature-mini-visuals";
 
 export type AllYouNeedItem = {
   icon: LucideIcon;
   title: string;
   text: string;
+  /** Bento only: the small animation shown on the tile. */
+  visual?: FeatureVisualKind;
 };
 
 export type Occasion = {
@@ -127,11 +135,27 @@ const LAYOUT: Slot[] = [
 
 const TILE = "relative overflow-hidden rounded-[1.5rem] md:rounded-[1.75rem]";
 
+/** Lift on hover; the spotlight follows the pointer (see BentoSpotlight). */
+const HOVER =
+  "transition-[transform,box-shadow] duration-500 ease-[cubic-bezier(.22,.8,.24,1)] hover:-translate-y-1.5 hover:shadow-[0_24px_50px_-24px_rgba(0,0,0,0.65)] motion-reduce:transition-none motion-reduce:hover:translate-y-0";
+
+function Spotlight({ strength = 0.22 }: { strength?: number }) {
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 z-[1] opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+      style={{
+        background: `radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgba(255,255,255,${strength}), transparent 65%)`,
+      }}
+    />
+  );
+}
+
 function PhotoTile({ photo, span }: { photo: number; span?: string }) {
   const { src, alt } = GRID_PHOTOS[photo % GRID_PHOTOS.length];
 
   return (
-    <div className={cn(TILE, "group", span)}>
+    <div data-tile className={cn(TILE, HOVER, "group", span)}>
       <img
         src={encodeURI(src)}
         alt={alt}
@@ -141,6 +165,7 @@ function PhotoTile({ photo, span }: { photo: number; span?: string }) {
       />
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent" />
       <div className="pointer-events-none absolute inset-0 rounded-[inherit] ring-1 ring-inset ring-white/10" />
+      <Spotlight strength={0.15} />
     </div>
   );
 }
@@ -158,10 +183,12 @@ function OccasionTile({
 
   return (
     <Link
+      data-tile
       href={`/for/${occasion.slug}`}
       aria-label={`Learn more about ${occasion.navLabel}`}
       className={cn(
         TILE,
+        HOVER,
         "group block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-950",
         span,
       )}
@@ -174,8 +201,12 @@ function OccasionTile({
         className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105 motion-reduce:transition-none"
       />
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/5" />
+      <Spotlight strength={0.15} />
+      <span className="absolute left-4 top-4 z-[2] hidden rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white ring-1 ring-white/25 backdrop-blur-md md:left-6 md:top-6 md:inline-block">
+        Made for {occasion.navLabel.toLowerCase()}
+      </span>
 
-      <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4 md:p-6">
+      <div className="absolute inset-x-0 bottom-0 z-[2] flex items-end justify-between gap-3 p-4 md:p-6">
         <div className="min-w-0">
           <h3 className="text-balance text-2xl font-black leading-none tracking-[-0.04em] text-white md:text-[clamp(1.75rem,2.4vw,2.75rem)]">
             {occasion.navLabel}
@@ -209,13 +240,15 @@ function FeatureTile({
 }) {
   const { bg, fg, muted, chipBg, chipFg } = TONES[tone];
   const Icon = item.icon;
-  const isDigitalAlbum = hero && item.title === "Digital album";
+  const isDigitalAlbum = hero && (item.visual === "album" || item.title === "Digital album");
 
   return (
     <div
+      data-tile
       className={cn(
         TILE,
-        "group flex flex-col justify-between transition-shadow duration-300 hover:shadow-[0_0_0_2px_rgba(255,255,255,0.18)] motion-reduce:transition-none",
+        HOVER,
+        "group flex flex-col justify-between",
         hero ? "p-6 md:p-9" : "p-5 md:p-7",
         span,
       )}
@@ -231,15 +264,21 @@ function FeatureTile({
         }}
       />
 
-      {/* Digital album animation — fills the centre of the hero tile */}
-      {isDigitalAlbum && <DigitalAlbumVisual />}
+      <Spotlight />
+
+      {/* Hero: guest photos drifting by; other tiles: a small animation */}
+      {isDigitalAlbum ? (
+        <AlbumWallVisual />
+      ) : (
+        item.visual && <FeatureMiniVisual kind={item.visual} fg={fg} />
+      )}
 
       <div
         className={cn(
-          "relative flex items-center justify-center",
+          "relative flex items-center justify-center transition-transform duration-500 group-hover:-rotate-6 group-hover:scale-110 motion-reduce:transition-none",
           hero ? "h-14 w-14 rounded-2xl md:h-16 md:w-16" : "h-11 w-11 rounded-xl md:h-12 md:w-12 md:rounded-2xl",
-          // hide icon when the illustration is running
-          isDigitalAlbum && "opacity-0 pointer-events-none",
+          // the photo wall takes the hero tile's top
+          isDigitalAlbum && "invisible",
         )}
         style={{ backgroundColor: chipBg }}
       >
@@ -250,7 +289,7 @@ function FeatureTile({
         />
       </div>
 
-      <div className="relative">
+      <div className="relative z-[2]">
         {/* Small eyebrow label for the hero tile */}
         {isDigitalAlbum && (
           <span
@@ -298,7 +337,8 @@ function BentoGrid({
   let featureIdx = 0;
 
   return (
-    <div data-reveal-stagger className="grid auto-rows-[12.5rem] grid-flow-dense grid-cols-2 gap-3 md:auto-rows-[14rem] md:grid-cols-4 md:gap-4 lg:auto-rows-[16rem]">
+    <BentoSpotlight className="grid auto-rows-[12.5rem] grid-flow-dense grid-cols-2 gap-3 md:auto-rows-[14rem] md:grid-cols-4 md:gap-4 lg:auto-rows-[16rem]">
+      <FeatureMiniStyles />
       {LAYOUT.map((slot, i) => {
         if (slot.kind === "photo") {
           const occasion = occasions[slot.photo];
@@ -328,7 +368,7 @@ function BentoGrid({
           />
         );
       })}
-    </div>
+    </BentoSpotlight>
   );
 }
 
@@ -384,6 +424,12 @@ export function AllYouNeedGrid({
     <div className={cn(className)}>
       <section className="landing-reveal mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8 lg:py-28">
         <div className="mx-auto max-w-2xl text-center">
+          {variant === "bento" && (
+            <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-[var(--highlight)]/30 bg-[var(--highlight)]/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.12em] text-[var(--highlight)]">
+              <span className="size-1.5 rounded-full bg-[var(--highlight)]" />
+              Everything included
+            </p>
+          )}
           <h2 className="text-balance text-[clamp(2rem,4vw+1rem,3.75rem)] font-bold leading-[1.05] tracking-tight">
             {heading}
           </h2>
