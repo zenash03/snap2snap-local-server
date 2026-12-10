@@ -1,0 +1,137 @@
+# Local development: database, file storage, API and web app in Docker.
+#
+#   docker compose up            # first run takes a few minutes (installs packages)
+#   open http://localhost:3000
+#
+#   docker compose run --rm seed # optional: demo event with sample photos
+#   docker compose down          # stop (data is kept)
+#   docker compose down -v       # stop and delete the database, files and installed packages
+#
+# Your code is mounted into the containers, so edits reload automatically.
+# Optional keys (Google login, email, Whop) are read from apps/api/.env if it exists.
+
+x-app: &app
+  build:
+    context: .
+    dockerfile: docker/dev.Dockerfile
+  image: snap2snap-dev
+  working_dir: /app
+  volumes:
+    - .:/app
+    # Linux packages stay inside Docker, separate from the ones on your Mac.
+    - node_modules:/app/node_modules
+    - api_node_modules:/app/apps/api/node_modules
+    - web_node_modules:/app/apps/web/node_modules
+    - shared_node_modules:/app/packages/shared/node_modules
+    - web_next:/app/apps/web/.next
+    - pnpm_store:/pnpm-store
+  environment: &app-env
+    DATABASE_URL: postgresql://snap2snap:snap2snap@postgres:5432/event_photos
+    JWT_SECRET: local-docker-jwt-secret-change-me-0123456789
+    # Storage: the local SeaweedFS server, which speaks the same S3 API as R2.
+    R2_ACCOUNT_ID: local
+    R2_ACCESS_KEY_ID: snap2snap
+    R2_SECRET_ACCESS_KEY: snap2snap-local-secret
+    R2_BUCKET_NAME: snap2snap
+    R2_ENDPOINT: http://storage:8333
+    R2_PUBLIC_ENDPOINT: http://localhost:8333
+    CORS_ORIGIN: http://localhost:3000,http://127.0.0.1:3000
+    BASE_WEB_URL: http://localhost:3000
+    WEB_APP_URL: http://localhost:3000
+    GUEST_COOKIE_SAMESITE: lax
+    # Payments are off locally; the API only needs these to be set to start.
+    WHOP_WEBHOOK_SECRET: ${WHOP_WEBHOOK_SECRET:-local-docker-not-used}
+    WHOP_SANDBOX: "true"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: snap2snap
+      POSTGRES_PASSWORD: snap2snap
+      POSTGRES_DB: event_photos
+    ports:
+      # 5433 on your machine so it does not clash with a Postgres you already run.
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U snap2snap -d event_photos"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  storage:
+    image: chrislusf/seaweedfs:latest
+    command: >
+      server -dir=/data -ip=storage -ip.bind=0.0.0.0
+      -master.volumeSizeLimitMB=1024 -volume.max=0
+      -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json
+    ports:
+      - "8333:8333"
+    volumes:
+      - storage_data:/data
+      - ./docker/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+
+  # Installs packages, builds the shared package, creates the database tables
+  # and the storage bucket, then exits.
+  setup:
+    <<: *app
+    command: >
+      sh -c "pnpm install --frozen-lockfile
+      && pnpm --filter @app/shared build
+      && pnpm --filter @app/shared exec drizzle-kit push --force
+      && pnpm --filter @app/api storage:ensure-bucket"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      storage:
+        condition: service_started
+    restart: "no"
+
+  api:
+    <<: *app
+    command: pnpm --filter @app/api exec tsx watch src/server.ts
+    ports:
+      - "4000:4000"
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+
+  web:
+    <<: *app
+    command: pnpm --filter @app/web exec next dev -H 0.0.0.0 -p 3000
+    environment:
+      <<: *app-env
+      API_PROXY_TARGET: http://api:4000
+      NEXT_PUBLIC_API_URL: /backend
+      NEXT_PUBLIC_BASE_WEB_URL: http://localhost:3000
+      NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-}
+      # Lets the web server read photos from local storage (zip downloads, collages).
+      STORAGE_PROXY_ORIGINS: http://localhost:8333=http://storage:8333
+    ports:
+      - "3000:3000"
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+      api:
+        condition: service_started
+
+  # docker compose run --rm seed
+  seed:
+    <<: *app
+    command: pnpm --filter @app/api exec tsx src/scripts/seed-demo-event.ts
+    profiles: ["tools"]
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+
+volumes:
+  postgres_data:
+  storage_data:
+  node_modules:
+  api_node_modules:
+  web_node_modules:
+  shared_node_modules:
+  web_next:
+  pnpm_store:
