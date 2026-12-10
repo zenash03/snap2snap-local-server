@@ -9,12 +9,41 @@
  * the event is created with an empty gallery (guest uploads need R2 too).
  * Running it again deletes the previous demo event and starts fresh.
  */
+import { existsSync, readFileSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadApiEnv } from "../lib/load-api-env.js";
 
 loadApiEnv();
+
+const scriptDir = path.dirname(fileURLToPath(import.meta.url));
+const apiEnvPath = path.resolve(scriptDir, "../../.env");
+const rootEnvPath = path.resolve(scriptDir, "../../../../.env");
+
+/** Fall back to the repository's root .env for anything apps/api/.env does not set. */
+function loadEnvFile(file: string) {
+  if (!existsSync(file)) return;
+  for (const line of readFileSync(file, "utf8").split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const eq = trimmed.indexOf("=");
+    if (eq <= 0) continue;
+    const key = trimmed.slice(0, eq).trim();
+    const value = trimmed.slice(eq + 1).trim().replace(/^(['"])(.*)\1$/, "$2");
+    if (process.env[key] === undefined) process.env[key] = value;
+  }
+}
+loadEnvFile(rootEnvPath);
+
+if (!process.env.DATABASE_URL) {
+  console.error(
+    "DATABASE_URL is not set.\n" +
+      `Checked:\n  ${apiEnvPath}${existsSync(apiEnvPath) ? "" : " (missing)"}\n  ${rootEnvPath}${existsSync(rootEnvPath) ? "" : " (missing)"}\n` +
+      "Add a line like DATABASE_URL=postgresql://user:password@localhost:5432/event_photos to one of them."
+  );
+  process.exit(1);
+}
 
 const { eq } = await import("drizzle-orm");
 const { db } = await import("@app/shared/db");
@@ -38,7 +67,6 @@ const CAPTIONS = [
   null,
 ];
 
-const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const sampleDir = path.resolve(scriptDir, "../../../web/public/images");
 
 function r2Configured() {
