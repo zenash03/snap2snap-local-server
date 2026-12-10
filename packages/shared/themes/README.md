@@ -27,11 +27,22 @@ that is too hard to read (`foreground` on `background`/`surface` needs 4.5:1 con
 |-----|--------|
 | `tier` | `free` (every plan) or `paid` (Premium and Pro) |
 | `mode` | `light` or `dark` |
-| `fonts.heading`, `fonts.body` | `fredoka`, `nunito-sans`, `playfair-display`, `cormorant` (body font is not applied yet) |
-| `backdrop.type` | `none`, `glow` (up to 4 `spots`), `confetti` (up to 6 `dots`), `grid` |
+| `fonts.heading`, `fonts.body` | `fredoka`, `nunito-sans`, `playfair-display`, `cormorant`, `great-vibes`, `dm-serif`, `poppins`, `inter`, `space-grotesk`, `bebas-neue`, `pacifico`, `lora` |
+| `backdrop.type` | `none`, `glow` (up to 4 `spots`), `confetti` (up to 6 `dots`), `grid`, `dots`, `gradient` (2 `colors`, `angle`) |
+| `shape.radius` | `sharp`, `soft` (default), `round`: corners of cards, tiles, inputs and dialogs |
+| `shape.buttons` | `pill`, `rounded`, `square`; leave out to keep each button's own shape |
+| `gallery.layout` | `masonry` (default), `grid`, `polaroid` |
+| `gallery.gap` | `tight`, `normal` (default), `airy` |
+| `gallery.showNames` | `true` (default) or `false`: guest names and captions on the photos |
+| `camera.shutter` | `accent` (default) or `white` |
+| `collage.defaultFilter` | Any collage filter id, e.g. `golden`, `vivid`, `retro` (see `theme.schema.json`) |
 | `collage.frames[].style` | `band`, `elegant`, `filmstrip`, `confetti`, `neon`, `magazine`, `header` |
 | `collage.frames[]` options | `label` (name under the thumbnail), `colors` (`paper`, `ink`, `accent`, `accentInk`), `tagline` (the Cover frame's corner text) |
 | `lightVariant` | Optional palette used when the organizer set the album background to light |
+
+Fonts are loaded by `apps/web/app/fonts.ts`. To add one: add it there (with `preload: false`), add its key to
+`THEME_FONTS` in `packages/shared/src/themes.ts` and in `apps/web/lib/event-templates.ts`, then regenerate the
+schema. A web test fails if the lists drift apart.
 
 `theme.schema.json` is generated from the zod schema in `packages/shared/src/themes.ts`. After changing that
 schema, run `pnpm --filter @app/shared themes:schema`.

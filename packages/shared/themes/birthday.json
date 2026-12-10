@@ -1,7 +1,7 @@
 {
   "$schema": "./theme.schema.json",
   "id": "birthday",
-  "version": 1,
+  "version": 2,
   "name": "Confetti",
   "description": "Warm, playful colours with confetti for birthdays.",
   "tier": "paid",
@@ -11,8 +11,8 @@
   "sortOrder": 30,
   "mode": "light",
   "fonts": {
-    "heading": "fredoka",
-    "body": "nunito-sans"
+    "heading": "pacifico",
+    "body": "poppins"
   },
   "colors": {
     "background": "#FFF8EE",
@@ -41,7 +41,17 @@
       }
     ]
   },
+  "shape": {
+    "radius": "round",
+    "buttons": "pill"
+  },
+  "gallery": {
+    "layout": "polaroid",
+    "gap": "normal",
+    "showNames": true
+  },
   "collage": {
+    "defaultFilter": "warm",
     "frames": [
       {
         "style": "confetti"
@@ -50,7 +60,8 @@
         "style": "band"
       },
       {
-        "style": "magazine"
+        "style": "magazine",
+        "tagline": "Party time"
       }
     ]
   }

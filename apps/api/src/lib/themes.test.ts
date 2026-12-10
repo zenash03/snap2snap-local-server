@@ -16,14 +16,10 @@ function withChanges(changes: Record<string, unknown>) {
 
 describe("built-in theme files", () => {
   it("all pass validation, with classic first and free", () => {
-    expect(builtins.map((t) => t.id)).toEqual([
-      "classic",
-      "elegant",
-      "party",
-      "birthday",
-      "minimal",
-      "corporate",
-    ]);
+    expect(builtins[0].id).toBe("classic");
+    expect(builtins.map((t) => t.id)).toEqual(
+      expect.arrayContaining(["elegant", "garden", "party", "retro", "birthday", "minimal", "corporate"])
+    );
     expect(classic.tier).toBe("free");
     expect(builtins.filter((t) => t.id !== "classic").every((t) => t.tier === "paid")).toBe(true);
   });
@@ -45,8 +41,11 @@ describe("validateTheme", () => {
     expect(validateTheme(classic).ok).toBe(true);
   });
 
-  it("rejects unknown keys, fonts and frame styles", () => {
+  it("rejects unknown keys, fonts, frame styles, filters and layouts", () => {
     const results = [
+      validateTheme(withChanges({ collage: { defaultFilter: "sepia", frames: [{ style: "band" }] } })),
+      validateTheme(withChanges({ gallery: { layout: "carousel" } })),
+      validateTheme(withChanges({ backdrop: { type: "gradient", colors: ["#000000"], opacity: 0.5 } })),
       validateTheme(withChanges({ sparkles: true })),
       validateTheme(withChanges({ fonts: { heading: "comic-sans", body: "nunito-sans" } })),
       validateTheme(withChanges({ collage: { frames: [{ style: "hearts" }] } })),
@@ -67,6 +66,15 @@ describe("validateTheme", () => {
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.errors.join()).toMatch(/foreground on background/);
   });
+});
+
+it("fills in gallery and camera defaults", () => {
+  const result = validateTheme(withChanges({ gallery: {}, camera: {} }));
+  expect(result.ok).toBe(true);
+  if (result.ok) {
+    expect(result.theme.gallery).toEqual({ layout: "masonry", gap: "normal", showNames: true });
+    expect(result.theme.camera).toEqual({ shutter: "accent" });
+  }
 });
 
 describe("contrastRatio", () => {

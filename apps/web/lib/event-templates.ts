@@ -12,7 +12,22 @@ import type { FrameDesignId, FramePalette } from "@/lib/collage-frames";
 
 // ── Theme JSON (as served by the API) ─────────────────────────────────
 
-export type ThemeFont = "fredoka" | "nunito-sans" | "playfair-display" | "cormorant";
+/** Keys of the fonts in app/fonts.ts (THEME_FONTS in @app/shared/themes). */
+export const THEME_FONTS = [
+  "fredoka",
+  "nunito-sans",
+  "playfair-display",
+  "cormorant",
+  "great-vibes",
+  "dm-serif",
+  "poppins",
+  "inter",
+  "space-grotesk",
+  "bebas-neue",
+  "pacifico",
+  "lora",
+] as const;
+export type ThemeFont = (typeof THEME_FONTS)[number];
 
 export type TemplateColors = {
   /** Page background. */
@@ -37,7 +52,12 @@ export type ThemeBackdrop =
       spots: { color: string; opacity: number; shape?: "circle" | "ellipse"; x: number; y: number; size: number }[];
     }
   | { type: "confetti"; dots: { color: string; opacity: number }[] }
-  | { type: "grid"; color: string; opacity: number; size: number };
+  | { type: "grid"; color: string; opacity: number; size: number }
+  | { type: "gradient"; colors: string[]; angle?: number; opacity: number }
+  | { type: "dots"; color: string; opacity: number; size: number };
+
+export type GalleryLayout = "masonry" | "grid" | "polaroid";
+export type GalleryGap = "tight" | "normal" | "airy";
 
 export type ThemeFrame = {
   style: FrameDesignId;
@@ -59,20 +79,16 @@ export type ThemeDefinition = {
   colors: TemplateColors;
   backdrop: ThemeBackdrop;
   lightVariant?: { mode: "light" | "dark"; colors: TemplateColors; backdrop: ThemeBackdrop };
-  collage: { frames: ThemeFrame[] };
+  shape?: { radius?: "sharp" | "soft" | "round"; buttons?: "pill" | "rounded" | "square" };
+  gallery?: { layout?: GalleryLayout; gap?: GalleryGap; showNames?: boolean };
+  camera?: { shutter?: "accent" | "white" };
+  collage: { defaultFilter?: string; frames: ThemeFrame[] };
 };
 
 // ── What the UI uses ───────────────────────────────────────────────────
 
-/** Which of the root layout's next/font families a template uses. */
-export type TemplateFont = "heading" | "body" | "display" | "script";
-
-const FONT_VARS: Record<ThemeFont, TemplateFont> = {
-  fredoka: "heading",
-  "nunito-sans": "body",
-  "playfair-display": "display",
-  cormorant: "script",
-};
+const isThemeFont = (value: unknown): value is ThemeFont =>
+  typeof value === "string" && (THEME_FONTS as readonly string[]).includes(value);
 
 export type FrameOptions = Pick<ThemeFrame, "label" | "colors" | "tagline">;
 
@@ -82,9 +98,8 @@ export type EventTemplate = {
   description: string;
   tier: "free" | "paid";
   mode: "light" | "dark";
-  headingFont: TemplateFont;
-  /** Not applied to the page yet (every theme uses Nunito Sans); see the themes plan, phase 2. */
-  bodyFont: TemplateFont;
+  headingFont: ThemeFont;
+  bodyFont: ThemeFont;
   colors: TemplateColors;
   /** CSS background-image layered over the page background. */
   backdrop?: string;
@@ -92,7 +107,17 @@ export type EventTemplate = {
   frames: FrameDesignId[];
   /** Per-frame label, colours and tagline from the theme. */
   frameOptions: Partial<Record<FrameDesignId, FrameOptions>>;
+  /** Value for the --radius token (cards, tiles, inputs, dialogs). */
+  radius: string;
+  /** Shape of the main buttons; null keeps each button's own shape. */
+  buttons: "pill" | "rounded" | "square" | null;
+  gallery: { layout: GalleryLayout; gap: GalleryGap; showNames: boolean };
+  shutter: "accent" | "white";
+  /** Collage filter selected when the studio opens. */
+  defaultFilter: string;
 };
+
+const RADIUS = { sharp: "0.3rem", soft: "0.625rem", round: "1rem" } as const;
 
 /**
  * The default theme, bundled so the page has something to show before the
@@ -171,6 +196,12 @@ export function backdropCss(backdrop: ThemeBackdrop): string | undefined {
           return `radial-gradient(circle, ${rgba(dot.color, dot.opacity)} 0 3px, transparent 4px) ${position} / ${size}px ${size}px`;
         })
         .join(", ");
+    case "gradient": {
+      const [from, to] = backdrop.colors;
+      return `linear-gradient(${backdrop.angle ?? 180}deg, ${rgba(from, backdrop.opacity)}, ${rgba(to ?? from, backdrop.opacity)})`;
+    }
+    case "dots":
+      return `radial-gradient(circle, ${rgba(backdrop.color, backdrop.opacity)} 0 1.5px, transparent 2px) 0 0 / ${backdrop.size}px ${backdrop.size}px`;
     case "grid": {
       const line = rgba(backdrop.color, backdrop.opacity);
       const tile = `0 0 / ${backdrop.size}px ${backdrop.size}px`;
@@ -203,12 +234,21 @@ export function themeToTemplate(
     description: t.description,
     tier: t.tier,
     mode: palette.mode,
-    headingFont: FONT_VARS[t.fonts.heading] ?? "heading",
-    bodyFont: FONT_VARS[t.fonts.body] ?? "body",
+    headingFont: isThemeFont(t.fonts.heading) ? t.fonts.heading : "fredoka",
+    bodyFont: isThemeFont(t.fonts.body) ? t.fonts.body : "nunito-sans",
     colors: palette.colors,
     backdrop: backdropCss(palette.backdrop),
     frames: [...new Set(t.collage.frames.map((frame) => frame.style))],
     frameOptions,
+    radius: RADIUS[t.shape?.radius ?? "soft"] ?? RADIUS.soft,
+    buttons: t.shape?.buttons ?? null,
+    gallery: {
+      layout: t.gallery?.layout ?? "masonry",
+      gap: t.gallery?.gap ?? "normal",
+      showNames: t.gallery?.showNames ?? true,
+    },
+    shutter: t.camera?.shutter ?? "accent",
+    defaultFilter: t.collage.defaultFilter ?? "original",
   };
 }
 
@@ -224,14 +264,14 @@ export function framePaletteFor(template: EventTemplate, id: FrameDesignId): Fra
   };
 }
 
-/** CSS variable holding the font family of a template font. */
-export function templateFontVar(font: TemplateFont) {
-  return `var(--font-${font})`;
+/** CSS variable holding a theme font's family (declared in app/fonts.ts). */
+export function templateFontVar(font: ThemeFont) {
+  return `var(--ff-${font})`;
 }
 
 /**
- * Design-token overrides for a template: shadcn colour tokens plus the
- * heading font, so every component on the guest page follows the template.
+ * Design-token overrides for a template: shadcn colour tokens, fonts and
+ * corner radius, so every component on the guest page follows the template.
  */
 export function templateCssVars(template: EventTemplate): Record<string, string> {
   const c = template.colors;
@@ -253,11 +293,21 @@ export function templateCssVars(template: EventTemplate): Record<string, string>
     "--border": c.border,
     "--input": c.border,
     "--ring": c.accent,
-    // "heading" is already the default; pointing the variable at itself would
-    // be a cycle and drop the font.
-    ...(template.headingFont !== "heading"
-      ? { "--font-heading": templateFontVar(template.headingFont) }
-      : {}),
+    "--radius": template.radius,
+    "--font-heading": templateFontVar(template.headingFont),
+    "--font-body": templateFontVar(template.bodyFont),
+  };
+}
+
+/**
+ * Data attributes for <html> that switch the themed CSS rules in globals.css
+ * (button shape, camera shutter, no faux bold for single-weight fonts).
+ */
+export function templateDataAttributes(template: EventTemplate): Record<string, string> {
+  return {
+    "data-guest-theme": template.id,
+    "data-guest-shutter": template.shutter,
+    ...(template.buttons ? { "data-guest-buttons": template.buttons } : {}),
   };
 }
 
@@ -269,6 +319,7 @@ export function templatePageStyle(template: EventTemplate): CSSProperties {
       ? `${template.backdrop}, ${template.colors.background}`
       : template.colors.background,
     color: template.colors.foreground,
+    fontFamily: "var(--font-body), sans-serif",
     colorScheme: template.mode,
   };
 }

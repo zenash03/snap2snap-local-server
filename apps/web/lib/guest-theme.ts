@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import type { EventTemplate } from "@/lib/event-templates";
-import { templateCssVars } from "@/lib/event-templates";
+import { templateCssVars, templateDataAttributes } from "@/lib/event-templates";
 
 /**
  * One place for the look of the guest pages (event page, upload popup,
@@ -22,7 +22,8 @@ export function guestTheme(_light?: boolean) {
     divide: "divide-border",
     line: "border-border",
     tileBtn: "border-border bg-card text-foreground hover:bg-muted",
-    cta: "bg-primary text-primary-foreground hover:bg-primary/90",
+    // guest-cta: lets a theme reshape the main buttons (globals.css).
+    cta: "guest-cta bg-primary text-primary-foreground hover:bg-primary/90",
     dialog: "border-border bg-card text-foreground",
     input:
       "border-input bg-background text-foreground placeholder:text-muted-foreground focus:border-primary focus:ring-primary/20",
@@ -33,18 +34,21 @@ export function guestTheme(_light?: boolean) {
 export type GuestTheme = ReturnType<typeof guestTheme>;
 
 /**
- * Puts the template's tokens on <html> while the guest page is open, so
- * dialogs and menus (rendered into <body>) match the page.
+ * Puts the template's tokens and data attributes on <html> while the guest
+ * page is open, so dialogs and menus (rendered into <body>) match the page.
  */
 export function useGuestTemplateOnRoot(template: EventTemplate | null) {
   useEffect(() => {
     if (!template) return;
     const root = document.documentElement;
     const vars = templateCssVars(template);
+    const attributes = templateDataAttributes(template);
     for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
+    for (const [name, value] of Object.entries(attributes)) root.setAttribute(name, value);
     root.style.setProperty("color-scheme", template.mode);
     return () => {
       for (const name of Object.keys(vars)) root.style.removeProperty(name);
+      for (const name of Object.keys(attributes)) root.removeAttribute(name);
       root.style.removeProperty("color-scheme");
     };
   }, [template]);

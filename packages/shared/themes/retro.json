@@ -1,0 +1,60 @@
+{
+  "$schema": "./theme.schema.json",
+  "id": "retro",
+  "version": 1,
+  "name": "Retro Night",
+  "description": "Warm amber on deep brown with bold poster type, for parties and launches.",
+  "tier": "paid",
+  "suggestedFor": [
+    "party"
+  ],
+  "sortOrder": 25,
+  "mode": "dark",
+  "fonts": {
+    "heading": "bebas-neue",
+    "body": "space-grotesk"
+  },
+  "colors": {
+    "background": "#1A1209",
+    "surface": "#251A0E",
+    "soft": "#33240F",
+    "foreground": "#FFF4E0",
+    "muted": "#CDB89A",
+    "border": "#FFF4E01F",
+    "accent": "#FF8A1F",
+    "accentForeground": "#1A1209"
+  },
+  "backdrop": {
+    "type": "dots",
+    "color": "#FF8A1F",
+    "opacity": 0.14,
+    "size": 22
+  },
+  "shape": {
+    "radius": "sharp",
+    "buttons": "square"
+  },
+  "gallery": {
+    "layout": "grid",
+    "gap": "normal",
+    "showNames": true
+  },
+  "camera": {
+    "shutter": "white"
+  },
+  "collage": {
+    "defaultFilter": "retro",
+    "frames": [
+      {
+        "style": "filmstrip"
+      },
+      {
+        "style": "band"
+      },
+      {
+        "style": "magazine",
+        "tagline": "Live tonight"
+      }
+    ]
+  }
+}

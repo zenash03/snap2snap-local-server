@@ -2,8 +2,11 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { isFrameDesign } from "@/lib/collage-frames";
+import { COLLAGE_FILTERS } from "@/lib/collage";
 import {
   backdropCss,
+  THEME_FONTS,
+  templateDataAttributes,
   CLASSIC_THEME,
   framePaletteFor,
   templateCssVars,
@@ -56,10 +59,11 @@ describe("theme files on the web side", () => {
     );
   });
 
-  it("maps fonts and frames as before", () => {
-    expect(byId("classic").headingFont).toBe("heading");
-    expect(byId("elegant").headingFont).toBe("display");
-    expect(byId("minimal").headingFont).toBe("body");
+  it("maps fonts and frames", () => {
+    expect(byId("classic").headingFont).toBe("fredoka");
+    expect(byId("classic").bodyFont).toBe("nunito-sans");
+    expect(byId("elegant").headingFont).toBe("playfair-display");
+    expect(byId("minimal").headingFont).toBe("inter");
     expect(byId("elegant").frames).toEqual(["elegant", "band", "magazine"]);
     expect(byId("corporate").frames).toEqual(["header", "band", "magazine"]);
   });
@@ -97,17 +101,62 @@ describe("themeToTemplate", () => {
     expect(framePaletteFor(template, "band").accent).toBe(CLASSIC_THEME.colors.accent);
   });
 
-  it("never points the heading font variable at itself", () => {
+  it("points the font tokens at the fixed --ff-* font variables", () => {
     for (const theme of themes) {
       const template = themeToTemplate(theme);
       const vars = templateCssVars(template);
-      expect(vars["--font-heading"]).not.toBe("var(--font-heading)");
+      expect(vars["--font-heading"]).toBe(`var(--ff-${theme.fonts.heading})`);
+      expect(vars["--font-body"]).toBe(`var(--ff-${theme.fonts.body})`);
       expect(vars["--primary"]).toBe(template.colors.accent);
     }
+  });
+
+  it("keeps today's look when a theme leaves the new settings out", () => {
+    const template = themeToTemplate(CLASSIC_THEME);
+    expect(template.radius).toBe("0.625rem");
+    expect(template.buttons).toBeNull();
+    expect(template.gallery).toEqual({ layout: "masonry", gap: "normal", showNames: true });
+    expect(template.shutter).toBe("accent");
+    expect(template.defaultFilter).toBe("original");
+    expect(templateDataAttributes(template)).toEqual({ "data-guest-theme": "classic", "data-guest-shutter": "accent" });
+  });
+
+  it("reads shape, gallery, camera and filter settings", () => {
+    const template = byId("minimal");
+    expect(template.radius).toBe("0.3rem");
+    expect(template.buttons).toBe("square");
+    expect(template.gallery).toEqual({ layout: "grid", gap: "tight", showNames: false });
+    expect(template.shutter).toBe("white");
+    expect(templateDataAttributes(template)["data-guest-buttons"]).toBe("square");
+    expect(byId("elegant").defaultFilter).toBe("golden");
+  });
+});
+
+describe("lists shared with the theme schema", () => {
+  const schema = JSON.parse(readFileSync(path.join(THEMES_DIR, "theme.schema.json"), "utf8"));
+  const props = schema.definitions.EventTheme.properties;
+
+  it("loads every font a theme may name", () => {
+    expect([...THEME_FONTS]).toEqual(props.fonts.properties.heading.enum);
+    const fontsFile = readFileSync(path.resolve(__dirname, "../app/fonts.ts"), "utf8");
+    for (const font of THEME_FONTS) expect(fontsFile).toContain(`"--ff-${font}"`);
+  });
+
+  it("offers every filter a theme may pick", () => {
+    expect(COLLAGE_FILTERS.map((f) => f.id)).toEqual(props.collage.properties.defaultFilter.enum);
   });
 });
 
 describe("backdropCss", () => {
+  it("draws gradients and dots", () => {
+    expect(backdropCss({ type: "gradient", colors: ["#000000", "#FFFFFF"], angle: 90, opacity: 0.5 })).toBe(
+      "linear-gradient(90deg, rgba(0,0,0,0.5), rgba(255,255,255,0.5))"
+    );
+    expect(backdropCss({ type: "dots", color: "#FF0000", opacity: 0.2, size: 20 })).toBe(
+      "radial-gradient(circle, rgba(255,0,0,0.2) 0 1.5px, transparent 2px) 0 0 / 20px 20px"
+    );
+  });
+
   it("cycles confetti positions past the built-in layout", () => {
     const css = backdropCss({
       type: "confetti",

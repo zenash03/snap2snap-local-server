@@ -23,7 +23,10 @@ const {
 } = await import("./theme-catalog.js");
 
 const builtins = loadBuiltinThemes();
-const elegant = builtins.find((t) => t.id === "elegant")!;
+const byId = (id: string) => builtins.find((t) => t.id === id)!;
+const elegant = byId("elegant");
+const party = byId("party");
+const classic = byId("classic");
 const free = { plan: "free", paymentStatus: "free" };
 const pro = { plan: "pro", paymentStatus: "paid" };
 
@@ -45,7 +48,7 @@ describe("theme catalog", () => {
   it("lets stored rows add, change and hide themes", async () => {
     rows.push(
       { id: "elegant", status: "published", source: "builtin", definition: { ...elegant, name: "Gold" } },
-      { id: "party", status: "hidden", source: "builtin", definition: builtins[2] },
+      { id: "party", status: "hidden", source: "builtin", definition: party },
       {
         id: "garden",
         status: "published",
@@ -66,7 +69,7 @@ describe("theme catalog", () => {
   });
 
   it("never loses the default theme", async () => {
-    rows.push({ id: "classic", status: "hidden", source: "builtin", definition: builtins[0] });
+    rows.push({ id: "classic", status: "hidden", source: "builtin", definition: classic });
     expect((await findPublishedTheme("classic"))?.id).toBe("classic");
   });
 });
@@ -97,7 +100,7 @@ describe("resolveEventTheme", () => {
   });
 
   it("falls back when the theme is missing or hidden", async () => {
-    rows.push({ id: "party", status: "hidden", source: "builtin", definition: builtins[2] });
+    rows.push({ id: "party", status: "hidden", source: "builtin", definition: party });
     expect((await resolveEventTheme({ ...pro, template: "nope" })).id).toBe("classic");
     expect((await resolveEventTheme({ ...pro, template: "party" })).id).toBe("classic");
     expect((await resolveEventTheme({ ...pro, template: null })).id).toBe("classic");

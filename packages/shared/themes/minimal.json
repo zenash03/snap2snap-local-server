@@ -1,7 +1,7 @@
 {
   "$schema": "./theme.schema.json",
   "id": "minimal",
-  "version": 1,
+  "version": 2,
   "name": "Minimal",
   "description": "Clean black and white that lets the photos speak.",
   "tier": "paid",
@@ -9,8 +9,8 @@
   "sortOrder": 40,
   "mode": "light",
   "fonts": {
-    "heading": "nunito-sans",
-    "body": "nunito-sans"
+    "heading": "inter",
+    "body": "inter"
   },
   "colors": {
     "background": "#FFFFFF",
@@ -25,13 +25,26 @@
   "backdrop": {
     "type": "none"
   },
+  "shape": {
+    "radius": "sharp",
+    "buttons": "square"
+  },
+  "gallery": {
+    "layout": "grid",
+    "gap": "tight",
+    "showNames": false
+  },
+  "camera": {
+    "shutter": "white"
+  },
   "collage": {
     "frames": [
       {
         "style": "band"
       },
       {
-        "style": "magazine"
+        "style": "magazine",
+        "tagline": "Moments"
       },
       {
         "style": "filmstrip"

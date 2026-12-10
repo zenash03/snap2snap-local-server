@@ -15,8 +15,24 @@ const hex = z
   .string()
   .regex(/^#[0-9a-fA-F]{6}$/, "Use a 6-digit hex colour like #1A2B3C");
 
-/** Fonts a theme may use. Phase 2 extends this list (see the plan). */
-export const THEME_FONTS = ["fredoka", "nunito-sans", "playfair-display", "cormorant"] as const;
+/**
+ * Fonts a theme may use. Each one is loaded by the web app (apps/web/app/fonts.ts);
+ * adding a font means adding it there too.
+ */
+export const THEME_FONTS = [
+  "fredoka",
+  "nunito-sans",
+  "playfair-display",
+  "cormorant",
+  "great-vibes",
+  "dm-serif",
+  "poppins",
+  "inter",
+  "space-grotesk",
+  "bebas-neue",
+  "pacifico",
+  "lora",
+] as const;
 export type ThemeFont = (typeof THEME_FONTS)[number];
 
 /** Collage frame styles the app can draw. */
@@ -30,6 +46,28 @@ export const THEME_FRAME_STYLES = [
   "header",
 ] as const;
 export type ThemeFrameStyle = (typeof THEME_FRAME_STYLES)[number];
+
+/** Photo filters in the collage studio (apps/web/lib/collage.ts); a web test keeps them in step. */
+export const THEME_COLLAGE_FILTERS = [
+  "original",
+  "vivid",
+  "warm",
+  "cool",
+  "fade",
+  "mono",
+  "noir",
+  "vintage",
+  "golden",
+  "dreamy",
+  "film",
+  "retro",
+  "rose",
+  "lush",
+  "matte",
+  "sunset",
+  "frost",
+  "silver",
+] as const;
 
 export const THEME_CATEGORIES = ["wedding", "party", "conference", "birthday", "other"] as const;
 
@@ -79,7 +117,52 @@ const backdropSchema = z.discriminatedUnion("type", [
       size: z.number().int().min(8).max(128),
     })
     .strict(),
+  z
+    .object({
+      type: z.literal("gradient"),
+      /** Two colours, fading from the first to the second. */
+      colors: z.array(hex).length(2),
+      /** Direction in degrees (180 = top to bottom). */
+      angle: z.number().int().min(0).max(360).default(180),
+      opacity,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("dots"),
+      color: hex,
+      opacity,
+      /** Distance between dots in px. */
+      size: z.number().int().min(8).max(96),
+    })
+    .strict(),
 ]);
+
+const shapeSchema = z
+  .object({
+    /** Corner roundness of cards, tiles, inputs and dialogs. */
+    radius: z.enum(["sharp", "soft", "round"]).optional(),
+    /** Shape of the main buttons; leave out to keep each button's own shape. */
+    buttons: z.enum(["pill", "rounded", "square"]).optional(),
+  })
+  .strict();
+
+const gallerySchema = z
+  .object({
+    /** masonry: mixed heights; grid: even squares; polaroid: white-bordered prints. */
+    layout: z.enum(["masonry", "grid", "polaroid"]).default("masonry"),
+    gap: z.enum(["tight", "normal", "airy"]).default("normal"),
+    /** Guest names and captions on the photos. */
+    showNames: z.boolean().default(true),
+  })
+  .strict();
+
+const cameraSchema = z
+  .object({
+    /** Colour of the camera's shutter button. */
+    shutter: z.enum(["accent", "white"]).default("accent"),
+  })
+  .strict();
 
 const frameSchema = z
   .object({
@@ -126,8 +209,13 @@ export const themeDefinitionSchema = z
      * album background (kept for the classic theme's older light/dark setting).
      */
     lightVariant: paletteSchema.optional(),
+    shape: shapeSchema.optional(),
+    gallery: gallerySchema.optional(),
+    camera: cameraSchema.optional(),
     collage: z
       .object({
+        /** Filter selected when a guest opens the collage studio. */
+        defaultFilter: z.enum(THEME_COLLAGE_FILTERS).optional(),
         frames: z.array(frameSchema).min(1).max(8),
       })
       .strict(),

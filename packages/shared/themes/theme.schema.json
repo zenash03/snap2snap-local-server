@@ -66,7 +66,15 @@
                 "fredoka",
                 "nunito-sans",
                 "playfair-display",
-                "cormorant"
+                "cormorant",
+                "great-vibes",
+                "dm-serif",
+                "poppins",
+                "inter",
+                "space-grotesk",
+                "bebas-neue",
+                "pacifico",
+                "lora"
               ]
             },
             "body": {
@@ -75,7 +83,15 @@
                 "fredoka",
                 "nunito-sans",
                 "playfair-display",
-                "cormorant"
+                "cormorant",
+                "great-vibes",
+                "dm-serif",
+                "poppins",
+                "inter",
+                "space-grotesk",
+                "bebas-neue",
+                "pacifico",
+                "lora"
               ]
             }
           },
@@ -270,6 +286,71 @@
                   "type": "integer",
                   "minimum": 8,
                   "maximum": 128
+                }
+              },
+              "required": [
+                "type",
+                "color",
+                "opacity",
+                "size"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "gradient"
+                },
+                "colors": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^#[0-9a-fA-F]{6}$"
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "angle": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 360,
+                  "default": 180
+                },
+                "opacity": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              },
+              "required": [
+                "type",
+                "colors",
+                "opacity"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "dots"
+                },
+                "color": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "opacity": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "size": {
+                  "type": "integer",
+                  "minimum": 8,
+                  "maximum": 96
                 }
               },
               "required": [
@@ -486,6 +567,71 @@
                     "size"
                   ],
                   "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "gradient"
+                    },
+                    "colors": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^#[0-9a-fA-F]{6}$"
+                      },
+                      "minItems": 2,
+                      "maxItems": 2
+                    },
+                    "angle": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 360,
+                      "default": 180
+                    },
+                    "opacity": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "colors",
+                    "opacity"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "dots"
+                    },
+                    "color": {
+                      "type": "string",
+                      "pattern": "^#[0-9a-fA-F]{6}$"
+                    },
+                    "opacity": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "size": {
+                      "type": "integer",
+                      "minimum": 8,
+                      "maximum": 96
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "color",
+                    "opacity",
+                    "size"
+                  ],
+                  "additionalProperties": false
                 }
               ]
             }
@@ -497,9 +643,96 @@
           ],
           "additionalProperties": false
         },
+        "shape": {
+          "type": "object",
+          "properties": {
+            "radius": {
+              "type": "string",
+              "enum": [
+                "sharp",
+                "soft",
+                "round"
+              ]
+            },
+            "buttons": {
+              "type": "string",
+              "enum": [
+                "pill",
+                "rounded",
+                "square"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "gallery": {
+          "type": "object",
+          "properties": {
+            "layout": {
+              "type": "string",
+              "enum": [
+                "masonry",
+                "grid",
+                "polaroid"
+              ],
+              "default": "masonry"
+            },
+            "gap": {
+              "type": "string",
+              "enum": [
+                "tight",
+                "normal",
+                "airy"
+              ],
+              "default": "normal"
+            },
+            "showNames": {
+              "type": "boolean",
+              "default": true
+            }
+          },
+          "additionalProperties": false
+        },
+        "camera": {
+          "type": "object",
+          "properties": {
+            "shutter": {
+              "type": "string",
+              "enum": [
+                "accent",
+                "white"
+              ],
+              "default": "accent"
+            }
+          },
+          "additionalProperties": false
+        },
         "collage": {
           "type": "object",
           "properties": {
+            "defaultFilter": {
+              "type": "string",
+              "enum": [
+                "original",
+                "vivid",
+                "warm",
+                "cool",
+                "fade",
+                "mono",
+                "noir",
+                "vintage",
+                "golden",
+                "dreamy",
+                "film",
+                "retro",
+                "rose",
+                "lush",
+                "matte",
+                "sunset",
+                "frost",
+                "silver"
+              ]
+            },
             "frames": {
               "type": "array",
               "items": {

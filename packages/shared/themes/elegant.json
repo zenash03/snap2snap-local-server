@@ -1,7 +1,7 @@
 {
   "$schema": "./theme.schema.json",
   "id": "elegant",
-  "version": 1,
+  "version": 2,
   "name": "Elegant",
   "description": "Ivory, gold and serif type for weddings and formal dinners.",
   "tier": "paid",
@@ -12,7 +12,7 @@
   "mode": "light",
   "fonts": {
     "heading": "playfair-display",
-    "body": "nunito-sans"
+    "body": "lora"
   },
   "colors": {
     "background": "#FBF7F0",
@@ -45,7 +45,17 @@
       }
     ]
   },
+  "shape": {
+    "radius": "soft",
+    "buttons": "pill"
+  },
+  "gallery": {
+    "layout": "polaroid",
+    "gap": "normal",
+    "showNames": true
+  },
   "collage": {
+    "defaultFilter": "golden",
     "frames": [
       {
         "style": "elegant"
@@ -54,7 +64,8 @@
         "style": "band"
       },
       {
-        "style": "magazine"
+        "style": "magazine",
+        "tagline": "Our special day"
       }
     ]
   }

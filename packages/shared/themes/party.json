@@ -1,7 +1,7 @@
 {
   "$schema": "./theme.schema.json",
   "id": "party",
-  "version": 1,
+  "version": 2,
   "name": "Neon Party",
   "description": "Dark with hot pink and cyan glow for nights out.",
   "tier": "paid",
@@ -11,8 +11,8 @@
   "sortOrder": 20,
   "mode": "dark",
   "fonts": {
-    "heading": "fredoka",
-    "body": "nunito-sans"
+    "heading": "bebas-neue",
+    "body": "poppins"
   },
   "colors": {
     "background": "#0A0612",
@@ -45,7 +45,17 @@
       }
     ]
   },
+  "shape": {
+    "radius": "round",
+    "buttons": "pill"
+  },
+  "gallery": {
+    "layout": "grid",
+    "gap": "tight",
+    "showNames": true
+  },
   "collage": {
+    "defaultFilter": "vivid",
     "frames": [
       {
         "style": "neon"
@@ -55,6 +65,10 @@
       },
       {
         "style": "band"
+      },
+      {
+        "style": "magazine",
+        "tagline": "Best night ever"
       }
     ]
   }

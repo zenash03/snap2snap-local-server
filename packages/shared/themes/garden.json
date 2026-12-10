@@ -1,0 +1,73 @@
+{
+  "$schema": "./theme.schema.json",
+  "id": "garden",
+  "version": 1,
+  "name": "Garden Romance",
+  "description": "Sage green, soft blush and flowing script for garden weddings.",
+  "tier": "paid",
+  "suggestedFor": [
+    "wedding"
+  ],
+  "sortOrder": 15,
+  "mode": "light",
+  "fonts": {
+    "heading": "great-vibes",
+    "body": "lora"
+  },
+  "colors": {
+    "background": "#F5F7F0",
+    "surface": "#FFFFFF",
+    "soft": "#E7EDDE",
+    "foreground": "#25311E",
+    "muted": "#5F6B55",
+    "border": "#D6DECB",
+    "accent": "#4E6A39",
+    "accentForeground": "#FFFFFF"
+  },
+  "backdrop": {
+    "type": "glow",
+    "spots": [
+      {
+        "color": "#E8B4B8",
+        "opacity": 0.28,
+        "shape": "circle",
+        "x": 100,
+        "y": 0,
+        "size": 40
+      },
+      {
+        "color": "#9CB380",
+        "opacity": 0.25,
+        "shape": "circle",
+        "x": 0,
+        "y": 10,
+        "size": 42
+      }
+    ]
+  },
+  "shape": {
+    "radius": "round",
+    "buttons": "pill"
+  },
+  "gallery": {
+    "layout": "polaroid",
+    "gap": "airy",
+    "showNames": true
+  },
+  "collage": {
+    "defaultFilter": "dreamy",
+    "frames": [
+      {
+        "style": "elegant",
+        "label": "Garden"
+      },
+      {
+        "style": "band"
+      },
+      {
+        "style": "magazine",
+        "tagline": "Love in bloom"
+      }
+    ]
+  }
+}

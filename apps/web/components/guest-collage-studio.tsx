@@ -114,10 +114,10 @@ const DEFAULT_TEMPLATE = themeToTemplate(null);
 
 /** Fonts a template's frames use, read from the page's next/font variables. */
 function templateFonts(template: EventTemplate): FrameFonts {
-  const headingVar = templateFontVar(template.headingFont).slice(4, -1); // "var(--x)" → "--x"
+  const cssVar = (font: EventTemplate["headingFont"]) => templateFontVar(font).slice(4, -1); // "var(--x)" → "--x"
   return {
-    heading: resolveFontFamily(headingVar, "serif"),
-    body: resolveFontFamily("--font-body", "sans-serif"),
+    heading: resolveFontFamily(cssVar(template.headingFont), "serif"),
+    body: resolveFontFamily(cssVar(template.bodyFont), "sans-serif"),
   };
 }
 
@@ -233,7 +233,7 @@ export function GuestCollageStudio({
   // ── Design state ──
   const [sizeId, setSizeId] = useState<CollageSizeId>("story");
   const [layoutId, setLayoutId] = useState("grid-4");
-  const [filterId, setFilterId] = useState("original");
+  const [filterId, setFilterId] = useState(() => collageFilter(template.defaultFilter).id);
   const [frameStyle, setFrameStyle] = useState<FrameStyle>(() => template.frames[0] ?? "clean");
   const [spacing, setSpacing] = useState(16);
   const [rounded, setRounded] = useState(false);
@@ -749,7 +749,8 @@ export function GuestCollageStudio({
               <CaretLeftIcon weight="bold" className="size-6" />
             </button>
           )}
-          <DialogTitle className="text-base font-bold tracking-tight">
+          {/* The editor looks the same in every theme, so its title keeps the app font. */}
+          <DialogTitle className="text-base font-bold tracking-tight" style={{ fontFamily: "var(--ff-fredoka)" }}>
             {step === "edit" ? "Create collage" : "Share your collage"}
           </DialogTitle>
           {step === "edit" ? (

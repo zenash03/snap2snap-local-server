@@ -55,7 +55,13 @@ import {
   type LoadMoreOptions,
 } from "@/lib/media-list";
 import { guestTheme, useGuestTemplateOnRoot } from "@/lib/guest-theme";
-import { templatePageStyle, themeToTemplate, type ThemeDefinition } from "@/lib/event-templates";
+import {
+  templatePageStyle,
+  themeToTemplate,
+  type EventTemplate,
+  type GalleryGap,
+  type ThemeDefinition,
+} from "@/lib/event-templates";
 import { cn } from "@/lib/utils";
 
 type PublicEvent = {
@@ -173,6 +179,8 @@ function MediaTile({
   canLike,
   showCounts,
   aspectClass,
+  showNames = true,
+  className,
   onOpen,
   onLike,
 }: {
@@ -182,6 +190,9 @@ function MediaTile({
   canLike: boolean;
   showCounts: boolean;
   aspectClass?: string;
+  /** Guest name and caption over the photo (off for polaroid prints, which show them below). */
+  showNames?: boolean;
+  className?: string;
   onOpen: () => void;
   onLike: () => void;
 }) {
@@ -194,7 +205,8 @@ function MediaTile({
       className={cn(
         "group relative w-full overflow-hidden rounded-xl",
         aspectClass ?? "aspect-[4/5]",
-        "bg-muted"
+        "bg-muted",
+        className
       )}
     >
       <button
@@ -232,15 +244,22 @@ function MediaTile({
         )}
       </button>
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-gradient-to-t from-black/75 via-black/30 to-transparent p-2.5 pt-10">
-        <div className="min-w-0 text-white">
-          {item.guestName && (
-            <p className="truncate text-xs font-semibold">{item.guestName}</p>
-          )}
-          {item.caption && (
-            <p className="truncate text-[11px] text-white/75">{item.caption}</p>
-          )}
-        </div>
+      <div
+        className={cn(
+          "pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-2.5",
+          showNames ? "bg-gradient-to-t from-black/75 via-black/30 to-transparent pt-10" : "justify-end"
+        )}
+      >
+        {showNames && (
+          <div className="min-w-0 text-white">
+            {item.guestName && (
+              <p className="truncate text-xs font-semibold">{item.guestName}</p>
+            )}
+            {item.caption && (
+              <p className="truncate text-[11px] text-white/75">{item.caption}</p>
+            )}
+          </div>
+        )}
 
         {likesEnabled && (
           <button
@@ -262,6 +281,19 @@ function MediaTile({
       </div>
     </div>
   );
+}
+
+const GALLERY_GAP: Record<GalleryGap, string> = { tight: "gap-1", normal: "gap-2", airy: "gap-4" };
+const GALLERY_ITEM_GAP: Record<GalleryGap, string> = { tight: "mb-1", normal: "mb-2", airy: "mb-4" };
+
+/** Container classes for the theme's gallery layout. */
+function galleryLayoutClass(gallery: EventTemplate["gallery"]) {
+  const gap = GALLERY_GAP[gallery.gap];
+  if (gallery.layout === "grid") return cn("grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5", gap);
+  if (gallery.layout === "polaroid") {
+    return cn("grid grid-cols-2 px-1 py-1 sm:grid-cols-3 lg:grid-cols-4", gallery.gap === "tight" ? "gap-3" : "gap-5");
+  }
+  return cn("columns-2 sm:columns-3 lg:columns-4", gap);
 }
 
 function StateMessage({ children, className }: { children: ReactNode; className?: string }) {
@@ -614,6 +646,7 @@ export default function GuestEventPage() {
   }
 
   const activeTemplate = template ?? themeToTemplate(null);
+  const gallery = activeTemplate.gallery;
   const isLightAlbum = activeTemplate.mode === "light";
   const t = guestTheme(isLightAlbum);
   const pageStyle = templatePageStyle(activeTemplate);
@@ -685,7 +718,7 @@ export default function GuestEventPage() {
 
         <div
           className={cn(
-            "guest-entrance-item w-full max-w-md overflow-hidden rounded-[2rem] border shadow-[0_24px_80px_-24px_color-mix(in_oklch,var(--primary)_40%,transparent)]",
+            "guest-entrance-item w-full max-w-md overflow-hidden rounded-[calc(var(--radius)*3.2)] border shadow-[0_24px_80px_-24px_color-mix(in_oklch,var(--primary)_40%,transparent)]",
             t.surface
           )}
         >
@@ -962,21 +995,51 @@ export default function GuestEventPage() {
           </StateMessage>
         ) : (
           <>
-            <div className="columns-2 gap-2 sm:columns-3 lg:columns-4">
-              {media.map((item, idx) => (
-                <div key={item.id} className="mb-2 break-inside-avoid">
+            <div className={galleryLayoutClass(gallery)}>
+              {media.map((item, idx) => {
+                const tile = (
                   <MediaTile
                     item={item}
                     likesEnabled={likesEnabled && votingOpen}
                     downloadsEnabled={downloadsEnabled}
                     canLike={Boolean(guestId)}
                     showCounts={showCounts}
-                    aspectClass={MASONRY_ASPECTS[idx % MASONRY_ASPECTS.length]}
+                    aspectClass={
+                      gallery.layout === "masonry"
+                        ? MASONRY_ASPECTS[idx % MASONRY_ASPECTS.length]
+                        : "aspect-square"
+                    }
+                    showNames={gallery.showNames && gallery.layout !== "polaroid"}
+                    className={gallery.layout === "polaroid" ? "rounded-none" : undefined}
                     onOpen={() => openLightbox(idx)}
                     onLike={() => handleLike(item)}
                   />
-                </div>
-              ))}
+                );
+                if (gallery.layout === "polaroid") {
+                  return (
+                    <div
+                      key={item.id}
+                      className={cn(
+                        "bg-white p-2 pb-1 text-[#2A2A2A] shadow-md ring-1 ring-black/5",
+                        idx % 3 === 0 ? "-rotate-1" : idx % 3 === 1 ? "rotate-1" : "rotate-0"
+                      )}
+                    >
+                      {tile}
+                      <p className="h-7 truncate px-0.5 pt-1.5 font-heading text-sm leading-tight">
+                        {gallery.showNames ? (item.caption ?? item.guestName ?? "") : ""}
+                      </p>
+                    </div>
+                  );
+                }
+                return (
+                  <div
+                    key={item.id}
+                    className={gallery.layout === "masonry" ? cn(GALLERY_ITEM_GAP[gallery.gap], "break-inside-avoid") : undefined}
+                  >
+                    {tile}
+                  </div>
+                );
+              })}
             </div>
 
             {mediaHasMore && (

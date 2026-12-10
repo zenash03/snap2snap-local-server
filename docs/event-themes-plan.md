@@ -215,8 +215,15 @@ Hidden themes disappear from the picker but keep working for events that already
    - `lightVariant` keeps the default theme's old light/dark album setting working.
    - Per-frame `label`, `colors` and `tagline` already work (pulled forward from phase 2).
    - Still keyed on the existing `customization` plan feature: paid themes need Premium/Pro, as before.
-2. **Richer themes:** curated fonts, backdrop types, radius/buttons, gallery layout, camera,
-   default filter, per-frame overrides.
+2. **Richer themes (done):** 12 curated fonts, `dots` and `gradient` backdrops, corner radius and
+   button shape, gallery layout (masonry / grid / polaroid), gap and names, camera shutter, default
+   collage filter. The five paid themes use them, and two new themes were added (Garden Romance,
+   Retro Night). Notes:
+   - Fonts are next/font variables named `--ff-<key>`, which a theme never overrides; the app's
+     `--font-heading` / `--font-body` tokens point at them, so there's no variable cycle.
+   - The default Snap2Snap theme leaves every new setting out and looks exactly as before.
+   - The collage editor's own chrome (dark panel, title) stays the same in every theme.
+   - The optional `overlay` colour is not built; tile captions keep their dark gradient.
 3. **Creation flow:** pick any theme in the new-event dialog with `tier` handling.
 4. **Admin page:** list, create from JSON, validate, preview, publish/hide, export.
 5. **Later:** uploaded PNG frames.

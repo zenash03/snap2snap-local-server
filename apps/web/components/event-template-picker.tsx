@@ -17,6 +17,8 @@ export function EventTemplatePreview({
   className?: string;
 }) {
   const c = template.colors;
+  const buttonRadius = template.buttons === "square" ? 2 : template.buttons === "rounded" ? 4 : 9999;
+  const polaroid = template.gallery.layout === "polaroid";
   return (
     <div
       aria-hidden
@@ -28,19 +30,32 @@ export function EventTemplatePreview({
     >
       <span
         className="max-w-full truncate text-[13px] leading-tight font-bold"
-        style={{ fontFamily: templateFontVar(template.headingFont) }}
+        style={{ fontFamily: templateFontVar(template.headingFont), fontSynthesis: "none" }}
       >
         {eventName?.trim() || "Your event"}
       </span>
       <span className="h-1 w-10 rounded-full" style={{ background: c.muted, opacity: 0.45 }} />
       <span className="mt-0.5 flex gap-1">
-        <span className="h-3.5 w-9 rounded-full" style={{ background: c.accent }} />
-        <span className="h-3.5 w-7 rounded-full border" style={{ background: c.surface, borderColor: c.border }} />
+        <span className="h-3.5 w-9" style={{ background: c.accent, borderRadius: buttonRadius }} />
+        <span
+          className="h-3.5 w-7 border"
+          style={{ background: c.surface, borderColor: c.border, borderRadius: buttonRadius }}
+        />
       </span>
-      <span className="mt-1 grid w-4/5 grid-cols-3 gap-0.5">
-        {[0, 1, 2].map((i) => (
-          <span key={i} className="aspect-square rounded-[3px]" style={{ background: c.soft }} />
-        ))}
+      <span className={cn("mt-1 grid w-4/5 grid-cols-3", polaroid ? "gap-1" : "gap-0.5")}>
+        {[0, 1, 2].map((i) =>
+          polaroid ? (
+            <span key={i} className="bg-white p-[2px] pb-[5px] shadow-sm" style={{ rotate: `${(i - 1) * 3}deg` }}>
+              <span className="block aspect-square" style={{ background: c.soft }} />
+            </span>
+          ) : (
+            <span
+              key={i}
+              className="aspect-square"
+              style={{ background: c.soft, borderRadius: template.radius === "0.3rem" ? 1 : 3 }}
+            />
+          )
+        )}
       </span>
     </div>
   );

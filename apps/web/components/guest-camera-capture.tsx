@@ -225,11 +225,11 @@ export function GuestCameraCapture({
             disabled={disabled}
             onClick={capture}
             className={cn(
-              "flex size-16 items-center justify-center rounded-full border-4 p-1 transition active:scale-95 disabled:opacity-40",
+              "guest-shutter-ring flex size-16 items-center justify-center rounded-full border-4 p-1 transition active:scale-95 disabled:opacity-40",
               light ? "border-primary/50" : "border-white/80"
             )}
           >
-            <span className={cn("block size-full rounded-full", "bg-primary")} />
+            <span className="guest-shutter-dot block size-full rounded-full bg-primary" />
           </button>
 
           <Button
