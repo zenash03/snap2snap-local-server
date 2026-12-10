@@ -7,8 +7,8 @@ import {
   VideoCameraIcon,
   XIcon,
 } from "@phosphor-icons/react";
-import { showErrorAlert, ApiError } from "@/lib/api";
-import { apiFetchWithRetry, reportClientLog } from "@/lib/api-fetch-retry";
+import { showErrorAlert } from "@/lib/api";
+import { uploadGuestFile } from "@/lib/guest-upload-file";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -55,30 +55,6 @@ type GuestUploadDialogProps = {
 
 let seq = 0;
 const nextId = () => `u${Date.now()}-${seq++}`;
-
-function putWithProgress(
-  url: string,
-  file: File,
-  contentType: string,
-  onProgress: (percent: number) => void
-) {
-  return new Promise<void>((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open("PUT", url);
-    xhr.setRequestHeader("Content-Type", contentType);
-
-    xhr.upload.onprogress = (e) => {
-      if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100));
-    };
-    xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) resolve();
-      else reject(new Error(`Storage rejected the file (status ${xhr.status}).`));
-    };
-    xhr.onerror = () => reject(new Error("Network error while uploading."));
-    xhr.onabort = () => reject(new Error("Upload was cancelled."));
-    xhr.send(file);
-  });
-}
 
 export function GuestUploadDialog({
   open,
@@ -178,67 +154,15 @@ export function GuestUploadDialog({
     }
   };
 
-  const uploadOne = async (item: UploadItem) => {
-    const { file } = item;
-    const contentType = file.type || "application/octet-stream";
-
-    let presign: { uploadUrl: string; key: string; uploadToken: string };
-    try {
-      presign = await apiFetchWithRetry(`/e/${slug}/upload-url`, {
-        method: "POST",
-        body: JSON.stringify({ contentType, fileSize: file.size }),
-      });
-    } catch (err) {
-      reportClientLog({
-        category: "guest_upload",
-        eventSlug: slug,
-        step: "presign",
-        statusCode: err instanceof ApiError ? err.status : undefined,
-        message: err instanceof Error ? err.message : "Presign failed",
-      });
-      throw err;
-    }
-
-    const { uploadUrl, key, uploadToken } = presign;
-
-    try {
-      await putWithProgress(uploadUrl, file, contentType, (progress) =>
-        patch(item.id, { progress, status: "uploading" })
-      );
-    } catch (err) {
-      reportClientLog({
-        category: "guest_upload",
-        eventSlug: slug,
-        step: "storage",
-        message: err instanceof Error ? err.message : "Storage upload failed",
-      });
-      throw err;
-    }
-
-    try {
-      await apiFetchWithRetry(`/e/${slug}/media`, {
-        method: "POST",
-        body: JSON.stringify({
-          key,
-          contentType,
-          fileSize: file.size,
-          uploadToken,
-          guestName: guestName || undefined,
-          guestId: guestId || undefined,
-          caption: item.caption || undefined,
-        }),
-      });
-    } catch (err) {
-      reportClientLog({
-        category: "guest_upload",
-        eventSlug: slug,
-        step: "register",
-        statusCode: err instanceof ApiError ? err.status : undefined,
-        message: err instanceof Error ? err.message : "Register media failed",
-      });
-      throw err;
-    }
-  };
+  const uploadOne = (item: UploadItem) =>
+    uploadGuestFile({
+      slug,
+      file: item.file,
+      guestName,
+      guestId,
+      caption: item.caption,
+      onProgress: (progress) => patch(item.id, { progress, status: "uploading" }),
+    });
 
   const handleUpload = async () => {
     if (!uploadsEnabled || queue.length === 0 || uploading || preparing) return;

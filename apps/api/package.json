@@ -11,7 +11,8 @@
     "start": "node dist/server.js",
     "test": "vitest run",
     "test:watch": "vitest",
-    "backfill-thumbnails": "tsx src/scripts/backfill-media-thumbnails.ts"
+    "backfill-thumbnails": "tsx src/scripts/backfill-media-thumbnails.ts",
+    "seed:demo": "pnpm -C ../../packages/shared run build && tsx src/scripts/seed-demo-event.ts"
   },
   "dependencies": {
     "@app/shared": "workspace:*",
