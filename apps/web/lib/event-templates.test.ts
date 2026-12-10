@@ -9,6 +9,7 @@ import {
   templateDataAttributes,
   CLASSIC_THEME,
   framePaletteFor,
+  suggestedThemeId,
   templateCssVars,
   themeToTemplate,
   type ThemeDefinition,
@@ -163,5 +164,22 @@ describe("backdropCss", () => {
       dots: Array.from({ length: 6 }, () => ({ color: "#000000", opacity: 0.5 })),
     });
     expect(css?.split("radial-gradient").length).toBe(7);
+  });
+});
+
+describe("suggestedThemeId", () => {
+  const sorted = [...themes].sort((a, b) => (a.sortOrder ?? 100) - (b.sortOrder ?? 100));
+
+  it("picks the first theme suggested for the category, in display order", () => {
+    expect(suggestedThemeId(sorted, "wedding")).toBe("elegant");
+    expect(suggestedThemeId(sorted, "party")).toBe("party");
+    expect(suggestedThemeId(sorted, "birthday")).toBe("birthday");
+    expect(suggestedThemeId(sorted, "conference")).toBe("corporate");
+  });
+
+  it("falls back to the default theme", () => {
+    expect(suggestedThemeId(sorted, "other")).toBe("classic");
+    expect(suggestedThemeId(sorted, null)).toBe("classic");
+    expect(suggestedThemeId([], "wedding")).toBe("classic");
   });
 });

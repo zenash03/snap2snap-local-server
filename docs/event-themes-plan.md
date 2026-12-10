@@ -178,7 +178,7 @@ Hidden themes disappear from the picker but keep working for events that already
   `PATCH /admin/themes/:id` (custom: edit JSON; any: status/sort order),
   `POST /admin/themes/validate` (dry run that returns readable errors), `GET /admin/themes/:id/export`.
 
-## Plans (decide)
+## Plans (decided)
 
 **Recommendation: a `tier` per theme, and organizers can pick any theme at creation.**
 
@@ -224,7 +224,11 @@ Hidden themes disappear from the picker but keep working for events that already
    - The default Snap2Snap theme leaves every new setting out and looks exactly as before.
    - The collage editor's own chrome (dark panel, title) stays the same in every theme.
    - The optional `overlay` colour is not built; tile captions keep their dark gradient.
-3. **Creation flow:** pick any theme in the new-event dialog with `tier` handling.
+3. **Creation flow (done):** any published theme can be picked in the new-event dialog and in event
+   settings, on any plan. The dialog preselects the first theme whose `suggestedFor` matches the
+   event type, until the organizer picks one. Paid themes carry a Premium badge and a note: guests
+   see them once the event is on Premium or Pro (Snap2Snap until then). The API only checks that the
+   theme exists and is published; `resolveEventTheme` applies the plan rule on every guest request.
 4. **Admin page:** list, create from JSON, validate, preview, publish/hide, export.
 5. **Later:** uploaded PNG frames.
 

@@ -323,3 +323,12 @@ export function templatePageStyle(template: EventTemplate): CSSProperties {
     colorScheme: template.mode,
   };
 }
+
+/**
+ * The theme to preselect for an event category: the first theme (in display
+ * order) that lists the category in `suggestedFor`, else the default theme.
+ */
+export function suggestedThemeId(themes: ThemeDefinition[], category: string | null | undefined) {
+  const key = category || "other";
+  return themes.find((theme) => theme.suggestedFor?.includes(key))?.id ?? CLASSIC_THEME.id;
+}

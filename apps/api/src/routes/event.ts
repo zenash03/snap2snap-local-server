@@ -1,5 +1,5 @@
 import { DEFAULT_THEME_ID } from "@app/shared/themes";
-import { findPublishedTheme, resolveEventTheme, themeRequiresPlan } from "../lib/theme-catalog.js";
+import { findPublishedTheme, resolveEventTheme } from "../lib/theme-catalog.js";
 import { Hono, type Context } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { jwt, sign, verify as jwtVerify } from "hono/jwt";
@@ -117,21 +117,13 @@ function wantsCustomization(body: {
 }
 
 /**
- * Checks a requested theme id. Returns an error response body and status
- * when the theme doesn't exist (or is hidden), or needs a plan the event
- * doesn't have; null when it's fine.
+ * Checks a requested theme id: it must exist and be published. Any theme can
+ * be saved on any plan; a paid one only reaches guests once the event is on
+ * Premium/Pro (see resolveEventTheme). Returns an error message, or null.
  */
-async function themeProblem(
-  themeId: string | undefined,
-  event: Parameters<typeof canUseFeature>[0]
-): Promise<{ error: string; status: 400 | 403 } | null> {
+async function themeProblem(themeId: string | undefined): Promise<string | null> {
   if (themeId === undefined) return null;
-  const theme = await findPublishedTheme(themeId);
-  if (!theme) return { error: "This theme isn't available", status: 400 };
-  if (themeRequiresPlan(theme) && !canUseFeature(event, "customization")) {
-    return { error: PLAN_FEATURE_ERRORS.customization, status: 403 };
-  }
-  return null;
+  return (await findPublishedTheme(themeId)) ? null : "This theme isn't available";
 }
 
 async function hasGalleryAccess(c: Context, event: EventRow): Promise<boolean> {
@@ -182,9 +174,9 @@ export const eventRoutes = new Hono()
         return c.json({ error: PLAN_FEATURE_ERRORS.customization }, 403);
       }
 
-      const newThemeProblem = await themeProblem(body.template, NEW_EVENT);
+      const newThemeProblem = await themeProblem(body.template);
       if (newThemeProblem) {
-        return c.json({ error: newThemeProblem.error }, newThemeProblem.status);
+        return c.json({ error: newThemeProblem }, 400);
       }
 
       if (body.povEnabled && !canUseFeature(NEW_EVENT, "pov")) {
@@ -529,9 +521,9 @@ export const eventRoutes = new Hono()
         return c.json({ error: PLAN_FEATURE_ERRORS.customization }, 403);
       }
 
-      const updateThemeProblem = await themeProblem(updates.template, event);
+      const updateThemeProblem = await themeProblem(updates.template);
       if (updateThemeProblem) {
-        return c.json({ error: updateThemeProblem.error }, updateThemeProblem.status);
+        return c.json({ error: updateThemeProblem }, 400);
       }
 
       if (

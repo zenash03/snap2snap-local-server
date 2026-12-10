@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckIcon, LockIcon } from "lucide-react";
+import { CheckIcon, SparklesIcon } from "lucide-react";
 import { useMemo } from "react";
 import { templateFontVar, themeToTemplate, type EventTemplate } from "@/lib/event-templates";
 import { useEventThemes } from "@/lib/use-event-themes";
@@ -65,14 +65,18 @@ export function EventTemplatePicker({
   value,
   onChange,
   eventName,
-  locked = false,
+  paidActive = true,
   className,
 }: {
   value: string;
   onChange: (id: string) => void;
   eventName?: string;
-  /** When true, only free themes can be picked; paid ones show as Premium. */
-  locked?: boolean;
+  /**
+   * Whether the event's plan covers paid themes. When false they can still be
+   * picked (and are saved), but carry a Premium badge: guests see them once
+   * the event is on Premium or Pro.
+   */
+  paidActive?: boolean;
   className?: string;
 }) {
   const themes = useEventThemes();
@@ -99,35 +103,28 @@ export function EventTemplatePicker({
     <div role="radiogroup" aria-label="Design template" className={gridClass}>
       {templates.map((template) => {
         const selected = template.id === value;
-        const unavailable = locked && template.tier === "paid";
+        const needsPlan = !paidActive && template.tier === "paid";
         return (
           <button
             key={template.id}
             type="button"
             role="radio"
             aria-checked={selected}
-            aria-disabled={unavailable || undefined}
-            title={unavailable ? "Available on Premium and Pro" : undefined}
-            onClick={() => {
-              if (!unavailable) onChange(template.id);
-            }}
+            title={needsPlan ? "Guests see this design once the event is on Premium or Pro" : undefined}
+            onClick={() => onChange(template.id)}
             className={cn(
               "group relative overflow-hidden rounded-xl border text-left transition-shadow outline-none focus-visible:ring-2 focus-visible:ring-ring",
               selected ? "border-primary ring-2 ring-primary" : "border-border",
-              unavailable ? "cursor-not-allowed" : !selected && "hover:shadow-md"
+              !selected && "hover:shadow-md"
             )}
           >
-            <EventTemplatePreview
-              template={template}
-              eventName={eventName}
-              className={unavailable ? "opacity-60 saturate-50" : undefined}
-            />
+            <EventTemplatePreview template={template} eventName={eventName} />
             <div className="border-t border-border bg-card px-2.5 py-2">
               <div className="flex items-center justify-between gap-1.5">
                 <span className="truncate text-xs font-semibold text-foreground">{template.name}</span>
-                {unavailable && (
+                {needsPlan && (
                   <span className="flex shrink-0 items-center gap-0.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">
-                    <LockIcon className="size-2.5" />
+                    <SparklesIcon className="size-2.5" />
                     Premium
                   </span>
                 )}

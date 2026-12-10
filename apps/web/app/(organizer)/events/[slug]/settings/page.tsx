@@ -35,6 +35,7 @@ import { ShareSheet } from "@/components/share-sheet";
 import { useBaseWebUrl } from "@/lib/use-base-web-url";
 import { useEventRoute } from "@/components/organizer/event-route-context";
 import { EventTemplatePicker } from "@/components/event-template-picker";
+import { useEventThemes } from "@/lib/use-event-themes";
 import {
   EventSettingsFormSkeleton,
   EventSettingsSkeleton,
@@ -169,6 +170,7 @@ export default function EventSettingsPage() {
   const [formBackgroundVariant, setFormBackgroundVariant] =
     useState<"dark" | "light">("dark");
   const [formTemplate, setFormTemplate] = useState("classic");
+  const themes = useEventThemes();
   const [formPOVEnabled, setFormPOVEnabled] = useState(false);
   const [formPovMaxPerGuest, setFormPovMaxPerGuest] = useState(0);
   const [formPovRevealAt, setFormPovRevealAt] = useState("");
@@ -441,7 +443,7 @@ export default function EventSettingsPage() {
     }
   };
 
-  // Paid themes need Premium/Pro; the picker locks them and the API checks again.
+  // Any design can be saved; a paid one reaches guests once the event is on Premium or Pro.
   const handleSaveTemplate = async () => {
     if (!event) return;
     setSaving(true);
@@ -451,7 +453,14 @@ export default function EventSettingsPage() {
         body: JSON.stringify({ template: formTemplate }),
       });
       setEvent((prev) => (prev ? { ...prev, ...updated } : updated));
-      showSuccessToast("Design saved", "Guests now see the new design on the event page and collage frames.");
+      const live = event.features?.customization ?? eventHasPaidPlan(event.plan, event.paymentStatus);
+      const waits = !live && themes?.find((theme) => theme.id === formTemplate)?.tier === "paid";
+      showSuccessToast(
+        "Design saved",
+        waits
+          ? "Guests see it once this event is on Premium or Pro."
+          : "Guests now see the new design on the event page and collage frames."
+      );
     } catch (err) {
       reportApiError(err, "Failed to save design");
     } finally {
@@ -633,6 +642,9 @@ export default function EventSettingsPage() {
   const hasPaid = eventHasPaidPlan(event.plan, event.paymentStatus);
   const canPassword = event.features?.passwordProtection ?? hasPaid;
   const canCustomize = event.features?.customization ?? hasPaid;
+  // A paid design can be saved on any plan; guests see it once the event is on Premium or Pro.
+  const formTheme = themes?.find((theme) => theme.id === formTemplate);
+  const designWaitsForPlan = !canCustomize && formTheme?.tier === "paid";
   const canPov = event.features?.pov ?? eventHasProPlan(event.plan, event.paymentStatus);
   const canReveal = event.features?.revealDate ?? eventHasProPlan(event.plan, event.paymentStatus);
   const canPhotoWall = event.features?.photoWall ?? hasPaid;
@@ -913,10 +925,9 @@ export default function EventSettingsPage() {
           <CardContent className="space-y-4">
             {!canCustomize && (
               <p className="rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground">
-                Designs other than Snap2Snap are included with Premium and Pro.
-                {event.template && event.template !== "classic"
-                  ? " Guests see the Snap2Snap design until this event is on Premium or Pro."
-                  : ""}
+                {designWaitsForPlan
+                  ? `${formTheme.name} is a Premium design. Guests see it once this event is on Premium or Pro; until then they see Snap2Snap.`
+                  : "Designs marked Premium can be chosen now and go live for guests once this event is on Premium or Pro."}
                 {ORGANIZER_PLANS_UI_ENABLED ? (
                   <>
                     {" "}
@@ -932,7 +943,7 @@ export default function EventSettingsPage() {
               value={formTemplate}
               onChange={setFormTemplate}
               eventName={event.name}
-              locked={!canCustomize}
+              paidActive={canCustomize}
             />
             <div className="flex flex-wrap items-center gap-3">
               <Button

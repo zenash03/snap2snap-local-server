@@ -112,11 +112,6 @@ export async function findPublishedTheme(id: string) {
   return theme?.status === "published" ? theme.definition : undefined;
 }
 
-/** Whether a theme needs Premium/Pro. Unknown ids count as paid. */
-export function themeRequiresPlan(theme: ThemeDefinition | undefined) {
-  return !theme || theme.tier === "paid";
-}
-
 /**
  * The theme guests actually see for an event. Falls back to the default
  * theme when the stored one is missing or hidden, or when it's a paid theme

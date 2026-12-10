@@ -15,6 +15,8 @@ import { invalidateOrganizerEventsCache } from "@/lib/organizer-events";
 import { EVENT_CATEGORIES, type EventCategory } from "@/lib/event-categories";
 import { cn } from "@/lib/utils";
 import { EventTemplatePicker } from "@/components/event-template-picker";
+import { suggestedThemeId } from "@/lib/event-templates";
+import { useEventThemes } from "@/lib/use-event-themes";
 
 import {
   EVENT_PLANS,
@@ -35,12 +37,19 @@ export function NewEventDialog({ open, onOpenChange }: NewEventDialogProps) {
   const [category, setCategory] = useState<EventCategory>("party");
   const [plan, setPlan] = useState<EventPlan>("free");
   const [creating, setCreating] = useState(false);
+  // Follows the category's suggested design until the organizer picks one.
+  const [pickedTemplate, setPickedTemplate] = useState<string | null>(null);
+  const themes = useEventThemes();
+  const template = pickedTemplate ?? (themes ? suggestedThemeId(themes, category) : "classic");
+  const selectedTheme = themes?.find((theme) => theme.id === template);
+  const paidPlanChosen = ORGANIZER_PLANS_UI_ENABLED && (plan === "premium" || plan === "pro");
 
   const resetForm = () => {
     setName("");
     setDate("");
     setCategory("party");
     setPlan("free");
+    setPickedTemplate(null);
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -57,6 +66,9 @@ export function NewEventDialog({ open, onOpenChange }: NewEventDialogProps) {
         name: name.trim(),
         category,
       };
+      if (selectedTheme) {
+        body.template = selectedTheme.id;
+      }
 
       if (date) {
         body.eventDate = new Date(date).toISOString();
@@ -153,11 +165,22 @@ export function NewEventDialog({ open, onOpenChange }: NewEventDialogProps) {
           <div className="space-y-2">
             <label className="text-xs font-medium">Design</label>
             <p className="text-[11px] text-muted-foreground">
-              New events start with the Snap2Snap design. Premium and Pro events can switch to any design in
-              event settings; it styles the guest page and the collage frames.
+              Styles the guest page and the collage frames. You can change it later in event settings.
             </p>
-            {/* New events are created on Free, so the paid designs show as a preview. */}
-            <EventTemplatePicker value="classic" onChange={() => undefined} eventName={name} locked />
+            {/* New events start on Free: paid designs can be chosen now and go live with Premium or Pro. */}
+            <EventTemplatePicker
+              value={template}
+              onChange={setPickedTemplate}
+              eventName={name}
+              paidActive={paidPlanChosen}
+            />
+            {selectedTheme?.tier === "paid" && (
+              <p className="rounded-lg bg-muted px-3 py-2 text-[11px] text-muted-foreground">
+                {paidPlanChosen
+                  ? `${selectedTheme.name} goes live for guests once checkout is complete.`
+                  : `${selectedTheme.name} is a Premium design. Guests see it once this event is on Premium or Pro; until then they see Snap2Snap.`}
+              </p>
+            )}
           </div>
 
           {ORGANIZER_PLANS_UI_ENABLED ? (
