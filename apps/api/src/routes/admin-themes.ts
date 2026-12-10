@@ -19,6 +19,14 @@ import {
 } from "@app/shared/validators";
 import { requireAdmin } from "../lib/admin-auth.js";
 import { invalidateThemeCatalog, loadThemeCatalog, type ThemeStatus } from "../lib/theme-catalog.js";
+import {
+  FrameImageError,
+  prepareFrameImage,
+  storeFrameImage,
+  THEME_ASSET_MAX_BYTES,
+  themeImageUrls,
+} from "../lib/theme-assets.js";
+import { getSignedReadUrl } from "../lib/r2.js";
 
 const JWT_SECRET = process.env.JWT_SECRET || "";
 const authenticate = jwt({ secret: JWT_SECRET, alg: "HS256" });
@@ -71,6 +79,7 @@ async function themeDetail(id: string) {
     eventCount: counts.get(id) ?? 0,
     updatedAt: row?.updatedAt ?? null,
     definition: entry.definition,
+    imageUrls: await themeImageUrls(entry.definition),
   };
 }
 
@@ -95,7 +104,7 @@ export const adminThemeRoutes = new Hono()
           a.definition.sortOrder - b.definition.sortOrder ||
           a.definition.name.localeCompare(b.definition.name)
       )
-      .map((entry) => ({
+      .map(async (entry) => ({
         id: entry.definition.id,
         name: entry.definition.name,
         description: entry.definition.description,
@@ -106,14 +115,40 @@ export const adminThemeRoutes = new Hono()
         isDefault: entry.definition.id === DEFAULT_THEME_ID,
         eventCount: counts.get(entry.definition.id) ?? 0,
         definition: entry.definition,
+        imageUrls: await themeImageUrls(entry.definition),
       }));
-    return c.json({ themes });
+    return c.json({ themes: await Promise.all(themes) });
   })
   .post("/validate", zValidator("json", adminThemeDefinitionSchema), async (c) => {
     const auth = await requireAdmin(c);
     if (!auth.ok) return auth.error;
     const result = validateTheme(c.req.valid("json").definition);
-    return c.json(result.ok ? { ok: true, theme: result.theme } : { ok: false, errors: result.errors });
+    return c.json(
+      result.ok
+        ? { ok: true, theme: result.theme, imageUrls: await themeImageUrls(result.theme) }
+        : { ok: false, errors: result.errors }
+    );
+  })
+  /**
+   * Upload a frame image (raw PNG body). Checks its size, finds the
+   * transparent photo window and stores it; returns the src to put in a
+   * theme's image frame, with the window it found.
+   */
+  .post("/assets", async (c) => {
+    const auth = await requireAdmin(c);
+    if (!auth.ok) return auth.error;
+
+    const body = Buffer.from(await c.req.arrayBuffer());
+    if (!body.length) return c.json({ error: "Choose a PNG to upload" }, 400);
+    if (body.length > THEME_ASSET_MAX_BYTES) return c.json({ error: "The image is over 5 MB. Export it smaller." }, 413);
+    try {
+      const { png, info } = await prepareFrameImage(body);
+      const src = await storeFrameImage(png);
+      return c.json({ src, url: await getSignedReadUrl(src), ...info }, 201);
+    } catch (error) {
+      if (error instanceof FrameImageError) return c.json({ error: error.message }, 400);
+      throw error;
+    }
   })
   .get("/:id", async (c) => {
     const auth = await requireAdmin(c);

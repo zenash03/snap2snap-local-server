@@ -2,7 +2,8 @@
 
 import { useMemo, useState, type CSSProperties } from "react";
 import { CameraIcon, HeartIcon, LayoutGridIcon, PlusIcon } from "lucide-react";
-import { CollageFrameThumb } from "@/components/collage-frame-canvas";
+import { CollageFrameThumb, ImageFrameThumb } from "@/components/collage-frame-canvas";
+import { COLLAGE_SIZES } from "@/lib/collage";
 import { FRAME_DESIGNS, resolveFontFamily } from "@/lib/collage-frames";
 import {
   framePaletteFor,
@@ -11,6 +12,7 @@ import {
   themeToTemplate,
   type EventTemplate,
   type ThemeDefinition,
+  type ThemeImageUrls,
 } from "@/lib/event-templates";
 import { cn } from "@/lib/utils";
 
@@ -80,11 +82,20 @@ function SampleGallery({ template }: { template: EventTemplate }) {
  * A phone-sized mock of the guest page and the theme's collage frames,
  * styled only by the theme (its tokens are scoped to this element).
  */
-export function ThemePreview({ theme, eventName = "Anna & Ben's Wedding" }: { theme: ThemeDefinition; eventName?: string }) {
+export function ThemePreview({
+  theme,
+  imageUrls,
+  eventName = "Anna & Ben's Wedding",
+}: {
+  theme: ThemeDefinition;
+  /** Loadable URLs for uploaded frame images. */
+  imageUrls?: ThemeImageUrls | null;
+  eventName?: string;
+}) {
   const [lightAlbum, setLightAlbum] = useState(false);
   const template = useMemo(
-    () => themeToTemplate(theme, lightAlbum ? "light" : "dark"),
-    [theme, lightAlbum]
+    () => themeToTemplate(theme, lightAlbum ? "light" : "dark", imageUrls),
+    [theme, lightAlbum, imageUrls]
   );
   const c = template.colors;
   const style: CSSProperties = {
@@ -181,6 +192,23 @@ export function ThemePreview({ theme, eventName = "Anna & Ben's Wedding" }: { th
               {template.frameOptions[id]?.label ?? FRAME_DESIGNS[id].label}
             </div>
           ))}
+          {template.imageFrames.map((frame) =>
+            COLLAGE_SIZES.filter((size) => frame.images[size.id]).map((size) => {
+              const image = frame.images[size.id]!;
+              return (
+                <div key={`${frame.key}-${size.id}`} className="flex flex-col items-center gap-1 text-[11px] text-white/80">
+                  <ImageFrameThumb
+                    url={image.url}
+                    area={image.area}
+                    aspect={size.height / size.width}
+                    background={frame.background}
+                    width={72}
+                  />
+                  {frame.label} · {size.label}
+                </div>
+              );
+            })
+          )}
         </div>
       </div>
     </div>

@@ -1,7 +1,7 @@
 {
   "$schema": "./theme.schema.json",
   "id": "elegant",
-  "version": 2,
+  "version": 3,
   "name": "Elegant",
   "description": "Ivory, gold and serif type for weddings and formal dinners.",
   "tier": "paid",
@@ -57,6 +57,47 @@
   "collage": {
     "defaultFilter": "golden",
     "frames": [
+      {
+        "style": "image",
+        "label": "Golden arch",
+        "images": {
+          "story": {
+            "src": "/theme-frames/elegant-arch-story.png",
+            "area": {
+              "x": 0.089,
+              "y": 0.078,
+              "w": 0.822,
+              "h": 0.693
+            }
+          },
+          "post": {
+            "src": "/theme-frames/elegant-arch-post.png",
+            "area": {
+              "x": 0.089,
+              "y": 0.081,
+              "w": 0.822,
+              "h": 0.696
+            }
+          },
+          "square": {
+            "src": "/theme-frames/elegant-arch-square.png",
+            "area": {
+              "x": 0.089,
+              "y": 0.083,
+              "w": 0.822,
+              "h": 0.685
+            }
+          }
+        },
+        "background": "#FAF5EC",
+        "text": {
+          "y": 0.875,
+          "color": "#5C4524",
+          "size": 0.042,
+          "font": "heading",
+          "date": true
+        }
+      },
       {
         "style": "elegant"
       },

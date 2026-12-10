@@ -437,3 +437,40 @@ export function resolveFontFamily(variable: string, fallback = "sans-serif") {
   const value = getComputedStyle(document.documentElement).getPropertyValue(variable).trim();
   return value ? `${value}, ${fallback}` : fallback;
 }
+
+// ── Image frames (a designed PNG with a transparent photo window) ──────
+
+export type ImageFrameDrawInput = {
+  image: CanvasImageSource | null;
+  width: number;
+  height: number;
+  fonts: FrameFonts;
+  text: FrameText;
+  /** Where and how the event name is printed; none prints nothing. */
+  style?: { y: number; color: string; size: number; font?: "heading" | "body"; date?: boolean } | null;
+};
+
+/** Draws an image frame over the photos, then the event name (and date) on top. */
+export function drawImageFrameOver(ctx: Ctx, input: ImageFrameDrawInput) {
+  const { width, height, style } = input;
+  if (input.image) ctx.drawImage(input.image, 0, 0, width, height);
+  if (!style || !input.text.title) return;
+  const family = style.font === "body" ? input.fonts.body : input.fonts.heading;
+  const maxWidth = width * 0.84;
+  const font = (size: number) => `700 ${size}px ${family}`;
+  // A little under the full width, so rounding never tips the name into "…".
+  const size = fitSize(ctx, input.text.title, font, style.size * height, maxWidth * 0.97);
+  const subtitle = style.date !== false ? input.text.subtitle : undefined;
+  const titleY = subtitle ? style.y * height - size * 0.32 : style.y * height;
+  text(ctx, input.text.title, width / 2, titleY, { font: font(size), color: style.color, maxWidth });
+  if (subtitle) {
+    ctx.globalAlpha = 0.8;
+    text(ctx, subtitle, width / 2, titleY + size * 0.95, {
+      font: `600 ${Math.round(size * 0.42)}px ${input.fonts.body}`,
+      color: style.color,
+      maxWidth,
+      spacing: size * 0.04,
+    });
+    ctx.globalAlpha = 1;
+  }
+}

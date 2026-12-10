@@ -164,7 +164,8 @@ const cameraSchema = z
   })
   .strict();
 
-const frameSchema = z
+/** A frame drawn by the app in one of the built-in styles. */
+const designFrameSchema = z
   .object({
     style: z.enum(THEME_FRAME_STYLES),
     /** Name shown under the thumbnail; defaults to the style's own name. */
@@ -178,6 +179,70 @@ const frameSchema = z
     tagline: z.string().trim().min(1).max(32).optional(),
   })
   .strict();
+
+/**
+ * Where a frame image lives: a file shipped with the web app
+ * (apps/web/public/theme-frames/…) or one uploaded in admin (theme-assets/…).
+ */
+export const THEME_FRAME_IMAGE_SRC = /^(\/theme-frames\/[a-z0-9][a-z0-9-]*|theme-assets\/[a-z0-9-]+)\.png$/;
+
+/** Collage sizes and their pixel dimensions (apps/web/lib/collage.ts). */
+export const THEME_FRAME_SIZES = {
+  story: { width: 1080, height: 1920 },
+  post: { width: 1080, height: 1350 },
+  square: { width: 1080, height: 1080 },
+} as const;
+export type ThemeFrameSize = keyof typeof THEME_FRAME_SIZES;
+
+const fraction = z.number().min(0).max(1);
+
+const frameImageSchema = z
+  .object({
+    src: z.string().regex(THEME_FRAME_IMAGE_SRC, "Use /theme-frames/<name>.png or an uploaded theme-assets/<id>.png"),
+    /** Where the photos go, as fractions of the image (the transparent window). */
+    area: z
+      .object({ x: fraction, y: fraction, w: fraction.gt(0), h: fraction.gt(0) })
+      .strict()
+      .refine((a) => a.x + a.w <= 1.0001 && a.y + a.h <= 1.0001, "The photo area must fit inside the image"),
+  })
+  .strict();
+
+/**
+ * A frame made from a designed PNG (Canva, Figma…) with a transparent window
+ * for the photos. One image per collage size; sizes without one don't offer it.
+ */
+const imageFrameSchema = z
+  .object({
+    style: z.literal("image"),
+    label: z.string().trim().min(1).max(24),
+    images: z
+      .object({
+        story: frameImageSchema.optional(),
+        post: frameImageSchema.optional(),
+        square: frameImageSchema.optional(),
+      })
+      .strict()
+      .refine((images) => Boolean(images.story || images.post || images.square), "Add at least one image"),
+    /** Fills the window behind the photos (spacing and empty cells). */
+    background: hex.optional(),
+    /** The event name (and date) printed over the image. */
+    text: z
+      .object({
+        /** Vertical centre of the name, as a fraction of the height. */
+        y: fraction,
+        color: hex,
+        /** Font size as a fraction of the height. */
+        size: z.number().min(0.015).max(0.1),
+        font: z.enum(["heading", "body"]).default("heading"),
+        /** Print the date under the name. */
+        date: z.boolean().default(true),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();
+
+const frameSchema = z.union([designFrameSchema, imageFrameSchema]);
 
 const paletteSchema = z
   .object({
@@ -226,6 +291,17 @@ export type ThemeDefinition = z.infer<typeof themeDefinitionSchema>;
 export type ThemeColors = z.infer<typeof colorsSchema>;
 export type ThemeBackdrop = z.infer<typeof backdropSchema>;
 export type ThemeFrame = z.infer<typeof frameSchema>;
+export type ThemeImageFrame = z.infer<typeof imageFrameSchema>;
+
+/** Every frame image a theme refers to. */
+export function themeFrameImageSources(theme: ThemeDefinition): string[] {
+  const sources = new Set<string>();
+  for (const frame of theme.collage.frames) {
+    if (frame.style !== "image") continue;
+    for (const image of Object.values(frame.images)) if (image) sources.add(image.src);
+  }
+  return [...sources];
+}
 
 // ── Contrast ───────────────────────────────────────────────────────────
 

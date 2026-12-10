@@ -5,6 +5,8 @@ import { cellRects, collageLayout, photoArea } from "@/lib/collage";
 import {
   drawFrameOver,
   drawFrameUnder,
+  drawImageFrameOver,
+  type ImageFrameDrawInput,
   type FrameDesignId,
   type FrameDrawInput,
   type FrameFonts,
@@ -113,4 +115,51 @@ export function CollageFrameThumb({
     drawFrameOver(ctx, input);
   });
   return <canvas ref={ref} aria-hidden className="block rounded-md" style={{ width, height }} />;
+}
+
+/** An image frame (and its event name) over the collage preview. */
+export function ImageFrameLayer({ input, scale }: { input: ImageFrameDrawInput & { image: HTMLImageElement | null }; scale: number }) {
+  const { image, ...rest } = input;
+  const ref = useCanvasPaint(
+    input.width * scale,
+    input.height * scale,
+    scale,
+    `${image?.src ?? ""}|${JSON.stringify(rest)}`,
+    (ctx) => drawImageFrameOver(ctx, input)
+  );
+  return <canvas ref={ref} aria-hidden className="pointer-events-none absolute inset-0 size-full" />;
+}
+
+/**
+ * A small preview of an image frame: grey where the photos go, the frame image
+ * on top. Plain elements, so it works with any image URL.
+ */
+export function ImageFrameThumb({
+  url,
+  area,
+  aspect,
+  background,
+  width = 56,
+}: {
+  url: string;
+  area: { x: number; y: number; w: number; h: number };
+  /** Height divided by width. */
+  aspect: number;
+  background?: string;
+  width?: number;
+}) {
+  return (
+    <span
+      aria-hidden
+      className="relative block overflow-hidden rounded-md"
+      style={{ width, height: Math.round(width * aspect), background: background ?? "#ffffff" }}
+    >
+      <span
+        className="absolute bg-[#9CA3AF]"
+        style={{ left: `${area.x * 100}%`, top: `${area.y * 100}%`, width: `${area.w * 100}%`, height: `${area.h * 100}%` }}
+      />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={url} alt="" className="absolute inset-0 size-full" />
+    </span>
+  );
 }

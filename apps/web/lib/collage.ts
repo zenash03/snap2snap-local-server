@@ -129,8 +129,16 @@ export const MAX_COLLAGE_PHOTOS = Math.max(...COLLAGE_LAYOUTS.map((l) => l.cells
 
 // ── Frame styles ───────────────────────────────────────────────────────
 
-/** Built-in styles, the organizer's uploaded frame ("event"), or a themed design. */
-export type FrameStyle = "clean" | "polaroid" | "event" | FrameDesignId;
+/**
+ * Built-in styles, the organizer's uploaded frame ("event"), a themed design,
+ * or one of the theme's image frames ("image:<index>").
+ */
+export type FrameStyle = "clean" | "polaroid" | "event" | FrameDesignId | `image:${number}`;
+
+export const isImageFrameStyle = (style: FrameStyle): style is `image:${number}` => style.startsWith("image:");
+
+/** Index into the template's image frames, or -1. */
+export const imageFrameIndex = (style: FrameStyle) => (isImageFrameStyle(style) ? Number(style.slice(6)) : -1);
 
 export const BACKGROUND_SWATCHES = [
   "#ffffff",
@@ -152,12 +160,25 @@ export type CollageGeometryInput = {
   /** Gap between photos and around the edge, in canvas pixels. */
   spacing: number;
   frameStyle: FrameStyle;
+  /** The photo window of an image frame, as fractions of the canvas. */
+  imageArea?: { x: number; y: number; w: number; h: number } | null;
 };
 
 export type PixelRect = { x: number; y: number; w: number; h: number };
 
 /** The area photos are laid out in (the canvas minus any polaroid strip). */
-export function photoArea({ width, height, spacing, frameStyle }: CollageGeometryInput): PixelRect {
+export function photoArea({ width, height, spacing, frameStyle, imageArea }: CollageGeometryInput): PixelRect {
+  if (isImageFrameStyle(frameStyle) && imageArea) {
+    // The photos fill the window, with the border slider as an inner margin.
+    const x = imageArea.x * width + spacing;
+    const y = imageArea.y * height + spacing;
+    return {
+      x,
+      y,
+      w: Math.max(1, imageArea.w * width - spacing * 2),
+      h: Math.max(1, imageArea.h * height - spacing * 2),
+    };
+  }
   if (isFrameDesign(frameStyle)) {
     const inset = frameInsets(frameStyle, width, height, spacing);
     return {

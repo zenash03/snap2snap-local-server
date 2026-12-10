@@ -1,7 +1,9 @@
 import {
   drawFrameOver,
   drawFrameUnder,
+  drawImageFrameOver,
   isFrameDesign,
+  type ImageFrameDrawInput,
   type FrameDrawInput,
   type FrameFonts,
   type FramePalette,
@@ -40,6 +42,13 @@ export type CollageRenderSpec = {
   label?: { title: string; subtitle?: string } | null;
   /** Colours and fonts for themed frame designs (frameStyle is a FrameDesignId). */
   design?: { palette: FramePalette; fonts: FrameFonts; tagline?: string } | null;
+  /** A theme image frame (frameStyle is "image:<n>"): drawn over the photos. */
+  imageFrame?: {
+    image: HTMLImageElement | null;
+    area: { x: number; y: number; w: number; h: number };
+    fonts: FrameFonts;
+    text?: ImageFrameDrawInput["style"];
+  } | null;
 };
 
 const FONT_STACK = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
@@ -113,6 +122,7 @@ export function renderCollage(spec: CollageRenderSpec) {
     layout: spec.layout,
     spacing: spec.spacing,
     frameStyle: spec.frameStyle,
+    imageArea: spec.imageFrame?.area,
   };
   const frameInput: FrameDrawInput | null =
     isFrameDesign(spec.frameStyle) && spec.design
@@ -194,6 +204,17 @@ export function renderCollage(spec: CollageRenderSpec) {
   }
 
   if (frameInput) drawFrameOver(ctx, frameInput);
+
+  if (spec.imageFrame) {
+    drawImageFrameOver(ctx, {
+      image: spec.imageFrame.image,
+      width: spec.width,
+      height: spec.height,
+      fonts: spec.imageFrame.fonts,
+      text: spec.label ?? { title: "" },
+      style: spec.imageFrame.text,
+    });
+  }
 
   if (spec.frameStyle === "event" && spec.frameImage) {
     ctx.drawImage(spec.frameImage, 0, 0, spec.width, spec.height);

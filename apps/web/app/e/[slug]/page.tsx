@@ -83,6 +83,8 @@ type PublicEvent = {
   template?: string;
   /** The resolved theme (plan rules already applied by the API). */
   theme?: ThemeDefinition;
+  /** Loadable URLs for the theme's uploaded frame images. */
+  themeImages?: Record<string, string>;
   povEnabled: boolean;
   povMaxPerGuest: number;
   povRevealAt: string | null;
@@ -624,7 +626,7 @@ export default function GuestEventPage() {
   };
 
   const template = useMemo(
-    () => (event ? themeToTemplate(event.theme, event.backgroundVariant) : null),
+    () => (event ? themeToTemplate(event.theme, event.backgroundVariant, event.themeImages) : null),
     [event]
   );
   useGuestTemplateOnRoot(template);

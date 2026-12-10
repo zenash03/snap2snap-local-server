@@ -118,7 +118,8 @@ export async function apiFetch<T = unknown>(path: string, options: RequestInit =
 
   const headers: Record<string, string> = {
     ...(options.headers as Record<string, string> | undefined),
-    "Content-Type": options.body
+    // JSON for string bodies; files (Blob, ArrayBuffer) keep the type given.
+    "Content-Type": typeof options.body === "string"
       ? "application/json"
       : (options.headers as Record<string, string> | undefined)?.["Content-Type"] ?? "",
   };

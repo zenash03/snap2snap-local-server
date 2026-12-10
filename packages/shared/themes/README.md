@@ -32,6 +32,36 @@ Admins can also make themes without a code change, at **/admin/themes**:
 - Built-in themes are read-only there (their source is the file here); you can publish or hide them.
   The default theme (`classic`) is always published.
 - **Export JSON** downloads a theme, e.g. to turn a custom theme into a built-in file here.
+- **Upload frame image** adds a designed PNG frame (see below). The image is stored in R2 and the JSON gets
+  its `theme-assets/…` key and the photo window, found automatically.
+
+## Image frames
+
+Besides the built-in frame styles, a frame can be a PNG designed in Canva, Figma or similar, with a
+**transparent window** where the collage photos show through:
+
+```json
+{
+  "style": "image",
+  "label": "Golden arch",
+  "images": {
+    "story": { "src": "/theme-frames/elegant-arch-story.png", "area": { "x": 0.089, "y": 0.078, "w": 0.822, "h": 0.693 } },
+    "square": { "src": "theme-assets/2b0c….png", "area": { "x": 0.089, "y": 0.083, "w": 0.822, "h": 0.685 } }
+  },
+  "background": "#FAF5EC",
+  "text": { "y": 0.875, "color": "#5C4524", "size": 0.042, "font": "heading", "date": true }
+}
+```
+
+- **Sizes:** one image per collage size, at 1080×1920 (`story`), 1080×1350 (`post`) or 1080×1080 (`square`).
+  Guests only see the frame in the sizes it has.
+- **`src`:** a file in `apps/web/public/theme-frames/` (for built-in themes), or an upload from the admin page.
+- **`area`:** the photo window as fractions of the image. The upload finds it for you; for bundled files,
+  upload the PNG once in admin to read it, or measure it.
+- **`background`:** fills the window behind the photos; leave it out to let guests pick a colour.
+- **`text`:** the event name (and the date, unless `date` is `false`) printed by the app, centred at `y`
+  (a fraction of the height), `size` as a fraction of the height. Leave it out for frames that carry no
+  text. Long names shrink to fit.
 
 ## Reference
 
@@ -50,6 +80,7 @@ Admins can also make themes without a code change, at **/admin/themes**:
 | `collage.defaultFilter` | Any collage filter id, e.g. `golden`, `vivid`, `retro` (see `theme.schema.json`) |
 | `collage.frames[].style` | `band`, `elegant`, `filmstrip`, `confetti`, `neon`, `magazine`, `header` |
 | `collage.frames[]` options | `label` (name under the thumbnail), `colors` (`paper`, `ink`, `accent`, `accentInk`), `tagline` (the Cover frame's corner text) |
+| `collage.frames[].style: "image"` | A PNG frame: `label`, `images` (`story` / `post` / `square`: `src` + `area`), `background`, `text`. See **Image frames** |
 | `lightVariant` | Optional palette used when the organizer set the album background to light |
 
 Fonts are loaded by `apps/web/app/fonts.ts`. To add one: add it there (with `preload: false`), add its key to

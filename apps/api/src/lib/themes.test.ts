@@ -3,6 +3,7 @@ import {
   contrastRatio,
   DEFAULT_THEME_ID,
   loadBuiltinThemes,
+  themeFrameImageSources,
   validateTheme,
   type ThemeDefinition,
 } from "@app/shared/themes";
@@ -90,5 +91,42 @@ describe("contrastRatio", () => {
   it("matches the WCAG extremes", () => {
     expect(contrastRatio("#000000", "#FFFFFF")).toBeCloseTo(21, 0);
     expect(contrastRatio("#777777", "#777777")).toBe(1);
+  });
+});
+
+describe("image frames", () => {
+  const area = { x: 0.1, y: 0.1, w: 0.8, h: 0.7 };
+  const frame = (changes: Record<string, unknown>) =>
+    withChanges({
+      collage: {
+        frames: [{ style: "image", label: "Arch", images: { story: { src: "/theme-frames/arch.png", area } }, ...changes }],
+      },
+    });
+
+  it("accepts bundled and uploaded images, and lists their sources", () => {
+    const result = validateTheme(
+      frame({
+        images: { story: { src: "/theme-frames/arch.png", area }, post: { src: "theme-assets/4f1c-9a.png", area } },
+        text: { y: 0.88, color: "#5C4524", size: 0.04 },
+      })
+    );
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(themeFrameImageSources(result.theme)).toEqual(["/theme-frames/arch.png", "theme-assets/4f1c-9a.png"]);
+      const text = (result.theme.collage.frames[0] as { text?: unknown }).text;
+      expect(text).toEqual({ y: 0.88, color: "#5C4524", size: 0.04, font: "heading", date: true });
+    }
+  });
+
+  it("rejects outside links, missing images and windows that don't fit", () => {
+    const results = [
+      validateTheme(frame({ images: { story: { src: "https://example.com/a.png", area } } })),
+      validateTheme(frame({ images: { story: { src: "/theme-frames/../secret.png", area } } })),
+      validateTheme(frame({ images: {} })),
+      validateTheme(frame({ images: { story: { src: "/theme-frames/a.png", area: { x: 0.5, y: 0, w: 0.8, h: 1 } } } })),
+      validateTheme(frame({ label: undefined })),
+      validateTheme(frame({ images: { wide: { src: "/theme-frames/a.png", area } } })),
+    ];
+    for (const result of results) expect(result.ok).toBe(false);
   });
 });

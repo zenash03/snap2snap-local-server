@@ -1,5 +1,6 @@
 import { DEFAULT_THEME_ID } from "@app/shared/themes";
 import { findPublishedTheme, resolveEventTheme } from "../lib/theme-catalog.js";
+import { themeImageUrls } from "../lib/theme-assets.js";
 import { Hono, type Context } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { jwt, sign, verify as jwtVerify } from "hono/jwt";
@@ -1143,6 +1144,7 @@ export const publicEventRoutes = new Hono()
       backgroundVariant: event.backgroundVariant,
       template: theme.id,
       theme,
+      themeImages: await themeImageUrls(theme),
       povEnabled: canUseFeature(event, "pov") && event.povEnabled,
       povMaxPerGuest: event.povMaxPerGuest,
       povRevealAt: event.povRevealAt,

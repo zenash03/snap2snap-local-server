@@ -736,57 +736,272 @@
             "frames": {
               "type": "array",
               "items": {
-                "type": "object",
-                "properties": {
-                  "style": {
-                    "type": "string",
-                    "enum": [
-                      "band",
-                      "elegant",
-                      "filmstrip",
-                      "confetti",
-                      "neon",
-                      "magazine",
-                      "header"
-                    ]
-                  },
-                  "label": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 24
-                  },
-                  "colors": {
+                "anyOf": [
+                  {
                     "type": "object",
                     "properties": {
-                      "paper": {
+                      "style": {
                         "type": "string",
-                        "pattern": "^#[0-9a-fA-F]{6}$"
+                        "enum": [
+                          "band",
+                          "elegant",
+                          "filmstrip",
+                          "confetti",
+                          "neon",
+                          "magazine",
+                          "header"
+                        ]
                       },
-                      "ink": {
+                      "label": {
                         "type": "string",
-                        "pattern": "^#[0-9a-fA-F]{6}$"
+                        "minLength": 1,
+                        "maxLength": 24
                       },
-                      "accent": {
-                        "type": "string",
-                        "pattern": "^#[0-9a-fA-F]{6}$"
+                      "colors": {
+                        "type": "object",
+                        "properties": {
+                          "paper": {
+                            "type": "string",
+                            "pattern": "^#[0-9a-fA-F]{6}$"
+                          },
+                          "ink": {
+                            "type": "string",
+                            "pattern": "^#[0-9a-fA-F]{6}$"
+                          },
+                          "accent": {
+                            "type": "string",
+                            "pattern": "^#[0-9a-fA-F]{6}$"
+                          },
+                          "accentInk": {
+                            "type": "string",
+                            "pattern": "^#[0-9a-fA-F]{6}$"
+                          }
+                        },
+                        "additionalProperties": false
                       },
-                      "accentInk": {
+                      "tagline": {
                         "type": "string",
-                        "pattern": "^#[0-9a-fA-F]{6}$"
+                        "minLength": 1,
+                        "maxLength": 32
                       }
                     },
+                    "required": [
+                      "style"
+                    ],
                     "additionalProperties": false
                   },
-                  "tagline": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 32
+                  {
+                    "type": "object",
+                    "properties": {
+                      "style": {
+                        "type": "string",
+                        "const": "image"
+                      },
+                      "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 24
+                      },
+                      "images": {
+                        "type": "object",
+                        "properties": {
+                          "story": {
+                            "type": "object",
+                            "properties": {
+                              "src": {
+                                "type": "string",
+                                "pattern": "^(\\/theme-frames\\/[a-z0-9][a-z0-9-]*|theme-assets\\/[a-z0-9-]+)\\.png$"
+                              },
+                              "area": {
+                                "type": "object",
+                                "properties": {
+                                  "x": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1
+                                  },
+                                  "y": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1
+                                  },
+                                  "w": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1,
+                                    "exclusiveMinimum": 0
+                                  },
+                                  "h": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1,
+                                    "exclusiveMinimum": 0
+                                  }
+                                },
+                                "required": [
+                                  "x",
+                                  "y",
+                                  "w",
+                                  "h"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "src",
+                              "area"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "post": {
+                            "type": "object",
+                            "properties": {
+                              "src": {
+                                "type": "string",
+                                "pattern": "^(\\/theme-frames\\/[a-z0-9][a-z0-9-]*|theme-assets\\/[a-z0-9-]+)\\.png$"
+                              },
+                              "area": {
+                                "type": "object",
+                                "properties": {
+                                  "x": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1
+                                  },
+                                  "y": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1
+                                  },
+                                  "w": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1,
+                                    "exclusiveMinimum": 0
+                                  },
+                                  "h": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1,
+                                    "exclusiveMinimum": 0
+                                  }
+                                },
+                                "required": [
+                                  "x",
+                                  "y",
+                                  "w",
+                                  "h"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "src",
+                              "area"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "square": {
+                            "type": "object",
+                            "properties": {
+                              "src": {
+                                "type": "string",
+                                "pattern": "^(\\/theme-frames\\/[a-z0-9][a-z0-9-]*|theme-assets\\/[a-z0-9-]+)\\.png$"
+                              },
+                              "area": {
+                                "type": "object",
+                                "properties": {
+                                  "x": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1
+                                  },
+                                  "y": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1
+                                  },
+                                  "w": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1,
+                                    "exclusiveMinimum": 0
+                                  },
+                                  "h": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1,
+                                    "exclusiveMinimum": 0
+                                  }
+                                },
+                                "required": [
+                                  "x",
+                                  "y",
+                                  "w",
+                                  "h"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "src",
+                              "area"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "background": {
+                        "type": "string",
+                        "pattern": "^#[0-9a-fA-F]{6}$"
+                      },
+                      "text": {
+                        "type": "object",
+                        "properties": {
+                          "y": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "color": {
+                            "type": "string",
+                            "pattern": "^#[0-9a-fA-F]{6}$"
+                          },
+                          "size": {
+                            "type": "number",
+                            "minimum": 0.015,
+                            "maximum": 0.1
+                          },
+                          "font": {
+                            "type": "string",
+                            "enum": [
+                              "heading",
+                              "body"
+                            ],
+                            "default": "heading"
+                          },
+                          "date": {
+                            "type": "boolean",
+                            "default": true
+                          }
+                        },
+                        "required": [
+                          "y",
+                          "color",
+                          "size"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "style",
+                      "label",
+                      "images"
+                    ],
+                    "additionalProperties": false
                   }
-                },
-                "required": [
-                  "style"
-                ],
-                "additionalProperties": false
+                ]
               },
               "minItems": 1,
               "maxItems": 8

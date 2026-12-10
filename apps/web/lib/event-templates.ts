@@ -59,12 +59,36 @@ export type ThemeBackdrop =
 export type GalleryLayout = "masonry" | "grid" | "polaroid";
 export type GalleryGap = "tight" | "normal" | "airy";
 
-export type ThemeFrame = {
+export type ThemeDesignFrame = {
   style: FrameDesignId;
   label?: string;
   colors?: { paper?: string; ink?: string; accent?: string; accentInk?: string };
   tagline?: string;
 };
+
+/** Where the photos go in a frame image, as fractions of the image. */
+export type FrameImageArea = { x: number; y: number; w: number; h: number };
+
+export type ImageFrameText = {
+  y: number;
+  color: string;
+  size: number;
+  font?: "heading" | "body";
+  date?: boolean;
+};
+
+/** A frame made from an uploaded or bundled PNG with a transparent photo window. */
+export type ThemeImageFrame = {
+  style: "image";
+  label: string;
+  images: Partial<Record<CollageSizeKey, { src: string; area: FrameImageArea }>>;
+  background?: string;
+  text?: ImageFrameText;
+};
+
+export type ThemeFrame = ThemeDesignFrame | ThemeImageFrame;
+
+export type CollageSizeKey = "story" | "post" | "square";
 
 export type ThemeDefinition = {
   id: string;
@@ -90,7 +114,26 @@ export type ThemeDefinition = {
 const isThemeFont = (value: unknown): value is ThemeFont =>
   typeof value === "string" && (THEME_FONTS as readonly string[]).includes(value);
 
-export type FrameOptions = Pick<ThemeFrame, "label" | "colors" | "tagline">;
+export type FrameOptions = Pick<ThemeDesignFrame, "label" | "colors" | "tagline">;
+
+/** An image frame ready to draw: its images resolved to URLs the browser can load. */
+export type TemplateImageFrame = {
+  /** The collage frame style id: "image:<index>". */
+  key: `image:${number}`;
+  label: string;
+  images: Partial<Record<CollageSizeKey, { url: string; area: FrameImageArea }>>;
+  background?: string;
+  text?: ImageFrameText;
+};
+
+/** Theme frame image sources mapped to loadable URLs (signed storage links). */
+export type ThemeImageUrls = Record<string, string>;
+
+/** The URL to load a frame image from: bundled files as they are, uploads via the map. */
+export function frameImageUrl(src: string, urls?: ThemeImageUrls | null) {
+  if (src.startsWith("/")) return src;
+  return urls?.[src] ?? null;
+}
 
 export type EventTemplate = {
   id: string;
@@ -105,6 +148,10 @@ export type EventTemplate = {
   backdrop?: string;
   /** Themed collage frames offered to guests, best first. */
   frames: FrameDesignId[];
+  /** Designed-image frames (PNG with a transparent window), in theme order. */
+  imageFrames: TemplateImageFrame[];
+  /** Every themed frame (designs and image frames) in the theme's order. */
+  frameOrder: (FrameDesignId | TemplateImageFrame["key"])[];
   /** Per-frame label, colours and tagline from the theme. */
   frameOptions: Partial<Record<FrameDesignId, FrameOptions>>;
   /** Value for the --radius token (cards, tiles, inputs, dialogs). */
@@ -219,13 +266,39 @@ export function backdropCss(backdrop: ThemeBackdrop): string | undefined {
  */
 export function themeToTemplate(
   theme: ThemeDefinition | null | undefined,
-  backgroundVariant?: string | null
+  backgroundVariant?: string | null,
+  imageUrls?: ThemeImageUrls | null
 ): EventTemplate {
   const t = theme ?? CLASSIC_THEME;
   const palette = backgroundVariant === "light" && t.lightVariant ? t.lightVariant : t;
   const frameOptions: EventTemplate["frameOptions"] = {};
+  const designFrames: FrameDesignId[] = [];
+  const imageFrames: TemplateImageFrame[] = [];
+  const frameOrder: EventTemplate["frameOrder"] = [];
   for (const frame of t.collage.frames) {
+    if (frame.style === "image") {
+      const images: TemplateImageFrame["images"] = {};
+      for (const [size, image] of Object.entries(frame.images) as [CollageSizeKey, { src: string; area: FrameImageArea }][]) {
+        const url = image ? frameImageUrl(image.src, imageUrls) : null;
+        if (url) images[size] = { url, area: image.area };
+      }
+      // A frame whose images can't be loaded isn't offered.
+      if (!Object.keys(images).length) continue;
+      frameOrder.push(`image:${imageFrames.length}`);
+      imageFrames.push({
+        key: `image:${imageFrames.length}`,
+        label: frame.label,
+        images,
+        background: frame.background,
+        text: frame.text,
+      });
+      continue;
+    }
     const { style, ...options } = frame;
+    if (!designFrames.includes(style)) {
+      designFrames.push(style);
+      frameOrder.push(style);
+    }
     frameOptions[style] = options;
   }
   return {
@@ -238,7 +311,9 @@ export function themeToTemplate(
     bodyFont: isThemeFont(t.fonts.body) ? t.fonts.body : "nunito-sans",
     colors: palette.colors,
     backdrop: backdropCss(palette.backdrop),
-    frames: [...new Set(t.collage.frames.map((frame) => frame.style))],
+    frames: designFrames,
+    imageFrames,
+    frameOrder,
     frameOptions,
     radius: RADIUS[t.shape?.radius ?? "soft"] ?? RADIUS.soft,
     buttons: t.shape?.buttons ?? null,

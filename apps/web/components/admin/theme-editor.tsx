@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { CopyIcon, DownloadIcon, Trash2Icon } from "lucide-react";
+import { CopyIcon, DownloadIcon, ImagePlusIcon, Trash2Icon } from "lucide-react";
 import { apiFetch, reportApiError, showSuccessToast } from "@/lib/api";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
-import type { ThemeDefinition } from "@/lib/event-templates";
+import { showErrorAlert } from "@/lib/error-alert";
+import type { ThemeDefinition, ThemeImageUrls } from "@/lib/event-templates";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ThemePreview } from "@/components/admin/theme-preview";
 import { cn } from "@/lib/utils";
@@ -20,7 +21,46 @@ export type AdminTheme = {
   isDefault: boolean;
   eventCount: number;
   definition: ThemeDefinition;
+  /** Loadable URLs for the theme's uploaded frame images. */
+  imageUrls?: ThemeImageUrls;
 };
+
+type UploadedFrame = {
+  src: string;
+  url: string | null;
+  size: "story" | "post" | "square";
+  area: { x: number; y: number; w: number; h: number };
+};
+
+type JsonFrame = { style: string; label?: string; images?: Record<string, unknown> };
+
+/**
+ * Puts an uploaded frame image into the theme JSON: into the last image frame
+ * that has no image for this size yet, otherwise as a new image frame.
+ * Returns the new JSON text and what was done, or an error.
+ */
+export function addFrameImageToJson(text: string, upload: UploadedFrame): { text: string; message: string } | { error: string } {
+  let theme: { collage?: { frames?: JsonFrame[] } };
+  try {
+    theme = JSON.parse(text);
+  } catch {
+    return { error: "Fix the JSON first, then add the image." };
+  }
+  const frames = theme.collage?.frames;
+  if (!Array.isArray(frames)) return { error: "The theme needs a collage.frames list." };
+  const image = { src: upload.src, area: upload.area };
+  const target = [...frames].reverse().find((frame) => frame.style === "image" && frame.images && !frame.images[upload.size]);
+  let message: string;
+  if (target) {
+    target.images![upload.size] = image;
+    message = `Added as the ${upload.size} image of "${target.label ?? "image frame"}".`;
+  } else {
+    if (frames.length >= 8) return { error: "A theme has at most 8 frames. Remove one first." };
+    frames.push({ style: "image", label: "Photo frame", images: { [upload.size]: image } } as JsonFrame);
+    message = `Added a new "Photo frame" with this ${upload.size} image. Rename it in the JSON.`;
+  }
+  return { text: `${JSON.stringify(theme, null, 2)}\n`, message };
+}
 
 export const STATUS_LABELS: Record<ThemeStatus, { label: string; hint: string }> = {
   published: { label: "Published", hint: "Organizers can pick it." },
@@ -70,6 +110,9 @@ export function ThemeEditor({
   const [lastValid, setLastValid] = useState<ThemeDefinition | null>(existing?.definition ?? null);
   const [status, setStatus] = useState<ThemeStatus>(existing?.status ?? "draft");
   const [busy, setBusy] = useState(false);
+  const [imageUrls, setImageUrls] = useState<ThemeImageUrls>(existing?.imageUrls ?? {});
+  const [uploading, setUploading] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
   const debounced = useDebouncedValue(text, 400);
   const readOnly = existing?.source === "builtin";
 
@@ -85,15 +128,16 @@ export function ThemeEditor({
   useEffect(() => {
     if (!("value" in parsed)) return;
     let active = true;
-    apiFetch<{ ok: boolean; theme?: ThemeDefinition; errors?: string[] }>("/admin/themes/validate", {
+    apiFetch<{ ok: boolean; theme?: ThemeDefinition; errors?: string[]; imageUrls?: ThemeImageUrls }>("/admin/themes/validate", {
       method: "POST",
       body: JSON.stringify({ definition: parsed.value }),
     })
-      .then((result): Check =>
-        result.ok && result.theme
+      .then((result): Check => {
+        if (result.imageUrls && active) setImageUrls((prev) => ({ ...prev, ...result.imageUrls }));
+        return result.ok && result.theme
           ? { state: "valid", theme: result.theme }
-          : { state: "invalid", errors: result.errors ?? ["The theme has problems."] }
-      )
+          : { state: "invalid", errors: result.errors ?? ["The theme has problems."] };
+      })
       .catch((): Check => ({ state: "invalid", errors: ["Couldn't reach the API to check the theme."] }))
       .then((next) => {
         if (!active) return;
@@ -174,6 +218,30 @@ export function ThemeEditor({
     }
   };
 
+  const uploadFrameImage = async (file: File) => {
+    setUploading(true);
+    try {
+      const upload = await apiFetch<UploadedFrame>("/admin/themes/assets", {
+        method: "POST",
+        headers: { "Content-Type": file.type || "image/png" },
+        body: file,
+      });
+      if (upload.url) setImageUrls((prev) => ({ ...prev, [upload.src]: upload.url! }));
+      const result = addFrameImageToJson(text, upload);
+      if ("error" in result) {
+        showErrorAlert(`Uploaded as ${upload.src}, but couldn't add it to the JSON: ${result.error}`);
+        return;
+      }
+      setText(result.text);
+      showSuccessToast("Frame image uploaded", result.message);
+    } catch (error) {
+      reportApiError(error, "Couldn't upload the frame image");
+    } finally {
+      setUploading(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  };
+
   const lineCount = useMemo(() => text.split("\n").length, [text]);
 
   return (
@@ -228,6 +296,28 @@ export function ThemeEditor({
           </p>
         )}
 
+        {!readOnly && (
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed px-3 py-2 text-xs text-muted-foreground">
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/png"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) void uploadFrameImage(file);
+              }}
+            />
+            <Button type="button" variant="outline" size="sm" disabled={uploading} onClick={() => fileRef.current?.click()}>
+              <ImagePlusIcon /> {uploading ? "Uploading…" : "Upload frame image"}
+            </Button>
+            <span className="min-w-0 flex-1">
+              PNG with a transparent window for the photos: 1080×1920 (Story), 1080×1350 (Post) or 1080×1080
+              (Square). The window is found automatically.
+            </span>
+          </div>
+        )}
+
         <textarea
           aria-label="Theme JSON"
           spellCheck={false}
@@ -270,7 +360,7 @@ export function ThemeEditor({
 
       <div className="lg:sticky lg:top-4 lg:self-start">
         {lastValid ? (
-          <ThemePreview theme={lastValid} />
+          <ThemePreview theme={lastValid} imageUrls={imageUrls} />
         ) : (
           <p className="text-sm text-muted-foreground">The preview appears once the JSON is valid.</p>
         )}

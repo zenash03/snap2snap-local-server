@@ -236,14 +236,26 @@ Hidden themes disappear from the picker but keep working for events that already
    when no event uses them); built-in themes are read-only there but can be published or hidden.
    Statuses: draft (admin only), published (offered), hidden (no longer offered; events that use it
    keep it). Organizer-made themes stay out of scope for now.
-5. **Later:** uploaded PNG frames.
+5. **Image frames (done):** a frame can be a designed PNG (Canva, Figma…) with a transparent window
+   for the photos: `{ "style": "image", "label", "images": { "story" | "post" | "square": { "src",
+   "area" } }, "background"?, "text"? }`. Notes:
+   - `src` is a file shipped with the web app (`/theme-frames/<name>.png`) or an upload
+     (`theme-assets/<uuid>.png`). Uploads are stored in R2; the API sends signed links alongside the
+     theme (`themeImages` on the guest event, `imageUrls` in admin), never inside the definition.
+   - `POST /admin/themes/assets` takes a raw PNG (≤ 5 MB), checks it is 9:16, 4:5 or 1:1 and has a
+     see-through window, finds that window automatically and re-encodes it at 1080 px wide. The
+     admin editor's **Upload frame image** button adds the result to the JSON.
+   - The event name and date are printed by the app (`text`: position, colour, size, font), so one
+     frame works for every event. A frame only appears for the sizes it has an image for; choosing
+     it switches to one of those sizes.
+   - Elegant now starts with a bundled example, **Golden arch**, in all three sizes.
 
 Each phase ships on its own, with tests (schema validation, contrast rules, theme resolution per
 plan, sync idempotency) and before/after screenshots of every guest screen.
 
 ## Decisions and open questions
 
-1. Frames: built-in styles + settings now, uploaded PNG frames later (decided).
+1. Frames: built-in styles + settings, plus uploaded PNG frames (both done).
 2. Plans: per-theme `tier`, any theme can be picked at creation and paid ones apply once the event is
    Premium/Pro (decided; phase 3).
 3. Open: should organizers ever create their own theme (e.g. Pro: own colours on top of a theme), or is

@@ -39,6 +39,8 @@ import {
   collageSize,
   coverRect,
   filterCss,
+  imageFrameIndex,
+  isImageFrameStyle,
   panPlacement,
   photoArea,
   prefersDarkText,
@@ -56,11 +58,17 @@ import {
   loadImage,
   renderCollage,
 } from "@/lib/collage-render";
-import { CollageFrameLayer, CollageFrameThumb } from "@/components/collage-frame-canvas";
+import {
+  CollageFrameLayer,
+  CollageFrameThumb,
+  ImageFrameLayer,
+  ImageFrameThumb,
+} from "@/components/collage-frame-canvas";
 import {
   FRAME_DESIGNS,
   isFrameDesign,
   resolveFontFamily,
+  type FrameDesignId,
   type FrameDrawInput,
   type FrameFonts,
   type FramePalette,
@@ -119,6 +127,11 @@ function templateFonts(template: EventTemplate): FrameFonts {
     heading: resolveFontFamily(cssVar(template.headingFont), "serif"),
     body: resolveFontFamily(cssVar(template.bodyFont), "sans-serif"),
   };
+}
+
+/** The first collage size an image frame has an image for (story first). */
+function firstImageSize(frame: EventTemplate["imageFrames"][number]): CollageSizeId {
+  return COLLAGE_SIZES.find((option) => frame.images[option.id])?.id ?? "story";
 }
 
 const emptyCells = (): Cell[] =>
@@ -231,10 +244,14 @@ export function GuestCollageStudio({
   onUploaded,
 }: GuestCollageStudioProps) {
   // ── Design state ──
-  const [sizeId, setSizeId] = useState<CollageSizeId>("story");
+  const [frameStyle, setFrameStyle] = useState<FrameStyle>(() => template.frameOrder[0] ?? "clean");
+  // Story unless the first frame is an image frame made only for other sizes.
+  const [sizeId, setSizeId] = useState<CollageSizeId>(() => {
+    const first = template.imageFrames[imageFrameIndex(template.frameOrder[0] ?? "clean")];
+    return first && !first.images.story ? firstImageSize(first) : "story";
+  });
   const [layoutId, setLayoutId] = useState("grid-4");
   const [filterId, setFilterId] = useState(() => collageFilter(template.defaultFilter).id);
-  const [frameStyle, setFrameStyle] = useState<FrameStyle>(() => template.frames[0] ?? "clean");
   const [spacing, setSpacing] = useState(16);
   const [rounded, setRounded] = useState(false);
   const [background, setBackground] = useState(BACKGROUND_SWATCHES[0]);
@@ -254,6 +271,9 @@ export function GuestCollageStudio({
 
   // ── Event frame ──
   const [frameImage, setFrameImage] = useState<HTMLImageElement | null>(null);
+  // Theme image frames, by URL, once loaded as same-origin images.
+  const [themeFrameImages, setThemeFrameImages] = useState<Record<string, HTMLImageElement>>({});
+  const themeFrameLoads = useRef(new Map<string, Promise<HTMLImageElement | null>>());
 
   // ── Share step ──
   const [step, setStep] = useState<"edit" | "share">("edit");
@@ -274,7 +294,17 @@ export function GuestCollageStudio({
   const filter = collageFilter(filterId);
   const baseSize = collageSize(sizeId);
   const eventFrameAvailable = Boolean(frameImage);
-  const activeFrame: FrameStyle = frameStyle === "event" && !frameImage ? "clean" : frameStyle;
+  const imageFrameDef = template.imageFrames[imageFrameIndex(frameStyle)] ?? null;
+  const imageFrameForSize = imageFrameDef?.images[sizeId] ?? null;
+  const activeFrame: FrameStyle =
+    (frameStyle === "event" && !frameImage) || (isImageFrameStyle(frameStyle) && !imageFrameForSize)
+      ? "clean"
+      : frameStyle;
+  const activeImageFrame = isImageFrameStyle(activeFrame) && imageFrameDef && imageFrameForSize
+    ? { ...imageFrameForSize, def: imageFrameDef }
+    : null;
+  // An image frame can paint its own colour behind the photos.
+  const canvasBackground = activeImageFrame?.def.background ?? background;
   const canvasSize = useMemo(() => {
     if (activeFrame === "event" && frameImage) {
       return {
@@ -297,7 +327,8 @@ export function GuestCollageStudio({
   const filledCount = visibleCells.filter((cell) => cell.photoId && photos[cell.photoId]).length;
   const designFrame = isFrameDesign(activeFrame) ? activeFrame : null;
   // Themed frames always carry the event name and date.
-  const label = showLabel || designFrame ? { title: eventName, subtitle: eventSubtitle } : null;
+  const label =
+    showLabel || designFrame || activeImageFrame?.def.text ? { title: eventName, subtitle: eventSubtitle } : null;
   // The palette of the selected themed frame (theme colours plus the frame's overrides).
   const framePalette = useMemo<FramePalette>(
     () => framePaletteFor(template, designFrame ?? template.frames[0] ?? "band"),
@@ -329,6 +360,8 @@ export function GuestCollageStudio({
     setNotice(null);
     setUpload({ status: "idle", progress: 0 });
     setFrameImage(null);
+    setThemeFrameImages({});
+    themeFrameLoads.current.clear();
     setCustomCaption(null);
     initialAppliedRef.current = null;
   }, []);
@@ -357,6 +390,41 @@ export function GuestCollageStudio({
       cancelled = true;
     };
   }, [open, framePreviewUrl]);
+
+  // Theme image frames: bundled files load directly; uploads come through as
+  // same-origin blobs so the canvas stays exportable.
+  const loadThemeFrame = useCallback((url: string) => {
+    let load = themeFrameLoads.current.get(url);
+    if (!load) {
+      load = (async () => {
+        try {
+          const src = url.startsWith("/") ? url : track(await fetchImageAsObjectUrl(url));
+          const image = await loadImage(src);
+          setThemeFrameImages((prev) => ({ ...prev, [url]: image }));
+          return image;
+        } catch {
+          themeFrameLoads.current.delete(url);
+          return null;
+        }
+      })();
+      themeFrameLoads.current.set(url, load);
+    }
+    return load;
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    for (const frame of template.imageFrames) {
+      for (const image of Object.values(frame.images)) if (image) void loadThemeFrame(image.url);
+    }
+  }, [open, template, loadThemeFrame]);
+
+  const chooseImageFrame = (key: `image:${number}`) => {
+    const frame = template.imageFrames[imageFrameIndex(key)];
+    if (!frame) return;
+    setFrameStyle(key);
+    if (!frame.images[sizeId]) setSizeId(firstImageSize(frame));
+  };
 
   // ── Adding photos ──
 
@@ -471,6 +539,7 @@ export function GuestCollageStudio({
     layout,
     spacing,
     frameStyle: activeFrame,
+    imageArea: activeImageFrame?.area,
   };
   const rects = cellRects(geometry);
   const frameInput: FrameDrawInput | null = designFrame
@@ -574,13 +643,17 @@ export function GuestCollageStudio({
     setRendering(true);
     setShareNotice(null);
     try {
-      if (designFrame && document.fonts) {
+      if ((designFrame || activeImageFrame?.def.text) && document.fonts) {
         await Promise.all([
           document.fonts.load(`italic 600 40px ${frameFonts.heading}`),
           document.fonts.load(`700 40px ${frameFonts.heading}`),
           document.fonts.load(`700 40px ${frameFonts.body}`),
         ]).catch(() => undefined);
       }
+      const imageFrameImage = activeImageFrame
+        ? (themeFrameImages[activeImageFrame.url] ?? (await loadThemeFrame(activeImageFrame.url)))
+        : null;
+      if (activeImageFrame && !imageFrameImage) throw new Error("Couldn't load this frame. Try another one.");
       const canvas = renderCollage({
         width: canvasSize.width,
         height: canvasSize.height,
@@ -591,12 +664,15 @@ export function GuestCollageStudio({
         })),
         spacing,
         radius,
-        background,
+        background: canvasBackground,
         frameStyle: activeFrame,
         filter,
         frameImage,
         label,
         design: designFrame ? { palette: framePalette, fonts: frameFonts, tagline: frameTagline } : null,
+        imageFrame: activeImageFrame
+          ? { image: imageFrameImage, area: activeImageFrame.area, fonts: frameFonts, text: activeImageFrame.def.text ?? null }
+          : null,
       });
       const blob = await canvasToJpeg(canvas);
       if (result) {
@@ -715,7 +791,7 @@ export function GuestCollageStudio({
 
   const selectedCell = selected !== null ? cells[selected] : null;
   const selectedPhoto = selectedCell?.photoId ? photos[selectedCell.photoId] : null;
-  const darkOnBackground = prefersDarkText(frameInput ? frameBackground(frameInput) : background);
+  const darkOnBackground = prefersDarkText(frameInput ? frameBackground(frameInput) : canvasBackground);
   const footerPx = Math.round(canvasSize.height * POLAROID_FOOTER) * scale;
 
   return (
@@ -787,7 +863,7 @@ export function GuestCollageStudio({
               {scale > 0 && (
                 <div
                   className="relative overflow-hidden shadow-2xl shadow-black/50"
-                  style={{ width: previewW, height: previewH, background }}
+                  style={{ width: previewW, height: previewH, background: canvasBackground }}
                 >
                   {frameInput && <CollageFrameLayer pass="under" input={frameInput} scale={scale} />}
                   {rects.map((rect, index) => {
@@ -920,6 +996,19 @@ export function GuestCollageStudio({
                   )}
 
                   {frameInput && <CollageFrameLayer pass="over" input={frameInput} scale={scale} />}
+                  {activeImageFrame && (
+                    <ImageFrameLayer
+                      scale={scale}
+                      input={{
+                        image: themeFrameImages[activeImageFrame.url] ?? null,
+                        width: canvasSize.width,
+                        height: canvasSize.height,
+                        fonts: frameFonts,
+                        text: { title: eventName, subtitle: eventSubtitle },
+                        style: activeImageFrame.def.text ?? null,
+                      }}
+                    />
+                  )}
 
                   {activeFrame === "event" && frameImage && (
                     <img src={frameImage.src} alt="" className="pointer-events-none absolute inset-0 size-full" />
@@ -1052,38 +1141,71 @@ export function GuestCollageStudio({
 
                     {tool === "frame" && (
                       <div className="flex flex-col gap-3">
-                        {template.frames.length > 0 && (
+                        {(template.frames.length > 0 || template.imageFrames.length > 0) && (
                           <div className="-mx-4 flex items-start gap-2.5 overflow-x-auto px-4 pb-0.5">
-                            {template.frames.map((id) => (
-                              <button
-                                key={id}
-                                type="button"
-                                aria-pressed={activeFrame === id}
-                                onClick={() => setFrameStyle(id)}
-                                className={cn(
-                                  "flex shrink-0 flex-col items-center gap-1 rounded-xl p-1 text-[11px]",
-                                  activeFrame === id ? "bg-white/10 font-semibold text-white" : "text-white/60 hover:bg-white/5"
-                                )}
-                              >
-                                <span
+                            {template.frameOrder.map((entry) => {
+                              const frame = isImageFrameStyle(entry) ? template.imageFrames[imageFrameIndex(entry)] : null;
+                              if (!frame) {
+                                const id = entry as FrameDesignId;
+                                return (
+                                  <button
+                                    key={id}
+                                    type="button"
+                                    aria-pressed={activeFrame === id}
+                                    onClick={() => setFrameStyle(id)}
+                                    className={cn(
+                                      "flex shrink-0 flex-col items-center gap-1 rounded-xl p-1 text-[11px]",
+                                      activeFrame === id ? "bg-white/10 font-semibold text-white" : "text-white/60 hover:bg-white/5"
+                                    )}
+                                  >
+                                    <span
+                                      className={cn(
+                                        "rounded-lg p-0.5",
+                                        activeFrame === id ? "ring-2 ring-[#c6f432]" : "ring-1 ring-white/15"
+                                      )}
+                                    >
+                                      <CollageFrameThumb
+                                        id={id}
+                                        palette={framePaletteFor(template, id)}
+                                        fonts={frameFonts}
+                                        tagline={template.frameOptions[id]?.tagline}
+                                        title={eventName}
+                                        subtitle={eventSubtitle}
+                                        width={48}
+                                      />
+                                    </span>
+                                    {template.frameOptions[id]?.label ?? FRAME_DESIGNS[id].label}
+                                  </button>
+                                );
+                              }
+                              const size = frame.images[sizeId] ? sizeId : firstImageSize(frame);
+                              const image = frame.images[size]!;
+                              const dims = collageSize(size);
+                              const active = activeFrame === frame.key;
+                              return (
+                                <button
+                                  key={frame.key}
+                                  type="button"
+                                  aria-pressed={active}
+                                  onClick={() => chooseImageFrame(frame.key)}
                                   className={cn(
-                                    "rounded-lg p-0.5",
-                                    activeFrame === id ? "ring-2 ring-[#c6f432]" : "ring-1 ring-white/15"
+                                    "flex shrink-0 flex-col items-center gap-1 rounded-xl p-1 text-[11px]",
+                                    active ? "bg-white/10 font-semibold text-white" : "text-white/60 hover:bg-white/5"
                                   )}
                                 >
-                                  <CollageFrameThumb
-                                    id={id}
-                                    palette={framePaletteFor(template, id)}
-                                    fonts={frameFonts}
-                                    tagline={template.frameOptions[id]?.tagline}
-                                    title={eventName}
-                                    subtitle={eventSubtitle}
-                                    width={48}
-                                  />
-                                </span>
-                                {template.frameOptions[id]?.label ?? FRAME_DESIGNS[id].label}
-                              </button>
-                            ))}
+                                  <span className={cn("rounded-lg p-0.5", active ? "ring-2 ring-[#c6f432]" : "ring-1 ring-white/15")}>
+                                    <ImageFrameThumb
+                                      url={image.url}
+                                      area={image.area}
+                                      aspect={dims.height / dims.width}
+                                      background={frame.background}
+                                      width={48}
+                                    />
+                                  </span>
+                                  {frame.label}
+                                </button>
+                              );
+                            })}
                           </div>
                         )}
                         <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4">
@@ -1111,7 +1233,7 @@ export function GuestCollageStudio({
                             </button>
                           ))}
                           <span className="mx-1 h-5 w-px shrink-0 bg-white/15" />
-                          {!designFrame && (
+                          {!designFrame && !activeImageFrame?.def.text && (
                             <button
                               type="button"
                               aria-pressed={showLabel}
@@ -1149,7 +1271,7 @@ export function GuestCollageStudio({
                             className="h-1 min-w-0 flex-1 accent-[#c6f432]"
                           />
                         </div>
-                        {!designFrame && (
+                        {!designFrame && !activeImageFrame?.def.background && (
                           <div className="flex items-center gap-2">
                             <span className="w-12 shrink-0 text-xs text-white/60">Color</span>
                             <div className="flex items-center gap-2">
@@ -1185,6 +1307,10 @@ export function GuestCollageStudio({
                               onClick={() => {
                                 setSizeId(option.id);
                                 if (frameStyle === "event") setFrameStyle("clean");
+                                // An image frame not made for this size gives way to the theme's first frame.
+                                if (imageFrameDef && !imageFrameDef.images[option.id]) {
+                                  setFrameStyle(template.frames[0] ?? "clean");
+                                }
                               }}
                               className={cn(
                                 "flex h-[88px] w-20 shrink-0 flex-col items-center justify-center gap-1.5 rounded-2xl text-[11px]",
@@ -1205,6 +1331,15 @@ export function GuestCollageStudio({
                         })}
                         {activeFrame === "event" && (
                           <p className="self-center text-xs text-white/50">The event frame sets its own size.</p>
+                        )}
+                        {activeImageFrame && Object.keys(activeImageFrame.def.images).length < COLLAGE_SIZES.length && (
+                          <p className="self-center text-xs text-white/50">
+                            {activeImageFrame.def.label} comes in{" "}
+                            {COLLAGE_SIZES.filter((option) => activeImageFrame.def.images[option.id])
+                              .map((option) => option.label)
+                              .join(" and ")}
+                            .
+                          </p>
                         )}
                       </div>
                     )}

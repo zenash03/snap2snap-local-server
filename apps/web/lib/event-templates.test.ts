@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { isFrameDesign } from "@/lib/collage-frames";
@@ -32,8 +32,67 @@ describe("theme files on the web side", () => {
 
   it("only uses frame styles the studio can draw", () => {
     for (const theme of themes) {
-      for (const frame of theme.collage.frames) expect(isFrameDesign(frame.style)).toBe(true);
+      for (const frame of theme.collage.frames) {
+        if (frame.style === "image") continue;
+        expect(isFrameDesign(frame.style)).toBe(true);
+      }
     }
+  });
+
+  it("bundles every frame image a theme file names", () => {
+    const publicDir = path.resolve(__dirname, "../public");
+    for (const theme of themes) {
+      for (const frame of theme.collage.frames) {
+        if (frame.style !== "image") continue;
+        for (const image of Object.values(frame.images)) {
+          if (!image?.src.startsWith("/")) continue;
+          expect(existsSync(path.join(publicDir, image.src)), image.src).toBe(true);
+        }
+      }
+    }
+  });
+
+  it("turns image frames into loadable frames and keeps designs separate", () => {
+    const elegant = byId("elegant");
+    expect(elegant.frames).toEqual(["elegant", "band", "magazine"]);
+    expect(elegant.imageFrames).toHaveLength(1);
+    expect(elegant.imageFrames[0]).toMatchObject({
+      key: "image:0",
+      label: "Golden arch",
+      background: "#FAF5EC",
+    });
+    expect(elegant.imageFrames[0].images.story?.url).toBe("/theme-frames/elegant-arch-story.png");
+  });
+
+  it("resolves uploaded frame images through the URL map and drops ones it can't load", () => {
+    const theme: ThemeDefinition = {
+      ...CLASSIC_THEME,
+      collage: {
+        frames: [
+          { style: "band" },
+          {
+            style: "image",
+            label: "Uploaded",
+            images: {
+              story: { src: "theme-assets/a.png", area: { x: 0.1, y: 0.1, w: 0.8, h: 0.7 } },
+              square: { src: "theme-assets/b.png", area: { x: 0.1, y: 0.1, w: 0.8, h: 0.8 } },
+            },
+          },
+          { style: "image", label: "Missing", images: { post: { src: "theme-assets/c.png", area: { x: 0, y: 0, w: 1, h: 1 } } } },
+        ],
+      },
+    };
+    const template = themeToTemplate(theme, null, { "theme-assets/a.png": "https://storage.test/a.png?sig=1" });
+    expect(template.imageFrames).toEqual([
+      {
+        key: "image:0",
+        label: "Uploaded",
+        images: { story: { url: "https://storage.test/a.png?sig=1", area: { x: 0.1, y: 0.1, w: 0.8, h: 0.7 } } },
+        background: undefined,
+        text: undefined,
+      },
+    ]);
+    expect(themeToTemplate(theme).imageFrames).toEqual([]);
   });
 
   // The guest page must look exactly as it did when the themes were hard-coded.

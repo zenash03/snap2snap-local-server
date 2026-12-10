@@ -69,6 +69,7 @@ const tooLarge = (c: { json: (body: unknown, status: number) => Response }) =>
 app.use("/auth/*", bodyLimit({ maxSize: 64 * 1024, onError: tooLarge }));
 app.use("/events/*", bodyLimit({ maxSize: 256 * 1024, onError: tooLarge }));
 app.use("/e/*", bodyLimit({ maxSize: 256 * 1024, onError: tooLarge }));
+app.use("/admin/themes/assets", bodyLimit({ maxSize: 5 * 1024 * 1024 + 1024, onError: tooLarge }));
 
 app.use("*", globalRateLimiter);
 
