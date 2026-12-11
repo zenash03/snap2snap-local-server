@@ -1,80 +1,183 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Check } from "lucide-react";
+import {
+  ArrowRight,
+  CalendarDays,
+  Camera,
+  Check,
+  Heart,
+  MonitorPlay,
+  QrCode,
+  Sparkles,
+  type LucideIcon,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /* ════════════════════════════════════════════════════════════════
-   Replaces: components/landing-page/landing-how-it-works.tsx
+   How it works: four steps, each with an animated scene.
 
-   One progression, five steps:
-   1 Create → 2 Share QR → 3 Guests upload → 4 You approve → 5 Live
+   1 Create → 2 Share QR → 3 Guests upload → 4 Live slideshow
 
-   - Desktop (lg+): one stage stays pinned on the left and swaps to
-     the visual of whichever step is in the middle of the screen.
-   - Mobile: no sticky. Each step carries its own visual above the text.
+   - Desktop (lg+): one stage stays pinned on the left and plays the
+     scene of whichever step is in the middle of the screen; a rail on
+     the right fills up as you scroll.
+   - Mobile: each step carries its own scene above its text.
+   Every scene is a 9s CSS loop that restarts when its step becomes
+   active, and stands still for reduced motion.
    ════════════════════════════════════════════════════════════════ */
 
+const PHOTO = {
+  selfie: "/images/hero-moments/selfie.webp",
+  hug: "/images/hero-moments/hug.webp",
+  dance: "/images/hero-moments/dance.webp",
+  toast: "/images/hero-moments/toast.webp",
+  cake: "/images/hero-moments/cake.webp",
+  laugh: "/images/hero-moments/laugh.webp",
+  guys: "/images/hero-moments/guys.webp",
+  dinner: "/images/hero-moments/dinner.webp",
+  party: "/images/hero-moments/party.webp",
+};
+
+function Photo({ src, className, sizes = "200px" }: { src: string; className?: string; sizes?: string }) {
+  return (
+    <span className={cn("relative block overflow-hidden", className)}>
+      <Image src={src} alt="" fill sizes={sizes} className="object-cover" />
+    </span>
+  );
+}
+
+/** Shared loop timing for every scene part (`hw-*` classes). */
+const LOOP_CSS = `
+  [class*="hw-"] { animation-duration: 9s; animation-iteration-count: infinite;
+    animation-fill-mode: both; animation-timing-function: cubic-bezier(.22,.9,.3,1); }
+  @media (prefers-reduced-motion: reduce) {
+    [class*="hw-"] { animation: none !important; }
+    /* Still frames show each scene's end state; hide the in-between parts. */
+    .hw-c-caret, .hw-c-cursor, .hw-c-burst, .hw-q-cam, .hw-q-glow, .hw-u-cam,
+    .hw-l-heart, .hw-l-n1, .hw-l-slide + .hw-l-slide { display: none; }
+    .hw-l-n2 { position: static; }
+  }
+`;
+
+/* ─── 1. Create ─────────────────────────────────────────────────── */
+
 /**
- * Create demo (9s loop, same clock as the other visuals):
- * cover drops in, avatar pops, title and date "type" out, button appears and gets pressed.
+ * The event card builds itself: cover wipes in, avatar pops, the name types
+ * out, date and design chips land, then "Create event" is pressed and
+ * confetti bursts with an "Event ready" badge.
  */
 function CreateVisual() {
   return (
-    <div aria-hidden="true" className="flex h-full flex-col overflow-hidden rounded-xl bg-white/[0.07]">
+    <div aria-hidden="true" className="relative flex h-full items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-[#2a1658] via-[#1a1130] to-[#120c1d] p-[6%]">
       <style>{`
-        .cv-cover, .cv-avatar, .cv-title, .cv-date, .cv-button {
-          animation-duration: 9s; animation-iteration-count: infinite;
-          animation-fill-mode: both; animation-timing-function: cubic-bezier(.22,.9,.3,1);
-        }
-        .cv-cover  { animation-name: cv-cover; background: linear-gradient(135deg, color-mix(in srgb, var(--highlight, #fff) 70%, white), color-mix(in srgb, var(--highlight, #fff) 25%, transparent)); }
-        .cv-avatar { animation-name: cv-avatar; }
-        .cv-title  { animation-name: cv-title; transform-origin: left center; }
-        .cv-date   { animation-name: cv-date;  transform-origin: left center; }
-        .cv-button { animation-name: cv-button; }
+        ${LOOP_CSS}
+        .hw-c-card  { animation-name: hwc-card; }
+        .hw-c-cover { animation-name: hwc-cover; }
+        .hw-c-avatar{ animation-name: hwc-avatar; }
+        .hw-c-type  { animation-name: hwc-type; animation-timing-function: steps(20, end); }
+        .hw-c-caret { animation-name: hwc-caret; animation-timing-function: linear; }
+        .hw-c-chip1 { animation-name: hwc-chip1; }
+        .hw-c-chip2 { animation-name: hwc-chip2; }
+        .hw-c-sw    { animation-name: hwc-sw; }
+        .hw-c-btn   { animation-name: hwc-btn; }
+        .hw-c-burst { animation-name: hwc-burst; }
+        .hw-c-ready { animation-name: hwc-ready; }
+        .hw-c-cursor{ animation-name: hwc-cursor; animation-timing-function: ease-in-out; }
 
-        @keyframes cv-cover  { 0%,5%{opacity:1;clip-path:inset(0 0 100% 0)} 17%,93%{opacity:1;clip-path:inset(0 0 0 0)} 100%{opacity:0;clip-path:inset(0 0 0 0)} }
-        @keyframes cv-avatar { 0%,15%{opacity:0;transform:scale(.3)} 21%{opacity:1;transform:scale(1.14)} 26%,93%{opacity:1;transform:scale(1)} 100%{opacity:0;transform:scale(1)} }
-        @keyframes cv-title  { 0%,27%{opacity:1;transform:scaleX(0)} 39%,93%{opacity:1;transform:scaleX(1)} 100%{opacity:0;transform:scaleX(1)} }
-        @keyframes cv-date   { 0%,39%{opacity:1;transform:scaleX(0)} 47%,93%{opacity:1;transform:scaleX(1)} 100%{opacity:0;transform:scaleX(1)} }
-        @keyframes cv-button {
-          0%,50%{opacity:0;transform:translateY(10px) scale(1);box-shadow:0 0 0 0 transparent}
-          57%{opacity:1;transform:translateY(0) scale(1)}
-          66%{transform:scale(1);box-shadow:0 0 0 0 var(--highlight,#fff)}
-          69%{transform:scale(.95)}
-          73%{transform:scale(1)}
-          82%,93%{opacity:1;transform:scale(1);box-shadow:0 0 0 10px transparent}
-          100%{opacity:0;transform:scale(1);box-shadow:0 0 0 0 transparent}
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-          .cv-cover, .cv-avatar, .cv-title, .cv-date, .cv-button { animation: none; }
-        }
+        @keyframes hwc-card  { 0%{opacity:0;transform:translateY(18px) scale(.96)} 6%,94%{opacity:1;transform:none} 100%{opacity:0;transform:translateY(-8px)} }
+        @keyframes hwc-cover { 0%,5%{clip-path:inset(0 100% 0 0);transform:scale(1.15)} 18%{clip-path:inset(0 0 0 0)} 94%{clip-path:inset(0 0 0 0);transform:scale(1)} 100%{clip-path:inset(0 0 0 0);transform:scale(1)} }
+        @keyframes hwc-avatar{ 0%,17%{opacity:0;transform:scale(.2) rotate(-30deg)} 23%{opacity:1;transform:scale(1.15)} 27%,100%{opacity:1;transform:none} }
+        @keyframes hwc-type  { 0%,26%{clip-path:inset(0 100% 0 0)} 44%,100%{clip-path:inset(0 0 0 0)} }
+        @keyframes hwc-caret { 0%,25%{opacity:0;left:0} 26%{opacity:1;left:0} 44%{opacity:1;left:100%} 48%,52%{opacity:0;left:100%} 50%{opacity:1} 56%,100%{opacity:0;left:100%} }
+        @keyframes hwc-chip1 { 0%,45%{opacity:0;transform:translateY(10px) scale(.8)} 50%,100%{opacity:1;transform:none} }
+        @keyframes hwc-chip2 { 0%,49%{opacity:0;transform:translateY(10px) scale(.8)} 54%,100%{opacity:1;transform:none} }
+        @keyframes hwc-sw    { 0%,53%{opacity:0;transform:scale(0)} 57%,100%{opacity:1;transform:none} }
+        @keyframes hwc-btn   { 0%,58%{opacity:0;transform:translateY(10px)} 62%{opacity:1;transform:none} 69%{transform:none} 71%{transform:scale(.93)} 74%,100%{opacity:1;transform:none} }
+        @keyframes hwc-cursor{ 0%,58%{opacity:0;transform:translate(60px,60px)} 63%{opacity:1} 69%{opacity:1;transform:translate(0,0)} 71%{transform:translate(0,0) scale(.85)} 74%{transform:translate(0,0)} 80%,100%{opacity:0;transform:translate(0,0)} }
+        @keyframes hwc-burst { 0%,71%{opacity:0;transform:translate(0,0) scale(.3)} 73%{opacity:1} 86%{opacity:1;transform:translate(var(--bx),var(--by)) scale(1) rotate(var(--br))} 92%,100%{opacity:0;transform:translate(var(--bx),calc(var(--by) + 14px)) rotate(var(--br))} }
+        @keyframes hwc-ready { 0%,73%{opacity:0;transform:translate(-50%,10px) scale(.7)} 78%{opacity:1;transform:translate(-50%,0) scale(1.06)} 81%,94%{opacity:1;transform:translate(-50%,0) scale(1)} 100%{opacity:0;transform:translate(-50%,0)} }
       `}</style>
 
-      <div className="relative h-[46%] bg-white/10">
-        <span className="cv-cover absolute inset-0" />
-        <div className="cv-avatar absolute -bottom-5 left-4 size-11 rounded-full border-2 border-white/80 bg-white" />
-      </div>
-      <div className="flex flex-1 flex-col justify-end gap-2 px-4 pb-4 pt-7">
-        <span className="cv-title h-2.5 w-3/4 rounded-full bg-white/70" />
-        <span className="cv-date h-2 w-1/3 rounded-full bg-white/25" />
-        <span className="cv-button mt-2 h-8 rounded-full bg-white" />
+      <div className="absolute -left-10 -top-10 size-40 rounded-full bg-brand-purple/40 blur-3xl" />
+      <div className="absolute -bottom-12 -right-8 size-44 rounded-full bg-[var(--highlight)]/15 blur-3xl" />
+
+      <div className="hw-c-card relative w-full max-w-[19rem] lg:max-w-[22rem] overflow-visible rounded-2xl bg-white text-[#1d1330] shadow-[0_30px_60px_-24px_rgba(0,0,0,0.8)]">
+        <div className="relative h-[7.5rem] overflow-hidden rounded-t-2xl sm:h-32">
+          <span className="hw-c-cover absolute inset-0">
+            <Photo src={PHOTO.dance} className="size-full" sizes="320px" />
+          </span>
+          <span className="absolute right-2.5 top-2.5 rounded-full bg-black/45 px-2 py-0.5 text-[9px] font-semibold text-white backdrop-blur">
+            Cover photo
+          </span>
+        </div>
+        <div className="hw-c-avatar absolute left-4 top-[6.3rem] flex size-11 items-center justify-center rounded-full border-[3px] border-white bg-brand-purple text-[11px] font-bold text-white shadow-md sm:top-[6.8rem]">
+          A&amp;B
+        </div>
+        <div className="px-4 pb-4 pt-7">
+          <p className="relative inline-block font-heading text-[15px] font-bold leading-tight sm:text-base">
+            <span className="hw-c-type inline-block whitespace-nowrap">Anna &amp; Ben&apos;s Wedding</span>
+            <span className="hw-c-caret absolute top-0 h-full w-[2px] bg-brand-purple" />
+          </p>
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+            <span className="hw-c-chip1 inline-flex items-center gap-1 rounded-full bg-[#f1ecfb] px-2 py-1 text-[10px] font-semibold text-[#4b3a73]">
+              <CalendarDays className="size-3" /> Sat, 14 June
+            </span>
+            <span className="hw-c-chip2 inline-flex items-center gap-1.5 rounded-full bg-[#faf5ec] px-2 py-1 text-[10px] font-semibold text-[#6b5326]">
+              Elegant
+              <span className="flex -space-x-1">
+                {["#FAF5EC", "#C9A86A", "#5C4524"].map((c, i) => (
+                  <span
+                    key={c}
+                    className="hw-c-sw size-2.5 rounded-full border border-white"
+                    style={{ backgroundColor: c, animationDelay: `${i * 0.12}s` }}
+                  />
+                ))}
+              </span>
+            </span>
+          </div>
+          <div className="relative mt-3.5">
+            <div className="hw-c-btn flex items-center justify-center gap-1.5 rounded-full bg-brand-purple py-2.5 text-[11px] font-bold text-white">
+              <Sparkles className="size-3.5" /> Create event
+            </div>
+            {/* pointer that taps the button */}
+            <svg viewBox="0 0 24 24" className="hw-c-cursor absolute left-[58%] top-[55%] size-6 drop-shadow-md">
+              <path d="M5 3l14 8-6 1.5L10 19z" fill="#fff" stroke="#1d1330" strokeWidth="1.5" strokeLinejoin="round" />
+            </svg>
+            {/* confetti */}
+            {[
+              ["-70px", "-50px", "-40deg", "#C2F22C"],
+              ["-30px", "-70px", "25deg", "#F472B6"],
+              ["10px", "-78px", "-15deg", "#642AEE"],
+              ["50px", "-62px", "40deg", "#FBBF24"],
+              ["80px", "-34px", "-30deg", "#60A5FA"],
+              ["-88px", "-18px", "60deg", "#F472B6"],
+              ["30px", "-90px", "75deg", "#C2F22C"],
+              ["-50px", "-86px", "-70deg", "#FBBF24"],
+            ].map(([bx, by, br, c], i) => (
+              <span
+                key={i}
+                className="hw-c-burst absolute left-1/2 top-1/2 h-2 w-1 rounded-[1px]"
+                style={{ backgroundColor: c, ["--bx" as string]: bx, ["--by" as string]: by, ["--br" as string]: br }}
+              />
+            ))}
+          </div>
+        </div>
+        <div className="hw-c-ready absolute -top-4 left-1/2 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--highlight)] px-3 py-1.5 text-[11px] font-bold text-[var(--highlight-foreground)] shadow-lg">
+          <Check className="size-3.5" strokeWidth={3} /> Event ready
+        </div>
       </div>
     </div>
   );
 }
 
-/**
- * QR demo (9s loop): the viewfinder closes in on the code, a scan line sweeps down,
- * the frame locks to the highlight color and "Event page opened" appears.
- */
-function QrVisual() {
-  // Decorative pseudo-QR: three finder squares + deterministic modules
+/* ─── 2. Share the QR ──────────────────────────────────────────── */
+
+function QrCodeArt({ className }: { className?: string }) {
   const size = 21;
   const isFinder = (x: number, y: number) =>
     (x < 7 && y < 7) || (x >= size - 7 && y < 7) || (x < 7 && y >= size - 7);
-
   const cells: { x: number; y: number }[] = [];
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
@@ -82,245 +185,117 @@ function QrVisual() {
       if ((x * 7 + y * 13 + x * y) % 5 < 2) cells.push({ x, y });
     }
   }
-
-  const Finder = ({ x, y }: { x: number; y: number }) => (
-    <g>
+  const finder = (x: number, y: number) => (
+    <g key={`${x}-${y}`}>
       <rect x={x} y={y} width="7" height="7" fill="currentColor" />
       <rect x={x + 1} y={y + 1} width="5" height="5" fill="#fff" />
       <rect x={x + 2} y={y + 2} width="3" height="3" fill="currentColor" />
     </g>
   );
-
   return (
-    <div aria-hidden="true" className="relative flex h-full items-center justify-center rounded-xl bg-white/[0.07] p-5 pb-11">
-      <style>{`
-        .qv-frame, .qv-scan, .qv-chip {
-          animation-duration: 9s; animation-iteration-count: infinite;
-          animation-fill-mode: both; animation-timing-function: cubic-bezier(.22,.9,.3,1);
-        }
-        .qv-frame { animation-name: qv-frame; }
-        .qv-scan  { animation-name: qv-scan; animation-timing-function: ease-in-out;
-                    background: linear-gradient(to bottom, transparent 70%, color-mix(in srgb, var(--highlight, #fff) 30%, transparent) 96%, var(--highlight, #fff) 100%); }
-        .qv-chip  { animation-name: qv-chip; }
-
-        @keyframes qv-frame {
-          0%,4%{opacity:0;transform:scale(1.4);color:rgba(255,255,255,.9)}
-          15%{opacity:1;transform:scale(1);color:rgba(255,255,255,.9)}
-          50%{color:rgba(255,255,255,.9)}
-          54%{transform:scale(1.05)}
-          58%,93%{opacity:1;transform:scale(1);color:var(--highlight,#fff)}
-          100%{opacity:0;transform:scale(1);color:var(--highlight,#fff)}
-        }
-        @keyframes qv-scan {
-          0%,18%{opacity:0;transform:translateY(-100%)}
-          20%{opacity:1;transform:translateY(-100%)}
-          44%{opacity:1;transform:translateY(0)}
-          47%,100%{opacity:0;transform:translateY(0)}
-        }
-        @keyframes qv-chip {
-          0%,52%{opacity:0;transform:translateY(8px)}
-          59%,93%{opacity:1;transform:translateY(0)}
-          100%{opacity:0;transform:translateY(0)}
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-          .qv-frame, .qv-scan, .qv-chip { animation: none; }
-          .qv-frame { color: var(--highlight, #fff); }
-          .qv-scan { display: none; }
-        }
-      `}</style>
-
-      <div className="relative w-3/5 max-w-[150px]">
-        <div className="relative overflow-hidden rounded-xl bg-white p-3 shadow-lg shadow-black/30">
-          <svg viewBox={`0 0 ${size} ${size}`} className="w-full text-brand-ink">
-            <Finder x={0} y={0} />
-            <Finder x={size - 7} y={0} />
-            <Finder x={0} y={size - 7} />
-            {cells.map((c) => (
-              <rect key={`${c.x}-${c.y}`} x={c.x} y={c.y} width="1" height="1" fill="currentColor" />
-            ))}
-          </svg>
-          <span className="qv-scan pointer-events-none absolute inset-0" />
-        </div>
-
-        {/* viewfinder corners */}
-        <div className="qv-frame pointer-events-none absolute -inset-2.5 text-white/90">
-          <span className="absolute left-0 top-0 size-4 rounded-tl-lg border-l-2 border-t-2 border-current" />
-          <span className="absolute right-0 top-0 size-4 rounded-tr-lg border-r-2 border-t-2 border-current" />
-          <span className="absolute bottom-0 left-0 size-4 rounded-bl-lg border-b-2 border-l-2 border-current" />
-          <span className="absolute bottom-0 right-0 size-4 rounded-br-lg border-b-2 border-r-2 border-current" />
-        </div>
-      </div>
-
-      <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
-        <span className="qv-chip flex items-center gap-1.5 rounded-full bg-black/55 py-1 pl-1.5 pr-3 text-[11px] font-medium text-white backdrop-blur-sm">
-          <svg viewBox="0 0 16 16" className="size-3.5 text-[var(--highlight,#fff)]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="8" cy="8" r="6.5" />
-            <path d="M5.2 8.3l2 2 3.6-4" />
-          </svg>
-          Event page opened
-        </span>
-      </div>
-    </div>
+    <svg viewBox={`0 0 ${size} ${size}`} className={className}>
+      {finder(0, 0)}
+      {finder(size - 7, 0)}
+      {finder(0, size - 7)}
+      {cells.map((c) => (
+        <rect key={`${c.x}-${c.y}`} x={c.x} y={c.y} width="1" height="1" fill="currentColor" />
+      ))}
+    </svg>
   );
 }
 
 /**
- * Live slideshow demo.
- * One 9s loop: three guest photos arrive one after another. Each arrival
- * pops into a thumbnail slot, takes over the big "stage" with the guest's name,
- * and rolls the photo counter up. Everything resets together at the end.
+ * A table card with the QR sits on the table; a phone slides in, its camera
+ * locks onto the code, then the phone shows the event's welcome screen.
  */
-function Shot({
-  className,
-  x = 50,
-  duo = false,
-}: {
-  className?: string;
-  x?: number;
-  duo?: boolean;
-}) {
-  // Abstract "photo of people": soft background + head and shoulders
+function QrVisual() {
   return (
-    <div className={cn("relative overflow-hidden", className)}>
-      <span
-        className="absolute -bottom-[38%] h-[72%] w-[58%] -translate-x-1/2 rounded-full bg-white/30"
-        style={{ left: `${x}%` }}
-      />
-      <span
-        className="absolute bottom-[30%] aspect-square w-[24%] -translate-x-1/2 rounded-full bg-white/45"
-        style={{ left: `${x}%` }}
-      />
-      {duo && (
-        <>
-          <span
-            className="absolute -bottom-[34%] h-[56%] w-[42%] -translate-x-1/2 rounded-full bg-white/20"
-            style={{ left: `${Math.min(x + 30, 88)}%` }}
-          />
-          <span
-            className="absolute bottom-[24%] aspect-square w-[17%] -translate-x-1/2 rounded-full bg-white/30"
-            style={{ left: `${Math.min(x + 30, 88)}%` }}
-          />
-        </>
-      )}
-    </div>
-  );
-}
-
-const STAGE_SHOTS = [
-  { cls: "lv-st-a", name: "Dewi", x: 36, angle: "135deg" },
-  { cls: "lv-st-b", name: "Arga", x: 62, angle: "220deg" },
-  { cls: "lv-st-c", name: "Mira", x: 44, angle: "320deg" },
-] as const;
-
-function LiveVisual() {
-  const counts = [24, 25, 26, 27];
-
-  return (
-    <div aria-hidden="true" className="lv flex h-full flex-col gap-2 rounded-xl bg-white/[0.07] p-3">
+    <div aria-hidden="true" className="relative h-full overflow-hidden rounded-2xl bg-gradient-to-br from-[#3a2a1a] via-[#22170f] to-[#120c08]">
       <style>{`
-        .lv-fresh { background: linear-gradient(var(--a, 135deg), color-mix(in srgb, var(--highlight, #fff) 85%, white), color-mix(in srgb, var(--highlight, #fff) 35%, transparent)); }
-        .lv-base  { background: linear-gradient(135deg, rgba(255,255,255,.26), rgba(255,255,255,.06)); }
-
-        .lv-pop-a, .lv-pop-b, .lv-pop-c, .lv-st-a, .lv-st-b, .lv-st-c, .lv-count {
-          animation-duration: 9s; animation-iteration-count: infinite;
-          animation-fill-mode: both; animation-timing-function: cubic-bezier(.22,.9,.3,1);
-        }
-        .lv-pop-a { animation-name: lv-pop-a; } .lv-pop-b { animation-name: lv-pop-b; } .lv-pop-c { animation-name: lv-pop-c; }
-        .lv-st-a  { animation-name: lv-st-a; }  .lv-st-b  { animation-name: lv-st-b; }  .lv-st-c  { animation-name: lv-st-c; }
-        .lv-count { animation-name: lv-count; animation-timing-function: ease-in-out; }
-
-        @keyframes lv-pop-a { 0%,10%{opacity:0;transform:scale(.5);box-shadow:0 0 0 0 transparent} 14%{opacity:1;transform:scale(1.08);box-shadow:0 0 0 3px var(--highlight,#fff)} 19%{transform:scale(1)} 27%,93%{opacity:1;transform:scale(1);box-shadow:0 0 0 0 transparent} 100%{opacity:0;transform:scale(.92)} }
-        @keyframes lv-pop-b { 0%,38%{opacity:0;transform:scale(.5);box-shadow:0 0 0 0 transparent} 42%{opacity:1;transform:scale(1.08);box-shadow:0 0 0 3px var(--highlight,#fff)} 47%{transform:scale(1)} 55%,93%{opacity:1;transform:scale(1);box-shadow:0 0 0 0 transparent} 100%{opacity:0;transform:scale(.92)} }
-        @keyframes lv-pop-c { 0%,66%{opacity:0;transform:scale(.5);box-shadow:0 0 0 0 transparent} 70%{opacity:1;transform:scale(1.08);box-shadow:0 0 0 3px var(--highlight,#fff)} 75%{transform:scale(1)} 83%,93%{opacity:1;transform:scale(1);box-shadow:0 0 0 0 transparent} 100%{opacity:0;transform:scale(.92)} }
-
-        @keyframes lv-st-a { 0%,11%{opacity:0;transform:scale(1.07)} 17%,93%{opacity:1;transform:scale(1)} 100%{opacity:0;transform:scale(1)} }
-        @keyframes lv-st-b { 0%,39%{opacity:0;transform:scale(1.07)} 45%,93%{opacity:1;transform:scale(1)} 100%{opacity:0;transform:scale(1)} }
-        @keyframes lv-st-c { 0%,67%{opacity:0;transform:scale(1.07)} 73%,93%{opacity:1;transform:scale(1)} 100%{opacity:0;transform:scale(1)} }
-
-        @keyframes lv-count {
-          0%,12%{transform:translateY(0)} 16%,40%{transform:translateY(-1.25rem)}
-          44%,68%{transform:translateY(-2.5rem)} 72%,93%{transform:translateY(-3.75rem)}
-          93.1%,100%{transform:translateY(0)}
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-          .lv-pop-a, .lv-pop-b, .lv-pop-c, .lv-st-a, .lv-st-b, .lv-st-c, .lv-count { animation: none; }
-          .lv-count { transform: translateY(-3.75rem); }
-        }
+        ${LOOP_CSS}
+        .hw-q-card  { animation-name: hwq-card; }
+        .hw-q-phone { animation-name: hwq-phone; }
+        .hw-q-scan  { animation-name: hwq-scan; animation-timing-function: ease-in-out; }
+        .hw-q-lock  { animation-name: hwq-lock; }
+        .hw-q-cam   { animation-name: hwq-cam; }
+        .hw-q-hello { animation-name: hwq-hello; }
+        .hw-q-glow  { animation-name: hwq-glow; }
+        @keyframes hwq-card  { 0%{opacity:0;transform:rotate(-6deg) translateY(16px)} 7%,95%{opacity:1;transform:rotate(-6deg)} 100%{opacity:0;transform:rotate(-6deg)} }
+        @keyframes hwq-phone { 0%,10%{opacity:0;transform:translate(40%,60%) rotate(14deg)} 24%,95%{opacity:1;transform:rotate(8deg)} 100%{opacity:0;transform:rotate(8deg)} }
+        @keyframes hwq-cam   { 0%,58%{opacity:1} 62%,100%{opacity:0} }
+        @keyframes hwq-scan  { 0%,26%{opacity:0;top:8%} 28%{opacity:1;top:8%} 44%{opacity:1;top:78%} 46%,100%{opacity:0;top:78%} }
+        @keyframes hwq-lock  { 0%,44%{opacity:0;transform:scale(1.3)} 48%,58%{opacity:1;transform:scale(1)} 62%,100%{opacity:0;transform:scale(1)} }
+        @keyframes hwq-hello { 0%,60%{opacity:0;transform:translateY(12px)} 66%,100%{opacity:1;transform:none} }
+        @keyframes hwq-glow  { 0%,44%{opacity:0} 50%{opacity:.9} 70%,100%{opacity:0} }
       `}</style>
 
-      {/* status bar of the "screen" */}
-      <div className="flex items-center justify-between px-1 text-[11px] font-medium text-white/80">
-        <span className="flex items-center gap-1.5">
-          <span className="relative flex size-2">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--highlight,#fff)] opacity-60 motion-reduce:animate-none" />
-            <span className="relative inline-flex size-2 rounded-full bg-[var(--highlight,#fff)]" />
-          </span>
-          Live
-        </span>
-        <span className="flex items-center gap-1">
-          <span className="h-5 overflow-hidden">
-            <span className="lv-count flex flex-col tabular-nums text-white">
-              {counts.map((n) => (
-                <span key={n} className="flex h-5 items-center justify-end leading-5">
-                  {n}
-                </span>
-              ))}
-            </span>
-          </span>
-          photos
-        </span>
+      {/* warm fairy lights */}
+      <div className="absolute inset-x-0 top-0 flex justify-around px-4 pt-3">
+        {Array.from({ length: 9 }).map((_, i) => (
+          <span
+            key={i}
+            className="size-1.5 rounded-full bg-amber-200 shadow-[0_0_10px_3px_rgba(253,230,138,0.6)] motion-safe:animate-pulse"
+            style={{ marginTop: `${Math.abs(4 - i) * 3}px`, animationDelay: `${i * 0.3}s` }}
+          />
+        ))}
+      </div>
+      <div className="absolute inset-x-0 bottom-0 h-[30%] bg-gradient-to-t from-[#f3ece0]/15 to-transparent" />
+
+      {/* table card */}
+      <div className="hw-q-card absolute left-[9%] top-[20%] w-[46%] rounded-lg border border-[#C9A86A]/70 bg-[#FAF5EC] p-[3.5%] text-center text-[#5C4524] shadow-[0_24px_40px_-18px_rgba(0,0,0,0.8)]">
+        <p className="font-display text-[clamp(9px,2.6vw,13px)] font-semibold uppercase leading-tight tracking-wide">
+          Share your
+          <br />
+          moments
+        </p>
+        <div className="relative mx-auto mt-[8%] w-[72%] rounded bg-white p-[6%]">
+          <QrCodeArt className="w-full text-[#2b2014]" />
+          <span className="hw-q-glow absolute -inset-1 rounded border-2 border-[var(--highlight)] shadow-[0_0_18px_var(--highlight)]" />
+        </div>
+        <p className="mt-[8%] text-[clamp(7px,1.8vw,9px)] font-medium opacity-80">No app needed · just scan</p>
       </div>
 
-      <div className="grid min-h-0 flex-1 grid-cols-3 grid-rows-3 gap-1.5">
-        {/* stage: the newest photo takes over the big tile */}
-        <div className="relative col-span-2 row-span-2 overflow-hidden rounded-lg bg-white/[0.06]">
-          <Shot className="lv-base absolute inset-0" x={40} duo />
-          {STAGE_SHOTS.map((s) => (
-            <div
-              key={s.cls}
-              className={cn("absolute inset-0", s.cls)}
-              style={{ ["--a" as string]: s.angle }}
-            >
-              <Shot
-                className="lv-fresh absolute inset-0"
-                x={s.x}
-                duo={s.name !== "Arga"}
-              />
-              <span className="absolute bottom-2 left-2 flex items-center gap-1.5 rounded-full bg-black/55 py-1 pl-1.5 pr-2.5 text-[10px] font-medium text-white backdrop-blur-sm">
-                <span className="size-1.5 rounded-full bg-[var(--highlight,#fff)]" />
-                {s.name} · just now
-              </span>
+      {/* phone */}
+      <div className="hw-q-phone absolute bottom-[-4%] right-[12%] w-[34%] origin-bottom-right">
+        <div className="relative aspect-[9/18] rounded-[1.4rem] border-[5px] border-[#1d1330] bg-[#1d1330] shadow-[0_30px_50px_-20px_rgba(0,0,0,0.9)]">
+          <div className="relative size-full overflow-hidden rounded-[1.05rem] bg-[#faf7ff]">
+            {/* camera view */}
+            <div className="hw-q-cam absolute inset-0 bg-[#2a1f16]">
+              <div className="absolute inset-[16%_12%_30%] rounded-md">
+                <div className="size-full rounded bg-[#FAF5EC]/90 p-[10%]">
+                  <QrCodeArt className="w-full text-[#2b2014]" />
+                </div>
+                {(["left-0 top-0 border-l-2 border-t-2", "right-0 top-0 border-r-2 border-t-2", "bottom-0 left-0 border-b-2 border-l-2", "bottom-0 right-0 border-b-2 border-r-2"] as const).map((c) => (
+                  <span key={c} className={cn("absolute -m-1.5 size-4 rounded-sm border-white", c)} />
+                ))}
+                <span className="hw-q-scan absolute inset-x-0 h-[3px] rounded-full bg-[var(--highlight)] shadow-[0_0_12px_var(--highlight)]" />
+                <span className="hw-q-lock absolute -inset-2 rounded-lg border-[3px] border-[var(--highlight)]" />
+              </div>
+              <p className="absolute inset-x-0 bottom-[14%] text-center text-[8px] font-semibold text-white/80">Point at the QR code</p>
             </div>
-          ))}
+            {/* welcome screen */}
+            <div className="hw-q-hello absolute inset-0 flex flex-col">
+              <Photo src={PHOTO.hug} className="h-[38%] w-full" sizes="160px" />
+              <div className="flex flex-1 flex-col items-center px-2 pt-2 text-center">
+                <p className="text-[7px] font-semibold uppercase tracking-wider text-brand-purple">Welcome to</p>
+                <p className="mt-0.5 font-heading text-[10px] font-bold leading-tight">Anna &amp; Ben&apos;s Wedding</p>
+                <div className="mt-2 w-full rounded-md border border-[#241a3a]/15 px-1.5 py-1 text-left text-[7px] text-[#241a3a]/50">
+                  Your name
+                </div>
+                <div className="mt-auto mb-[12%] w-full rounded-full bg-brand-purple py-1.5 text-[7px] font-bold text-white">
+                  Join the album
+                </div>
+              </div>
+            </div>
+          </div>
+          <span className="absolute left-1/2 top-1 h-2 w-8 -translate-x-1/2 rounded-full bg-[#1d1330]" />
         </div>
-
-        {/* thumbnails: two already there, three arrive */}
-        <Shot className="lv-base rounded-md" x={55} />
-        <div className="relative rounded-md bg-white/[0.06]">
-          <Shot className="lv-fresh lv-pop-a absolute inset-0 rounded-md" x={36} duo />
-        </div>
-        <div className="relative rounded-md bg-white/[0.06]">
-          <Shot className="lv-fresh lv-pop-b absolute inset-0 rounded-md" x={62} />
-        </div>
-        <div className="relative rounded-md bg-white/[0.06]">
-          <Shot className="lv-fresh lv-pop-c absolute inset-0 rounded-md" x={44} duo />
-        </div>
-        <Shot className="lv-base rounded-md" x={42} duo />
       </div>
     </div>
   );
 }
 
-/* ─── Phone frame + guest-side screens ─── */
-
-const tileGradients = [
-  "from-[#f6b3c8] to-[#c9a7ff]",
-  "from-[#ffd9a8] to-[#f59ab0]",
-  "from-[#a8d8ff] to-[#b9a4ff]",
-  "from-[#b7f0d0] to-[#8cc7ff]",
-];
+/* ─── 3. Guests upload ─────────────────────────────────────────── */
 
 function PhoneFrame({ className, children }: { className?: string; children: ReactNode }) {
   return (
@@ -340,217 +315,204 @@ function PhoneFrame({ className, children }: { className?: string; children: Rea
 }
 
 /**
- * Animated upload + snap flow (10s loop):
- * 0–4 s  — "Snap" screen: camera viewfinder, shutter fires, preview appears
- * 4–7 s  — "Upload" screen: progress bars fill up, button tapped
- * 7–10 s — "My uploads" status screen slides in, photos show "In gallery"
+ * Camera snaps (shutter flash), then three photos drop into the upload grid,
+ * their progress rings fill to ticks, and a "Sent to the album" toast appears.
  */
 function UploadScreen() {
+  const tiles = [
+    { src: PHOTO.selfie, d: 0 },
+    { src: PHOTO.toast, d: 0.25 },
+    { src: PHOTO.party, d: 0.5 },
+  ];
   return (
-    <div className="relative h-full overflow-hidden">
+    <div className="relative h-full">
       <style>{`
-        /* ── shared timing ── */
-        .us-snap, .us-upload, .us-status {
-          position: absolute; inset: 0;
-          animation-duration: 10s; animation-iteration-count: infinite;
-          animation-fill-mode: both;
-        }
-
-        /* snap screen: visible 0–4.5 s */
-        .us-snap {
-          animation-name: us-snap-fade;
-          animation-timing-function: ease-in-out;
-        }
-        @keyframes us-snap-fade {
-          0%    { opacity: 1; transform: translateX(0); }
-          40%   { opacity: 1; transform: translateX(0); }
-          45%   { opacity: 0; transform: translateX(-18px); }
-          100%  { opacity: 0; transform: translateX(-18px); }
-        }
-
-        /* upload screen: slides in at 4.5 s, out at 7.5 s */
-        .us-upload {
-          animation-name: us-upload-slide;
-          animation-timing-function: cubic-bezier(.22,.9,.3,1);
-        }
-        @keyframes us-upload-slide {
-          0%,43%  { opacity: 0; transform: translateX(22px); }
-          50%     { opacity: 1; transform: translateX(0); }
-          70%     { opacity: 1; transform: translateX(0); }
-          76%     { opacity: 0; transform: translateX(-22px); }
-          100%    { opacity: 0; transform: translateX(-22px); }
-        }
-
-        /* status screen: slides in at 7.5 s */
-        .us-status {
-          animation-name: us-status-slide;
-          animation-timing-function: cubic-bezier(.22,.9,.3,1);
-        }
-        @keyframes us-status-slide {
-          0%,74%  { opacity: 0; transform: translateX(22px); }
-          80%,93% { opacity: 1; transform: translateX(0); }
-          100%    { opacity: 0; transform: translateX(0); }
-        }
-
-        /* progress bar A: 0→100% over 0.8 s starting at 50% of loop */
-        .us-bar-a {
-          animation: us-bar-a 10s infinite both;
-        }
-        @keyframes us-bar-a {
-          0%,50%  { width: 0%; }
-          58%     { width: 100%; }
-          100%    { width: 100%; }
-        }
-
-        /* progress bar B: 0→72% over 1.2 s, starting slightly after A */
-        .us-bar-b {
-          animation: us-bar-b 10s infinite both;
-        }
-        @keyframes us-bar-b {
-          0%,52%  { width: 0%; }
-          64%     { width: 72%; }
-          100%    { width: 72%; }
-        }
-
-        /* upload button: pulse-press at 65% */
-        .us-btn {
-          animation: us-btn 10s infinite both;
-        }
-        @keyframes us-btn {
-          0%,64%  { transform: scale(1); box-shadow: 0 0 0 0 rgba(100,42,238,0); }
-          66%     { transform: scale(.95); }
-          69%     { transform: scale(1); box-shadow: 0 0 0 8px rgba(100,42,238,0); }
-          100%    { transform: scale(1); }
-        }
-
-        /* shutter flash */
-        .us-flash {
-          animation: us-flash 10s infinite both;
-        }
-        @keyframes us-flash {
-          0%,28%  { opacity: 0; }
-          30%     { opacity: 0.85; }
-          34%     { opacity: 0; }
-          100%    { opacity: 0; }
-        }
-
-        /* preview tile pops in after shutter */
-        .us-preview {
-          animation: us-preview 10s infinite both cubic-bezier(.22,.9,.3,1);
-        }
-        @keyframes us-preview {
-          0%,30%  { opacity: 0; transform: scale(.55); }
-          36%,43% { opacity: 1; transform: scale(1); }
-          44%     { opacity: 0; transform: scale(1); }
-          100%    { opacity: 0; transform: scale(1); }
-        }
-
-        /* status chips: stagger in */
-        .us-chip-a { animation: us-chip-a 10s infinite both cubic-bezier(.22,.9,.3,1); }
-        .us-chip-b { animation: us-chip-b 10s infinite both cubic-bezier(.22,.9,.3,1); }
-        .us-chip-c { animation: us-chip-c 10s infinite both cubic-bezier(.22,.9,.3,1); }
-        .us-chip-d { animation: us-chip-d 10s infinite both cubic-bezier(.22,.9,.3,1); }
-        @keyframes us-chip-a { 0%,78%{opacity:0;transform:translateY(6px)} 82%,93%{opacity:1;transform:translateY(0)} 100%{opacity:0} }
-        @keyframes us-chip-b { 0%,80%{opacity:0;transform:translateY(6px)} 84%,93%{opacity:1;transform:translateY(0)} 100%{opacity:0} }
-        @keyframes us-chip-c { 0%,82%{opacity:0;transform:translateY(6px)} 86%,93%{opacity:1;transform:translateY(0)} 100%{opacity:0} }
-        @keyframes us-chip-d { 0%,84%{opacity:0;transform:translateY(6px)} 88%,93%{opacity:1;transform:translateY(0)} 100%{opacity:0} }
-
-        @media (prefers-reduced-motion: reduce) {
-          .us-snap, .us-upload, .us-status,
-          .us-bar-a, .us-bar-b, .us-btn,
-          .us-flash, .us-preview,
-          .us-chip-a, .us-chip-b, .us-chip-c, .us-chip-d { animation: none; }
-          .us-snap   { opacity: 0; }
-          .us-upload { opacity: 0; }
-          .us-status { opacity: 1; transform: translateX(0); }
-          .us-bar-a  { width: 100%; }
-          .us-bar-b  { width: 72%; }
-          .us-chip-a,.us-chip-b,.us-chip-c,.us-chip-d { opacity: 1; transform: none; }
-        }
+        ${LOOP_CSS}
+        .hw-u-cam   { animation-name: hwu-cam; }
+        .hw-u-flash { animation-name: hwu-flash; animation-timing-function: ease-out; }
+        .hw-u-shot  { animation-name: hwu-shot; }
+        .hw-u-grid  { animation-name: hwu-grid; }
+        .hw-u-tile  { animation-name: hwu-tile; }
+        .hw-u-ring  { animation-name: hwu-ring; animation-timing-function: ease-in-out; }
+        .hw-u-tick  { animation-name: hwu-tick; }
+        .hw-u-toast { animation-name: hwu-toast; }
+        @keyframes hwu-cam   { 0%{opacity:1} 30%{opacity:1} 34%,100%{opacity:0} }
+        @keyframes hwu-flash { 0%,17%{opacity:0} 18%{opacity:1} 24%,100%{opacity:0} }
+        @keyframes hwu-shot  { 0%,19%{opacity:0;transform:scale(1.6)} 23%{opacity:1;transform:scale(1)} 30%{opacity:1;transform:translate(0,0) scale(1)} 34%,100%{opacity:0;transform:translate(-20%,40%) scale(.4)} }
+        @keyframes hwu-grid  { 0%,31%{opacity:0} 34%,100%{opacity:1} }
+        @keyframes hwu-tile  { 0%,34%{opacity:0;transform:translateY(-30px) rotate(-8deg) scale(.7)} 40%,100%{opacity:1;transform:none} }
+        @keyframes hwu-ring  { 0%,40%{stroke-dashoffset:1} 62%,100%{stroke-dashoffset:0} }
+        @keyframes hwu-tick  { 0%,62%{opacity:0;transform:scale(.3)} 66%,100%{opacity:1;transform:none} }
+        @keyframes hwu-toast { 0%,70%{opacity:0;transform:translateY(16px) scale(.9)} 75%,94%{opacity:1;transform:none} 100%{opacity:0} }
       `}</style>
 
-      {/* ── Screen 1: Snap / Camera ── */}
-      <div className="us-snap flex h-full flex-col px-4 pb-5 pt-9">
-        <p className="text-[13px] font-semibold">Snap a photo</p>
-        {/* viewfinder */}
-        <div className="relative mt-3 flex-1 overflow-hidden rounded-2xl bg-[#1a1030]">
-          {/* abstract scene silhouette */}
-          <div className="absolute inset-0 flex items-end justify-center pb-6">
-            <span className="h-[45%] w-[38%] rounded-full bg-white/10" style={{ marginLeft: "-12%" }} />
-            <span className="h-[55%] w-[46%] rounded-full bg-white/[0.07]" style={{ marginLeft: "8%" }} />
-          </div>
-          {/* corner brackets */}
-          <span className="absolute left-3 top-3 size-5 rounded-tl-md border-l-2 border-t-2 border-white/60" />
-          <span className="absolute right-3 top-3 size-5 rounded-tr-md border-r-2 border-t-2 border-white/60" />
-          <span className="absolute bottom-3 left-3 size-5 rounded-bl-md border-b-2 border-l-2 border-white/60" />
-          <span className="absolute bottom-3 right-3 size-5 rounded-br-md border-b-2 border-r-2 border-white/60" />
-          {/* shutter flash overlay */}
-          <span className="us-flash absolute inset-0 rounded-2xl bg-white" />
-          {/* preview after snap */}
-          <div className={cn("us-preview absolute right-2 bottom-2 h-16 w-12 overflow-hidden rounded-lg border-2 border-white bg-gradient-to-br", tileGradients[0])} />
+      {/* camera */}
+      <div className="hw-u-cam absolute inset-0 flex flex-col bg-[#0f0a17] px-3 pb-4 pt-8">
+        <div className="relative flex-1 overflow-hidden rounded-2xl">
+          <Photo src={PHOTO.selfie} className="size-full" sizes="220px" />
+          {(["left-2 top-2 border-l-2 border-t-2", "right-2 top-2 border-r-2 border-t-2", "bottom-2 left-2 border-b-2 border-l-2", "bottom-2 right-2 border-b-2 border-r-2"] as const).map((c) => (
+            <span key={c} className={cn("absolute size-5 rounded-sm border-white/80", c)} />
+          ))}
+          <span className="hw-u-flash absolute inset-0 bg-white" />
+          <span className="hw-u-shot absolute bottom-2 left-2 h-14 w-11 overflow-hidden rounded-md border-2 border-white">
+            <Photo src={PHOTO.selfie} className="size-full" sizes="60px" />
+          </span>
         </div>
-        {/* shutter button */}
-        <div className="mt-4 flex justify-center">
-          <div className="flex size-12 items-center justify-center rounded-full border-4 border-[#241a3a]/30 bg-white/90">
-            <div className="size-9 rounded-full bg-white" />
-          </div>
+        <div className="mt-3 flex items-center justify-center">
+          <span className="flex size-12 items-center justify-center rounded-full border-[3px] border-white/80">
+            <span className="size-9 rounded-full bg-white" />
+          </span>
         </div>
       </div>
 
-      {/* ── Screen 2: Upload progress ── */}
-      <div className="us-upload flex h-full flex-col px-4 pb-5 pt-9">
-        <p className="text-[13px] font-semibold">Add photos &amp; videos</p>
+      {/* upload grid */}
+      <div className="hw-u-grid absolute inset-0 flex flex-col px-3.5 pb-4 pt-8">
+        <p className="text-[9px] font-semibold uppercase tracking-wider text-brand-purple">Anna &amp; Ben&apos;s Wedding</p>
+        <p className="mt-0.5 font-heading text-[14px] font-bold">Add photos &amp; videos</p>
         <div className="mt-3 grid grid-cols-2 gap-2">
-          {[
-            { g: tileGradients[0], name: "photo1.jpg", bar: "us-bar-a", label: "100%" },
-            { g: tileGradients[2], name: "photo2.jpg", bar: "us-bar-b", label: "72%" },
-          ].map((t) => (
-            <div key={t.name} className="overflow-hidden rounded-xl border border-[#241a3a]/10 bg-white">
-              <div className={cn("h-20 bg-gradient-to-br", t.g)} />
-              <div className="space-y-1.5 p-2">
-                <div className="flex items-center justify-between text-[9px]">
-                  <span className="text-[#241a3a]/60">{t.name}</span>
-                </div>
-                <div className="h-1 overflow-hidden rounded-full bg-[#241a3a]/10">
-                  <div className={cn("h-full rounded-full bg-brand-purple", t.bar)} />
-                </div>
-              </div>
+          {tiles.map((t, i) => (
+            <div
+              key={t.src}
+              className={cn("hw-u-tile relative overflow-hidden rounded-xl", i === 0 && "col-span-2 aspect-[2/1.1]", i > 0 && "aspect-square")}
+              style={{ animationDelay: `${t.d}s` }}
+            >
+              <Photo src={t.src} className="size-full" sizes="200px" />
+              <span className="absolute inset-0 bg-black/15" />
+              <span className="absolute right-1.5 top-1.5 flex size-6 items-center justify-center rounded-full bg-black/40 backdrop-blur-sm">
+                <svg viewBox="0 0 24 24" className="absolute size-6 -rotate-90">
+                  <circle
+                    cx="12"
+                    cy="12"
+                    r="9"
+                    pathLength={1}
+                    fill="none"
+                    stroke="var(--highlight)"
+                    strokeWidth="3"
+                    strokeDasharray="1"
+                    className="hw-u-ring"
+                    style={{ animationDelay: `${t.d}s` }}
+                  />
+                </svg>
+                <Check className="hw-u-tick size-3 text-white" strokeWidth={3.5} style={{ animationDelay: `${t.d}s` }} />
+              </span>
             </div>
           ))}
         </div>
-        <div className="mt-3 rounded-lg border border-[#241a3a]/15 bg-white px-2.5 py-2 text-[10px] text-[#241a3a]/50">
-          Add caption (optional)
+        <div className="mt-2.5 rounded-lg border border-[#241a3a]/15 bg-white px-2.5 py-2 text-[10px] text-[#241a3a]/70">
+          Best night ever! 🥂
         </div>
-        <div className="mt-auto us-btn rounded-full bg-brand-purple py-2.5 text-center text-[11px] font-semibold text-white">
-          Upload
+        <div className="mt-auto rounded-full bg-brand-purple py-2.5 text-center text-[11px] font-semibold text-white">
+          Upload 3 photos
         </div>
       </div>
 
-      {/* ── Screen 3: My uploads / status ── */}
-      <div className="us-status flex h-full flex-col px-4 pb-5 pt-9">
-        <p className="text-[13px] font-semibold">My uploads</p>
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          {[
-            { g: tileGradients[0], chip: "In gallery", cls: "bg-green-100 text-green-800", anim: "us-chip-a" },
-            { g: tileGradients[1], chip: "Pending…",   cls: "bg-amber-100 text-amber-800", anim: "us-chip-b" },
-            { g: tileGradients[2], chip: "In gallery", cls: "bg-green-100 text-green-800", anim: "us-chip-c" },
-            { g: tileGradients[3], chip: "Pending…",   cls: "bg-amber-100 text-amber-800", anim: "us-chip-d" },
-          ].map((it, i) => (
-            <div key={i} className="overflow-hidden rounded-xl border border-[#241a3a]/10 bg-white">
-              <div className={cn("h-20 bg-gradient-to-br", it.g)} />
-              <div className="p-2">
-                <span className={cn("inline-flex rounded-full px-2 py-0.5 text-[9px] font-medium", it.cls, it.anim)}>
-                  {it.chip}
+      {/* toast */}
+      <div className="hw-u-toast absolute inset-x-3 bottom-16 flex items-center gap-2 rounded-xl bg-[#1d1330] px-3 py-2.5 text-white shadow-xl">
+        <span className="flex size-6 items-center justify-center rounded-full bg-[var(--highlight)] text-[var(--highlight-foreground)]">
+          <Check className="size-3.5" strokeWidth={3} />
+        </span>
+        <span className="text-[10px] font-semibold leading-tight">
+          Sent to the album
+          <span className="block font-normal text-white/60">3 photos · original quality</span>
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/* ─── 4. Live slideshow ────────────────────────────────────────── */
+
+const LIVE_SLIDES = [PHOTO.dance, PHOTO.laugh, PHOTO.cake];
+const LIVE_FEED = [PHOTO.selfie, PHOTO.toast, PHOTO.party, PHOTO.guys, PHOTO.dinner];
+
+/**
+ * A TV on the wall plays the slideshow: big photos cross-fade with a slow
+ * zoom, new uploads slide into the side rail, a "just added" toast and
+ * floating hearts appear, and the count ticks up.
+ */
+function LiveVisual() {
+  return (
+    <div aria-hidden="true" className="relative flex h-full flex-col items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-b from-[#1b1030] to-[#0c0814] p-[5%]">
+      <style>{`
+        ${LOOP_CSS}
+        .hw-l-slide { animation-name: hwl-slide; animation-timing-function: linear; }
+        .hw-l-rail  { animation-name: hwl-rail; }
+        .hw-l-new   { animation-name: hwl-new; }
+        .hw-l-toast { animation-name: hwl-toast; }
+        .hw-l-heart { animation-name: hwl-heart; animation-timing-function: ease-out; }
+        .hw-l-n1    { animation-name: hwl-n1; animation-timing-function: steps(1, end); }
+        .hw-l-n2    { animation-name: hwl-n2; animation-timing-function: steps(1, end); }
+        @keyframes hwl-slide { 0%{opacity:0;transform:scale(1.02)} 4%{opacity:1} 30%{opacity:1} 36%{opacity:0;transform:scale(1.12)} 100%{opacity:0;transform:scale(1.12)} }
+        @keyframes hwl-rail  { 0%,40%{transform:translateY(0)} 48%,100%{transform:translateY(var(--step))} }
+        @keyframes hwl-new   { 0%,40%{opacity:0;transform:scale(.6)} 48%,100%{opacity:1;transform:none} }
+        @keyframes hwl-toast { 0%,42%{opacity:0;transform:translateX(-20px)} 48%,88%{opacity:1;transform:none} 94%,100%{opacity:0} }
+        @keyframes hwl-heart { 0%,46%{opacity:0;transform:translateY(0) scale(.4)} 52%{opacity:1;transform:translateY(-14px) scale(1.1)} 70%,100%{opacity:0;transform:translateY(-70px) scale(.8)} }
+        @keyframes hwl-n1    { 0%,44%{opacity:1} 45%,100%{opacity:0} }
+        @keyframes hwl-n2    { 0%,44%{opacity:0} 45%,100%{opacity:1} }
+      `}</style>
+
+      <div className="absolute left-1/2 top-[8%] size-64 -translate-x-1/2 rounded-full bg-brand-purple/35 blur-3xl" />
+
+      {/* TV */}
+      <div className="relative w-full rounded-xl border-[6px] border-[#0a0610] bg-[#0a0610] shadow-[0_30px_60px_-20px_rgba(100,42,238,0.55)]">
+        <div className="relative grid aspect-[16/10] grid-cols-[1fr_24%] gap-1.5 overflow-hidden rounded-md bg-[#140d20] p-1.5">
+          {/* big slide */}
+          <div className="relative overflow-hidden rounded">
+            {LIVE_SLIDES.map((src, i) => (
+              <span key={src} className="hw-l-slide absolute inset-0" style={{ animationDelay: `${i * 3}s` }}>
+                <Photo src={src} className="size-full" sizes="360px" />
+              </span>
+            ))}
+            <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white backdrop-blur">
+              <span className="relative flex size-1.5">
+                <span className="absolute inline-flex size-full rounded-full bg-red-500 opacity-75 motion-safe:animate-ping" />
+                <span className="relative size-1.5 rounded-full bg-red-500" />
+              </span>
+              Live
+            </span>
+            <span className="absolute bottom-2 right-2 rounded-md bg-white p-1 text-[6px] font-bold leading-none text-[#1d1330] shadow">
+              <QrCodeArt className="size-7 text-[#1d1330]" />
+            </span>
+          </div>
+          {/* rail: a new upload pushes the column down */}
+          <div className="relative overflow-hidden rounded" style={{ ["--step" as string]: "calc(33.333% + 2px)" }}>
+            <div className="hw-l-rail absolute inset-x-0 -top-[calc(33.333%+2px)] flex h-[133.333%] flex-col gap-1.5">
+              <span className="hw-l-new relative flex-1 overflow-hidden rounded ring-2 ring-[var(--highlight)]">
+                <Photo src={LIVE_FEED[0]} className="size-full" sizes="90px" />
+              </span>
+              {LIVE_FEED.slice(1, 4).map((src) => (
+                <span key={src} className="relative flex-1 overflow-hidden rounded">
+                  <Photo src={src} className="size-full" sizes="90px" />
                 </span>
-              </div>
+              ))}
             </div>
-          ))}
-        </div>
-        <div className="mt-auto flex items-center gap-2 rounded-xl border border-[#241a3a]/10 bg-white p-3 text-[10px] text-[#241a3a]/70">
-          <Check aria-hidden="true" className="size-3.5 shrink-0 text-brand-purple" />
-          Photos appear after the organizer approves them.
+          </div>
         </div>
       </div>
+      {/* TV stand */}
+      <div className="h-3 w-24 rounded-b-lg bg-[#0a0610]" />
+
+      {/* toast */}
+      <div className="hw-l-toast absolute bottom-[9%] left-[7%] flex items-center gap-2 rounded-2xl border border-white/15 bg-[#16111d]/90 py-1.5 pl-1.5 pr-3 text-white shadow-xl backdrop-blur">
+        <Photo src={LIVE_FEED[0]} className="size-8 rounded-full" sizes="40px" />
+        <span className="text-[10px] font-semibold leading-tight">
+          Maya just added a photo
+          <span className="block font-normal text-white/60">
+            <span className="relative inline-block">
+              <span className="hw-l-n1">127</span>
+              <span className="hw-l-n2 absolute left-0 top-0">128</span>
+            </span>{" "}
+            photos on the wall
+          </span>
+        </span>
+      </div>
+      {[0, 1, 2, 3].map((h) => (
+        <Heart
+          key={h}
+          className="hw-l-heart absolute size-4 fill-[#F472B6] text-[#F472B6]"
+          style={{ left: `${30 + h * 6}%`, bottom: "16%", animationDelay: `${h * 0.18}s` }}
+        />
+      ))}
     </div>
   );
 }
@@ -560,6 +522,8 @@ function UploadScreen() {
 type Step = {
   title: string;
   description: string;
+  icon: LucideIcon;
+  badge: string;
   /** "card" visuals fill the stage; "phone" visuals are screens drawn inside a phone frame */
   frame: "card" | "phone";
   visual: ReactNode;
@@ -569,35 +533,36 @@ type Step = {
 const steps: Step[] = [
   {
     title: "Create your event",
-    description: "Name it, add a cover, and make the page yours. Takes under two minutes.",
+    description: "Name it, add a cover, and pick a design. Your album page is ready in under two minutes.",
+    icon: Sparkles,
+    badge: "Under 2 minutes",
     frame: "card",
     visual: <CreateVisual />,
   },
   {
     title: "Share the QR code",
     description:
-      "Put it on table cards, invitations, or a screen. Guests scan it, no app and no sign-up.",
+      "Put it on table cards, invitations, or a screen. Guests scan it with their camera: no app, no sign-up.",
+    icon: QrCode,
+    badge: "No app needed",
     frame: "card",
     visual: <QrVisual />,
   },
   {
     title: "Guests snap and upload",
     description:
-      "They type a name, then take a photo right in the browser or pick from their gallery. Photos and videos upload together.",
+      "They take a photo right in the browser or pick from their gallery. Photos and videos upload in original quality.",
+    icon: Camera,
+    badge: "Photos & videos",
     frame: "phone",
     visual: <UploadScreen />,
   },
-//   {
-//     title: "Approve what goes public",
-//     description:
-//       "Optional. Turn on moderation and new uploads wait for your OK, while guests can see the status of their own.",
-//     frame: "phone",
-//     visual: <StatusScreen />,
-//   },
   {
     title: "Watch it go live",
     description:
-      "Every approved upload appears on your slideshow the moment it's sent. Put it on a screen during the event.",
+      "Every upload appears on your live slideshow the moment it's sent. Put it on a screen and watch the room light up.",
+    icon: MonitorPlay,
+    badge: "Real-time",
     frame: "card",
     visual: <LiveVisual />,
     button: { text: "Create your event", href: "/login" },
@@ -610,7 +575,7 @@ const glass =
 /** Visual for the pinned desktop stage: fills the square stage. */
 function StageVisual({ step }: { step: Step }) {
   return step.frame === "phone" ? (
-    <div className="flex h-full items-center justify-center py-1">
+    <div className="flex h-full items-center justify-center rounded-2xl bg-gradient-to-br from-[#2a1658] via-[#1a1130] to-[#120c1d] py-3">
       <PhoneFrame className="h-full">{step.visual}</PhoneFrame>
     </div>
   ) : (
@@ -621,13 +586,13 @@ function StageVisual({ step }: { step: Step }) {
 /** Visual for mobile: sits above each step's text. */
 function InlineVisual({ step }: { step: Step }) {
   return (
-    <div className={cn(glass, "mb-6 p-3 sm:p-4 lg:hidden")}>
+    <div className={cn(glass, "mb-6 p-2.5 sm:p-3 lg:hidden")}>
       {step.frame === "phone" ? (
-        <div className="flex justify-center py-2">
-          <PhoneFrame className="w-[220px]">{step.visual}</PhoneFrame>
+        <div className="flex justify-center rounded-2xl bg-gradient-to-br from-[#2a1658] via-[#1a1130] to-[#120c1d] py-4">
+          <PhoneFrame className="w-[210px]">{step.visual}</PhoneFrame>
         </div>
       ) : (
-        <div className="aspect-[5/4]">{step.visual}</div>
+        <div className="aspect-square">{step.visual}</div>
       )}
     </div>
   );
@@ -659,46 +624,54 @@ export function LandingHowItWorks() {
   }
 
   const current = steps[active];
+  const railFill = steps.length > 1 ? (active / (steps.length - 1)) * 100 : 100;
 
   return (
     <section id="how-it-works" aria-labelledby="how-it-works-title" className="px-4 py-16 sm:px-7 sm:py-24">
-      {/* overflow-x-clip (not overflow-hidden) so position: sticky keeps working inside */}
-      <div className="relative mx-auto max-w-7xl ">
+      <div className="relative mx-auto max-w-7xl">
         <style>{`
-          .hiw-stage-in { animation: hiw-in .45s cubic-bezier(.22,.9,.3,1) both; }
-          @keyframes hiw-in { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
-          @media (prefers-reduced-motion: reduce) { .hiw-stage-in { animation: none; } }
+          .hiw-stage-in { animation: hiw-in .55s cubic-bezier(.22,.9,.3,1) both; }
+          @keyframes hiw-in { from { opacity: 0; transform: translateY(14px) scale(.96); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+          .hiw-text-in { animation: hiw-text .5s cubic-bezier(.22,.9,.3,1) both; }
+          @keyframes hiw-text { from { opacity: .35; transform: translateX(-6px); } to { opacity: 1; transform: none; } }
+          @media (prefers-reduced-motion: reduce) { .hiw-stage-in, .hiw-text-in { animation: none; } }
         `}</style>
 
-        {/* soft light behind the glass so the blur has something to catch */}
-        <div aria-hidden="true" className="pointer-events-none absolute -left-24 top-1/2 size-80 rounded-full bg-white/10 blur-3xl" />
-        <div aria-hidden="true" className="pointer-events-none absolute -right-20 bottom-0 size-96 rounded-full bg-white/[0.08] blur-3xl" />
+        {/* coloured light behind the glass so the blur has something to catch */}
+        <div aria-hidden="true" className="pointer-events-none absolute -left-24 top-1/3 size-96 rounded-full bg-brand-purple/25 blur-[100px]" />
+        <div aria-hidden="true" className="pointer-events-none absolute -right-20 bottom-0 size-96 rounded-full bg-[var(--highlight)]/[0.07] blur-[100px]" />
 
-        <div className="relative flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+        <div data-reveal className="relative flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div className="flex flex-col gap-4">
-            <p className="text-sm uppercase tracking-[0.1em] text-[var(--highlight)]">How it works</p>
+            <p className="inline-flex w-fit items-center gap-2 rounded-full border border-[var(--highlight)]/30 bg-[var(--highlight)]/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.12em] text-[var(--highlight)]">
+              <span className="size-1.5 rounded-full bg-[var(--highlight)]" />
+              How it works
+            </p>
             <h2
               id="how-it-works-title"
-              className="max-w-[16ch] text-4xl font-medium leading-[1.04] tracking-[-0.01em] sm:text-5xl lg:text-6xl"
+              className="max-w-[16ch] text-4xl font-bold leading-[1.04] tracking-[-0.02em] sm:text-5xl lg:text-6xl"
             >
-              Hassle-free for you and your guests.
+              Hassle-free for you <span className="text-[var(--highlight)]">and your guests.</span>
             </h2>
           </div>
           <p className="max-w-xs text-sm leading-6 text-white/75 sm:pb-1 sm:text-base sm:leading-7">
-            Five quick steps from your first click to a full album. Guests just scan and upload.
+            Four quick steps from your first click to a full album. Guests just scan and upload.
           </p>
         </div>
 
-        <div className="relative mt-12 grid gap-10 md:mt-16 lg:grid-cols-2 lg:gap-16">
+        <div className="relative mt-12 grid gap-10 md:mt-16 lg:grid-cols-[1.05fr_1fr] lg:gap-16">
           {/* Pinned stage (desktop only) */}
           <div className="hidden lg:block">
             <div className="sticky top-24 flex h-[calc(100vh-8rem)] items-center justify-center">
               <div className="flex w-fit flex-col gap-5">
-                <div className={cn(glass, "aspect-square h-[min(30rem,calc(100vh-14rem))] p-4")}>
+                <div className={cn(glass, "relative aspect-square h-[min(34rem,calc(100vh-14rem))] p-3")}>
                   {/* key = restart the 9s loop from the beginning on every step change */}
                   <div key={active} className="hiw-stage-in h-full">
                     <StageVisual step={current} />
                   </div>
+                  <span className="absolute -top-3 left-6 inline-flex items-center gap-1.5 rounded-full bg-[var(--highlight)] px-3 py-1 text-xs font-bold text-[var(--highlight-foreground)] shadow-lg">
+                    Step {active + 1} of {steps.length}
+                  </span>
                 </div>
 
                 <div role="group" aria-label="Progress" className="flex items-center gap-2">
@@ -709,57 +682,103 @@ export function LandingHowItWorks() {
                       aria-label={`Go to step ${i + 1}: ${step.title}`}
                       aria-current={i === active ? "step" : undefined}
                       onClick={() => goTo(i)}
-                      className={cn(
-                        "h-1.5 flex-1 rounded-full transition-colors motion-reduce:transition-none",
-                        i <= active ? "bg-[var(--highlight)]" : "bg-white/20 hover:bg-white/35"
-                      )}
-                    />
+                      className="group relative h-1.5 flex-1 overflow-hidden rounded-full bg-white/15 hover:bg-white/25"
+                    >
+                      <span
+                        className={cn(
+                          "absolute inset-y-0 left-0 rounded-full bg-[var(--highlight)] transition-[width] duration-500 motion-reduce:transition-none",
+                          i <= active ? "w-full" : "w-0"
+                        )}
+                      />
+                    </button>
                   ))}
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Steps */}
-          <ol className="space-y-14 lg:space-y-0">
-            {steps.map((step, index) => (
-              <li
-                key={step.title}
-                data-index={index}
-                ref={(el) => {
-                  stepRefs.current[index] = el;
-                }}
-                className="flex flex-col justify-center lg:min-h-[70vh]"
-              >
-                <InlineVisual step={step} />
+          {/* Steps, with a rail that fills as you scroll (desktop) */}
+          <div className="relative">
+            <div aria-hidden="true" className="absolute bottom-[35vh] left-[1.375rem] top-[35vh] hidden w-0.5 rounded-full bg-white/10 lg:block">
+              <div
+                className="w-full rounded-full bg-gradient-to-b from-[var(--highlight)] to-brand-purple transition-[height] duration-700 ease-out motion-reduce:transition-none"
+                style={{ height: `${railFill}%` }}
+              />
+            </div>
 
-                <div
-                  className={cn(
-                    "px-1 transition-opacity duration-500 motion-reduce:transition-none",
-                    index === active ? "lg:opacity-100" : "lg:opacity-35"
-                  )}
-                >
-                  <div className="flex items-baseline gap-3">
-                    <span aria-hidden="true" className="font-heading text-4xl italic leading-none text-white/50">
-                      {index + 1}
-                    </span>
-                    <h3 className="text-xl font-semibold tracking-[-0.03em] lg:text-3xl">{step.title}</h3>
-                  </div>
-                  <p className="mt-3 max-w-[40ch] text-sm leading-6 text-white/70 lg:text-base lg:leading-7">
-                    {step.description}
-                  </p>
-                  {step.button && (
-                    <a
-                      href={step.button.href}
-                      className="mt-6 inline-flex rounded-full bg-[var(--highlight)] px-4 py-2 text-sm font-semibold text-black transition-colors hover:bg-[var(--highlight-hover)]"
+            <ol className="space-y-14 lg:space-y-0">
+              {steps.map((step, index) => {
+                const Icon = step.icon;
+                const isActive = index === active;
+                const isDone = index < active;
+                return (
+                  <li
+                    key={step.title}
+                    data-index={index}
+                    ref={(el) => {
+                      stepRefs.current[index] = el;
+                    }}
+                    className="flex flex-col justify-center lg:min-h-[70vh]"
+                  >
+                    <InlineVisual step={step} />
+
+                    <div
+                      key={isActive ? "on" : "off"}
+                      className={cn(
+                        "relative px-1 transition-opacity duration-500 motion-reduce:transition-none lg:pl-16",
+                        isActive ? "lg:opacity-100 hiw-text-in" : "lg:opacity-40"
+                      )}
                     >
-                      {step.button.text}
-                    </a>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ol>
+                      {/* step marker on the rail */}
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "absolute left-0 top-0 hidden size-11 items-center justify-center rounded-full border-2 text-base font-bold transition-all duration-500 motion-reduce:transition-none lg:flex",
+                          isActive
+                            ? "scale-110 border-[var(--highlight)] bg-[var(--highlight)] text-[var(--highlight-foreground)] shadow-[0_0_0_6px_color-mix(in_oklab,var(--highlight)_18%,transparent),0_0_30px_color-mix(in_oklab,var(--highlight)_45%,transparent)]"
+                            : isDone
+                              ? "border-[var(--highlight)] bg-[#120c1d] text-[var(--highlight)]"
+                              : "border-white/20 bg-[#120c1d] text-white/50"
+                        )}
+                      >
+                        {isDone ? <Check className="size-5" strokeWidth={3} /> : index + 1}
+                      </span>
+
+                      <div className="flex items-center gap-3">
+                        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[var(--highlight)]/12 text-[var(--highlight)] lg:hidden">
+                          <Icon className="size-[18px]" />
+                        </span>
+                        <span className="font-heading text-sm font-bold text-white/45 lg:hidden">0{index + 1}</span>
+                        <span className="hidden items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.06] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-white/75 lg:inline-flex">
+                          <Icon className="size-3.5 text-[var(--highlight)]" />
+                          {step.badge}
+                        </span>
+                      </div>
+                      <h3 className="mt-3 text-2xl font-bold tracking-[-0.02em] lg:mt-4 lg:text-4xl">{step.title}</h3>
+                      <p className="mt-3 max-w-[42ch] text-sm leading-6 text-white/70 lg:text-lg lg:leading-8">
+                        {step.description}
+                      </p>
+                      <span className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.06] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-white/75 lg:hidden">
+                        <Check className="size-3.5 text-[var(--highlight)]" strokeWidth={3} />
+                        {step.badge}
+                      </span>
+                      {step.button && (
+                        <div>
+                          <a
+                            href={step.button.href}
+                            className="btn-shine group relative mt-7 inline-flex items-center gap-2 overflow-hidden rounded-full bg-[var(--highlight)] px-6 py-3 text-sm font-bold text-[var(--highlight-foreground)] transition-colors hover:bg-[var(--highlight-hover)]"
+                          >
+                            {step.button.text}
+                            <ArrowRight aria-hidden="true" className="size-4 transition-transform group-hover:translate-x-0.5" />
+                          </a>
+                        </div>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
         </div>
       </div>
     </section>

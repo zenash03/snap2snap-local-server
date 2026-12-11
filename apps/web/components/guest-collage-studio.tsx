@@ -109,6 +109,8 @@ type GuestCollageStudioProps = {
   albumPhotos: CollageAlbumPhoto[];
   /** Album photo to place in the first cell when the studio opens. */
   initialAlbumPhotoId?: string | null;
+  /** Photos (e.g. from the quick camera) to lay out when the studio opens. */
+  initialFiles?: File[] | null;
   framePreviewUrl?: string | null;
   /** The event's design template: decides the themed frames on offer. */
   template?: EventTemplate;
@@ -132,6 +134,15 @@ function templateFonts(template: EventTemplate): FrameFonts {
 /** The first collage size an image frame has an image for (story first). */
 function firstImageSize(frame: EventTemplate["imageFrames"][number]): CollageSizeId {
   return COLLAGE_SIZES.find((option) => frame.images[option.id])?.id ?? "story";
+}
+
+/** A layout with exactly enough cells for this many photos. */
+function layoutIdForCount(count: number) {
+  if (count <= 1) return "single";
+  if (count === 2) return "split-rows";
+  if (count === 3) return "big-left";
+  if (count === 4) return "grid-4";
+  return "grid-6";
 }
 
 const emptyCells = (): Cell[] =>
@@ -236,6 +247,7 @@ export function GuestCollageStudio({
   eventUrl,
   albumPhotos,
   initialAlbumPhotoId = null,
+  initialFiles = null,
   framePreviewUrl = null,
   template = DEFAULT_TEMPLATE,
   uploadsEnabled,
@@ -289,6 +301,7 @@ export function GuestCollageStudio({
 
   const urlsRef = useRef<Set<string>>(new Set());
   const initialAppliedRef = useRef<string | null>(null);
+  const initialFilesRef = useRef<File[] | null>(null);
 
   const layout = collageLayout(layoutId);
   const filter = collageFilter(filterId);
@@ -364,6 +377,7 @@ export function GuestCollageStudio({
     themeFrameLoads.current.clear();
     setCustomCaption(null);
     initialAppliedRef.current = null;
+    initialFilesRef.current = null;
   }, []);
 
   useEffect(() => {
@@ -500,6 +514,34 @@ export function GuestCollageStudio({
     queueMicrotask(() => void addAlbumPhoto(photo, 0));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initialAlbumPhotoId]);
+
+  // Start with the shots handed over by the quick camera, in a layout that fits them.
+  useEffect(() => {
+    if (!open || !initialFiles?.length || initialFilesRef.current === initialFiles) return;
+    initialFilesRef.current = initialFiles;
+    const files = initialFiles.slice(0, MAX_COLLAGE_PHOTOS);
+    queueMicrotask(() => {
+      setLayoutId(layoutIdForCount(files.length));
+      void (async () => {
+        setAdding(true);
+        const added: StudioPhoto[] = [];
+        try {
+          for (const file of files) {
+            try {
+              const src = track(URL.createObjectURL(file));
+              added.push({ id: nextPhotoId(), src, image: await loadImage(src) });
+            } catch {
+              setNotice("Couldn't read one of the photos.");
+            }
+          }
+        } finally {
+          setAdding(false);
+        }
+        placePhotos(added, 0);
+      })();
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initialFiles]);
 
   const updateCell = (index: number, changes: Partial<Cell>) =>
     setCells((prev) => prev.map((cell, i) => (i === index ? { ...cell, ...changes } : cell)));

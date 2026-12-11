@@ -15,20 +15,21 @@ import type { Testimonial } from "@/components/marketing/testimonials-row";
 import type { Faq } from "@/components/marketing/faq-split";
 
 export const allYouNeedFeatures: AllYouNeedItem[] = [
-  { icon: ImageIcon, title: "Digital album", text: "One shared gallery for every photo and video." },
-  { icon: Download, title: "One-click download", text: "Premium and Pro can grab the full gallery as a ZIP. Free can download items one at a time." },
-  { icon: TabletSmartphone, title: "No app required", text: "Guests upload straight from their phone browser." },
-  { icon: QrCode, title: "QR code templates", text: "Print-ready templates for cards, signs, and screens." },
-  { icon: MonitorPlay, title: "Live photo wall", text: "Show uploads on a screen as they arrive." },
-  { icon: Palette, title: "Customizations", text: "Match the cover and colors to your event." },
-  { icon: MessageSquare, title: "Text & captions", text: "Guests can sign and caption what they share." },
-  { icon: Lock, title: "Private & secured", text: "Password-protect the gallery when it matters." },
+  { icon: ImageIcon, title: "Digital album", visual: "album", text: "One shared gallery for every photo and video." },
+  { icon: Download, title: "One-click download", visual: "download", text: "Premium and Pro can grab the full gallery as a ZIP. Free can download items one at a time." },
+  { icon: TabletSmartphone, title: "No app required", visual: "no-app", text: "Guests upload straight from their phone browser." },
+  { icon: QrCode, title: "QR code templates", visual: "qr", text: "Print-ready templates for cards, signs, and screens." },
+  { icon: MonitorPlay, title: "Live photo wall", visual: "live-wall", text: "Show uploads on a screen as they arrive." },
+  { icon: Palette, title: "Customizations", visual: "customize", text: "Match the cover and colors to your event." },
+  { icon: MessageSquare, title: "Text & captions", visual: "captions", text: "Guests can sign and caption what they share." },
+  { icon: Lock, title: "Private & secured", visual: "private", text: "Password-protect the gallery when it matters." },
 ];
 
 export const defaultTestimonials: Testimonial[] = [
   {
     quote:
       "I really like this web app. Everyone can use it so easily at my wedding. Thank you, Snap2Snap!",
+    highlight: "so easily",
     name: "Surya",
     location: "Indonesia",
   },

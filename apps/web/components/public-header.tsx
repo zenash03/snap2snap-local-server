@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { RevealObserver } from "@/components/marketing/reveal-observer";
 
 const navigation = [
   { label: "Home", href: "/" },
@@ -48,6 +49,7 @@ export function PublicHeader() {
 
   return (
     <header className="sticky top-0 z-50 px-3 pt-3 sm:px-5 sm:pt-4">
+      <RevealObserver />
       <div className="relative mx-auto max-w-7xl">
         {/* Floating pill bar */}
         <div

@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useEffect, useRef } from "react";
 import { Images, QrCode, Upload } from "lucide-react";
+import { HeroLiveFeed } from "@/components/landing-page/hero-live-feed";
 
 // Tweak these to taste (degrees / px)
 const MAX_TILT_X = 10; // up/down follow
@@ -105,8 +106,8 @@ export function HeroTiltCard() {
   return (
     <div
       ref={rootRef}
-      className="relative mx-auto w-full max-w-[640px] lg:ml-auto"
-      style={{ perspective: "1200px" }}
+      className="hero-in relative mx-auto w-full max-w-[640px] lg:ml-auto"
+      style={{ perspective: "1200px", ["--d" as string]: "250ms" }}
     >
       <div
         ref={tiltRef}
@@ -162,10 +163,11 @@ export function HeroTiltCard() {
               { Icon: QrCode, label: "Scan QR" },
               { Icon: Upload, label: "Upload" },
               { Icon: Images, label: "Gallery" },
-            ].map(({ Icon, label }) => (
+            ].map(({ Icon, label }, i) => (
               <span
                 key={label}
-                className="inline-flex items-center gap-1.5 text-[10px] font-semibold sm:text-xs"
+                className="hero-join-step inline-flex items-center gap-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold sm:text-xs"
+                style={{ animationDelay: `${i * 1.2}s` }}
               >
                 <Icon aria-hidden="true" className="size-3.5 text-[var(--highlight)]" />
                 {label}
@@ -186,6 +188,9 @@ export function HeroTiltCard() {
             Every angle, from every guest.
           </p>
         </div>
+
+        {/* Live activity: polaroids dropping in + "just added" toasts */}
+        <HeroLiveFeed />
       </div>
     </div>
   );

@@ -1285,14 +1285,45 @@ export const publicEventRoutes = new Hono()
       .where(and(eq(media.eventId, event.id), eq(media.guestId, guestId)))
       .orderBy(desc(media.createdAt));
 
+    const showLikes = voteCountsVisible(event) || !competitionModeEnabled(event);
     const withUrls = await Promise.all(
-      items.map((m) => {
+      items.map(async (m) => {
         schedulePhotoVariantsIfNeeded(c, m);
-        return presentGuestMedia(m, { allowDownload: event.guestDownloadsEnabled });
+        const presented = await presentGuestMedia(m, { allowDownload: event.guestDownloadsEnabled });
+        return { ...presented, likesCount: showLikes ? (m.likesCount ?? 0) : null };
       })
     );
 
     return c.json({ items: withUrls });
+  })
+  // A guest removes one of their own uploads. Ownership comes from the
+  // guest session cookie, never from a guest id in the request.
+  .delete("/:slug/my-media/:id", async (c) => {
+    if (!guestWriteAllowed(c)) return c.json({ error: "Request was rejected" }, 403);
+    const slug = c.req.param("slug");
+    const id = c.req.param("id");
+
+    const [event] = await db.select().from(events).where(eq(events.slug, slug));
+    if (!event) return c.json({ error: "Event not found" }, 404);
+
+    const guestId = await readGuestSession(c, event.id, event.slug);
+    if (!guestId) return c.json({ error: "Your guest session has expired. Reload the page and try again." }, 401);
+
+    const [item] = await db
+      .select()
+      .from(media)
+      .where(and(eq(media.id, id), eq(media.eventId, event.id)));
+    if (!item || item.guestId !== guestId) {
+      return c.json({ error: "Media not found" }, 404);
+    }
+
+    try {
+      await deleteMediaObjects(item);
+    } catch {
+      return c.json({ error: "Failed to delete file from storage" }, 500);
+    }
+    await db.delete(media).where(eq(media.id, item.id));
+    return c.json({ ok: true });
   })
   .get("/:slug/media", async (c) => {
     const slug = c.req.param("slug");
