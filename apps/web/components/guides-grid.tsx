@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import type { Guide } from "@/lib/guides-data";
 import { GuideCard } from "@/components/guide-card";
 import { cn } from "@/lib/utils";
+import { SpotlightGroup } from "@/components/marketing/spotlight-group";
 
 export function GuidesGrid({ guides }: { guides: Guide[] }) {
   const categories = useMemo(
@@ -19,7 +20,7 @@ export function GuidesGrid({ guides }: { guides: Guide[] }) {
 
   return (
     <>
-      <div className="flex flex-wrap justify-center gap-2">
+      <div className="hero-in flex flex-wrap justify-center gap-2" style={{ ["--d" as string]: "560ms" }}>
         {categories.map((category) => (
           <button
             key={category}
@@ -38,11 +39,17 @@ export function GuidesGrid({ guides }: { guides: Guide[] }) {
         ))}
       </div>
 
-      <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {filtered.map((guide) => (
-          <GuideCard key={guide.slug} guide={guide} />
-        ))}
-      </div>
+      {/* key: restart the staggered entrance when the filter changes */}
+      <SpotlightGroup key={activeCategory} className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        {filtered.map((guide, index) => {
+          const featured = activeCategory === "All" && index === 0 && filtered.length > 2;
+          return (
+            <div key={guide.slug} className={featured ? "sm:col-span-2 lg:col-span-3" : undefined}>
+              <GuideCard guide={guide} featured={featured} />
+            </div>
+          );
+        })}
+      </SpotlightGroup>
     </>
   );
 }

@@ -1,5 +1,6 @@
 import type { Guide } from "@/lib/guides-data";
 import { GuideCard } from "@/components/guide-card";
+import { SpotlightGroup } from "@/components/marketing/spotlight-group";
 
 type RelatedGuidesProps = {
   guides: Guide[];
@@ -16,11 +17,13 @@ export function RelatedGuides({ guides }: RelatedGuidesProps) {
         Keep reading
       </h2>
 
-      <div className="mt-8 grid gap-5 sm:grid-cols-2">
+      <SpotlightGroup className="mt-8 grid gap-5 sm:grid-cols-2">
         {guides.map((guide) => (
-          <GuideCard key={guide.slug} guide={guide} />
+          <div key={guide.slug}>
+            <GuideCard guide={guide} />
+          </div>
         ))}
-      </div>
+      </SpotlightGroup>
     </section>
   );
 }
