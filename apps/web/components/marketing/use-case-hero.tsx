@@ -68,7 +68,7 @@ export function UseCaseHero({
                 aria-hidden="true"
                 viewBox="0 0 300 20"
                 preserveAspectRatio="none"
-                className="hero-underline absolute -bottom-2 left-0 h-[0.28em] w-full overflow-visible"
+                className="hero-underline absolute -bottom-2 left-0 h-[0.28em] w-full overflow-visible max-sm:hidden"
               >
                 <path
                   d="M4 14 C 70 4, 150 4, 296 10"

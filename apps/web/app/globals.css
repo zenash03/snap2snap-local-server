@@ -934,6 +934,15 @@ html[data-reveal-ready] [data-reveal-stagger]:not(.is-revealed) > * {
     opacity: 0;
   }
 
+  html[data-reveal-ready] [data-tick-list] .tick-anim {
+    opacity: 0;
+  }
+
+  [data-tick-list].is-revealed .tick-anim {
+    animation: tick-pop 0.5s cubic-bezier(0.22, 0.9, 0.3, 1) both;
+    animation-delay: calc(var(--i, 0) * 60ms + 150ms);
+  }
+
   [data-tick-list].is-revealed > * > svg:first-child {
     animation: tick-pop 0.5s cubic-bezier(0.22, 0.9, 0.3, 1) both;
     animation-delay: calc(var(--i, 0) * 90ms + 150ms);
