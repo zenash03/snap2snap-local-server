@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 
-const SELECTOR = ".landing-reveal, [data-reveal], [data-reveal-stagger]";
+const SELECTOR = ".landing-reveal, [data-reveal], [data-reveal-stagger], [data-tick-list]";
 
 /**
  * Reveals marketing sections as they scroll into view, in every browser.

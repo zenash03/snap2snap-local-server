@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { AssetPlaceholder } from "./asset-placeholder";
 import { LivingMockup } from "./living-mockup";
+import { SpotlightGroup } from "./spotlight-group";
 
 export type HighlightFeature = {
   icon: LucideIcon;
@@ -49,16 +50,20 @@ export function FeatureHighlight({
         </div>
 
         <div className="mt-16 grid items-start gap-10 lg:grid-cols-2 lg:gap-16">
-          <div className="grid gap-5 sm:grid-cols-2">
-            {features.map((feature) => {
+          <SpotlightGroup className="grid gap-5 sm:grid-cols-2">
+            {features.map((feature, index) => {
               const Icon = feature.icon;
 
               return (
-                <div
-                  key={feature.title}
-                  className="rounded-[2rem] border border-border bg-card p-8 transition duration-300 hover:-translate-y-1 hover:shadow-lg"
-                >
-                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/15 text-primary">
+                <div key={feature.title}>
+                <div className="spot-card h-full overflow-hidden rounded-[2rem] border border-border bg-card p-8">
+                  <span
+                    aria-hidden="true"
+                    className="absolute right-6 top-6 font-heading text-sm font-bold text-muted-foreground/50"
+                  >
+                    0{index + 1}
+                  </span>
+                  <div className="spot-icon flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/15 text-primary dark:bg-[var(--highlight)]/12 dark:text-[var(--highlight)]">
                     <Icon className="h-6 w-6" strokeWidth={1.75} />
                   </div>
                   <h3 className="mt-6 text-base font-bold text-foreground">
@@ -68,9 +73,10 @@ export function FeatureHighlight({
                     {feature.text}
                   </p>
                 </div>
+                </div>
               );
             })}
-          </div>
+          </SpotlightGroup>
 
           {mockupSrc ? (
             <LivingMockup src={mockupSrc} alt={mockupLabel} />
