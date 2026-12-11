@@ -123,7 +123,7 @@ export function ReviewModal({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="group inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[var(--highlight)] px-6 text-sm font-bold text-[var(--highlight-foreground)] transition-colors hover:bg-[var(--highlight-hover)]"
+        className="btn-shine group relative inline-flex min-h-12 items-center justify-center gap-2 overflow-hidden rounded-full bg-[var(--highlight)] px-6 text-sm font-bold text-[var(--highlight-foreground)] transition-colors hover:bg-[var(--highlight-hover)]"
       >
         <Star aria-hidden="true" className="size-4" />
         Share your story
