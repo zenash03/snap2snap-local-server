@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useEffect, useRef } from "react";
 import { Images, QrCode, Upload } from "lucide-react";
-import { HeroLiveFeed } from "@/components/landing-page/hero-live-feed";
+import { HeroLiveFeed, type LiveMoment } from "@/components/landing-page/hero-live-feed";
 
 // Tweak these to taste (degrees / px)
 const MAX_TILT_X = 10; // up/down follow
@@ -15,7 +15,21 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp = (v: number, min: number, max: number) =>
   Math.min(max, Math.max(min, v));
 
-export function HeroTiltCard() {
+type HeroTiltCardProps = {
+  imageSrc?: string;
+  imageAlt?: string;
+  captionLabel?: string;
+  caption?: string;
+  moments?: readonly LiveMoment[];
+};
+
+export function HeroTiltCard({
+  imageSrc = "/images/Event photo sharing made easy.webp",
+  imageAlt = "Guest gallery on a phone — photos from a real event",
+  captionLabel = "Shared album",
+  caption = "Every angle, from every guest.",
+  moments,
+}: HeroTiltCardProps = {}) {
   const rootRef = useRef<HTMLDivElement>(null);
   const tiltRef = useRef<HTMLDivElement>(null);
   const glareRef = useRef<HTMLDivElement>(null);
@@ -129,8 +143,8 @@ export function HeroTiltCard() {
         {/* Photo card (overflow-hidden flattens children, so overlays live outside it) */}
         <div className="absolute inset-0 overflow-hidden rounded-[2rem] bg-[#302837] shadow-[0_30px_80px_-28px_rgba(0,0,0,0.75)] sm:rounded-[2.5rem]">
           <Image
-            src="/images/Event photo sharing made easy.webp"
-            alt="Guest gallery on a phone — photos from a real event"
+            src={imageSrc}
+            alt={imageAlt}
             fill
             priority
             sizes="(max-width: 768px) 100vw, 54vw"
@@ -182,15 +196,15 @@ export function HeroTiltCard() {
           style={{ transform: "translateZ(35px)" }}
         >
           <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/75">
-            Shared album
+            {captionLabel}
           </p>
           <p className="mt-2 max-w-[18rem] text-2xl font-medium leading-tight tracking-[-0.04em] sm:text-3xl">
-            Every angle, from every guest.
+            {caption}
           </p>
         </div>
 
         {/* Live activity: polaroids dropping in + "just added" toasts */}
-        <HeroLiveFeed />
+        <HeroLiveFeed moments={moments} />
       </div>
     </div>
   );

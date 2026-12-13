@@ -36,7 +36,7 @@ export default function StoriesPage() {
             <div className="mt-10 flex justify-center">
               <Link
                 href="/dashboard"
-                className="group inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[var(--highlight)] px-8 text-sm font-bold text-[var(--highlight-foreground)] shadow-lg transition-transform hover:scale-105 hover:bg-[var(--highlight-hover)]"
+                className="btn-shine group relative inline-flex min-h-12 items-center justify-center gap-2 overflow-hidden rounded-full bg-[var(--highlight)] px-8 text-sm font-bold text-[var(--highlight-foreground)] shadow-lg transition-transform hover:scale-105 hover:bg-[var(--highlight-hover)]"
               >
                 Create your event
                 <ArrowRight

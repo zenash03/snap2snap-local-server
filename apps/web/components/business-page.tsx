@@ -6,6 +6,7 @@ import { AssetPlaceholder } from "@/components/marketing/asset-placeholder";
 import { TrustLogos } from "@/components/marketing/trust-logos";
 import { FaqSplit } from "@/components/marketing/faq-split";
 import { BusinessTabs, type BusinessTab } from "@/components/business-tabs";
+import { SpotlightGroup } from "@/components/marketing/spotlight-group";
 import { marketingImages } from "@/lib/marketing-images";
 
 const businessTabs: BusinessTab[] = [
@@ -203,19 +204,36 @@ export function BusinessPage() {
       <PublicHeader />
 
       <main>
-        <section className="mx-auto max-w-3xl px-4 pb-14 pt-16 text-center sm:px-6 sm:pt-24 lg:px-8">
-          <h1 className="text-5xl leading-tight sm:text-6xl">
-            Snap2Snap for Businesses
+        <section className="relative mx-auto max-w-3xl px-4 pb-14 pt-16 text-center sm:px-6 sm:pt-24 lg:px-8">
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-0">
+            <div className="hero-aurora absolute -left-32 top-0 size-80 rounded-full bg-brand-purple/25 blur-[100px]" />
+            <div className="hero-aurora hero-aurora-alt absolute -right-24 bottom-0 size-72 rounded-full bg-[var(--highlight)]/15 blur-[110px]" />
+          </div>
+          <h1 className="hero-in relative text-5xl leading-tight sm:text-6xl">
+            Snap2Snap for{" "}
+            <span className="relative inline-block text-primary dark:text-[var(--highlight)]">
+              Businesses
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 300 20"
+                preserveAspectRatio="none"
+                className="hero-underline absolute -bottom-2 left-0 h-[0.22em] w-full overflow-visible"
+              >
+                <path d="M4 14 C 70 4, 150 4, 296 10" pathLength={1} fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" />
+              </svg>
+            </span>
           </h1>
-          <p className="mx-auto mt-5 max-w-xl text-base leading-7 text-muted-foreground sm:text-lg">
+          <p className="hero-in relative mx-auto mt-5 max-w-xl text-base leading-7 text-muted-foreground sm:text-lg" style={{ ["--d" as string]: "200ms" }}>
             For professionals and businesses who run events on a regular
             basis. Deliver unforgettable experiences to your clients and
             participants.
           </p>
-          <a href="#pricing" className="mt-8 inline-block">
-            <Button size="lg" variant="outline" className="rounded-full border-border px-7">
-              View pricing plans
-            </Button>
+          <a
+            href="#pricing"
+            className="hero-in btn-shine relative mt-8 inline-flex min-h-12 items-center overflow-hidden rounded-full bg-primary px-7 text-sm font-bold text-primary-foreground transition-colors hover:bg-[var(--primary-hover)] dark:bg-[var(--highlight)] dark:text-[var(--highlight-foreground)]"
+            style={{ ["--d" as string]: "380ms" }}
+          >
+            View pricing plans
           </a>
         </section>
 
@@ -227,7 +245,7 @@ export function BusinessPage() {
         <BusinessTabs tabs={businessTabs} />
 
         <section className="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8 lg:py-32">
-          <div className="mx-auto max-w-2xl text-center">
+          <div data-reveal className="mx-auto max-w-2xl text-center">
             <div className="text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground">
               Features
             </div>
@@ -240,12 +258,10 @@ export function BusinessPage() {
             </p>
           </div>
 
-          <div className="mt-14 grid gap-5 sm:grid-cols-3">
+          <SpotlightGroup className="mt-14 grid gap-5 sm:grid-cols-3">
             {professionalFeatures.map((feature) => (
-              <div
-                key={feature.title}
-                className="rounded-[1.75rem] border border-border bg-card p-6"
-              >
+              <div key={feature.title}>
+              <div className="spot-card h-full overflow-hidden rounded-[1.75rem] border border-border bg-card p-6">
                 <AssetPlaceholder
                   label={feature.imageLabel}
                   src={feature.imageSrc}
@@ -258,12 +274,13 @@ export function BusinessPage() {
                   {feature.text}
                 </p>
               </div>
+              </div>
             ))}
-          </div>
+          </SpotlightGroup>
         </section>
 
         <section id="pricing" className="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8 lg:py-32">
-          <div className="mx-auto max-w-2xl text-center">
+          <div data-reveal className="mx-auto max-w-2xl text-center">
             <div className="text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground">
               Pricing
             </div>
@@ -275,11 +292,13 @@ export function BusinessPage() {
             </p>
           </div>
 
-          <div className="mt-14 grid gap-5 lg:grid-cols-4">
+          <SpotlightGroup className="mt-14 grid gap-5 lg:grid-cols-4">
             {businessPlans.map((plan) => (
+              <div key={plan.name}>
               <div
-                key={plan.name}
-                className="relative flex flex-col rounded-[2rem] border border-border bg-card p-6"
+                className={`spot-card relative flex h-full flex-col rounded-[2rem] border bg-card p-6 ${
+                  plan.featured ? "border-primary/60 shadow-[0_0_0_1px_var(--primary),0_24px_60px_-30px_var(--primary)]" : "border-border"
+                }`}
               >
                 {plan.featured && (
                   <div className="absolute -top-3 right-6 rounded-full bg-primary px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.15em] text-primary-foreground">
@@ -323,8 +342,9 @@ export function BusinessPage() {
                   </Button>
                 </Link>
               </div>
+              </div>
             ))}
-          </div>
+          </SpotlightGroup>
 
           <p className="mt-6 text-center text-xs text-muted-foreground">
             Prices are in US dollars and do not include taxes.

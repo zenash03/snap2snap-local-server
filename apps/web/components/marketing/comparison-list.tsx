@@ -38,35 +38,40 @@ export function ComparisonList({
         </div>
 
         <div className="mt-12">
-          <AssetPlaceholder
-            label={collageLabel}
-            src={collageSrc}
-            className="min-h-[220px]"
-          />
+          {collageSrc ? (
+            <div className="relative h-[220px] overflow-hidden rounded-[2rem] border border-border sm:h-[260px]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={encodeURI(collageSrc)} alt={collageLabel} className="kenburns size-full object-cover" />
+            </div>
+          ) : (
+            <AssetPlaceholder label={collageLabel} className="min-h-[220px]" />
+          )}
         </div>
 
         <div className="mt-10 grid gap-5 sm:grid-cols-2">
-          <div className="rounded-[2rem] border border-primary/30 bg-primary/10 p-8">
+          <div className="glow-border relative isolate rounded-[2rem] bg-primary/30 p-[2px]">
+          <div className="h-full rounded-[calc(2rem-2px)] bg-card p-8 [background-image:linear-gradient(color-mix(in_oklab,var(--primary)_10%,transparent),color-mix(in_oklab,var(--primary)_10%,transparent))]">
             <div className="text-sm font-bold uppercase tracking-[0.1em] text-primary">
               {oursLabel}
             </div>
-            <ul className="mt-5 space-y-3.5">
-              {oursPoints.map((point) => (
-                <li key={point} className="flex items-start gap-2.5 text-base text-foreground">
+            <ul data-tick-list className="mt-5 space-y-3.5">
+              {oursPoints.map((point, index) => (
+                <li key={point} className="flex items-start gap-2.5 text-base text-foreground" style={{ ["--i" as string]: index }}>
                   <Check className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
                   <span>{point}</span>
                 </li>
               ))}
             </ul>
           </div>
+          </div>
 
           <div className="rounded-[2rem] border border-border bg-card p-8">
             <div className="text-sm font-bold uppercase tracking-[0.1em] text-muted-foreground">
               Other photo-sharing apps
             </div>
-            <ul className="mt-5 space-y-3.5">
-              {othersPoints.map((point) => (
-                <li key={point} className="flex items-start gap-2.5 text-base text-muted-foreground">
+            <ul data-tick-list className="mt-5 space-y-3.5">
+              {othersPoints.map((point, index) => (
+                <li key={point} className="flex items-start gap-2.5 text-base text-muted-foreground" style={{ ["--i" as string]: index + 2 }}>
                   <X className="mt-0.5 h-5 w-5 shrink-0 text-destructive" />
                   <span>{point}</span>
                 </li>
@@ -80,7 +85,7 @@ export function ComparisonList({
             href={cta.href}
             className={cn(
               buttonVariants({ size: "lg" }),
-              "rounded-full bg-primary px-7 py-5 text-sm font-bold text-primary-foreground hover:bg-[var(--primary-hover)]"
+              "btn-shine relative overflow-hidden rounded-full bg-primary px-7 py-5 text-sm font-bold text-primary-foreground hover:bg-[var(--primary-hover)]"
             )}
           >
             {cta.label}

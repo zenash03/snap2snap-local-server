@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { Heart } from "lucide-react";
 
-const MOMENTS = [
+const DEFAULT_MOMENTS = [
   { name: "Maya", action: "added a selfie", photo: "/images/hero-moments/selfie.webp", tint: "#F472B6" },
   { name: "Ben", action: "shared the first dance", photo: "/images/hero-moments/dance.webp", tint: "#60A5FA" },
   { name: "Chloe", action: "added 4 photos", photo: "/images/hero-moments/hug.webp", tint: "#FBBF24" },
@@ -20,7 +20,15 @@ const START_COUNT = 1452;
  * stack and a toast announces it, every few seconds. Pauses off-screen and
  * stays still for reduced motion.
  */
-export function HeroLiveFeed() {
+export type LiveMoment = { name: string; action: string };
+
+const PHOTOS = DEFAULT_MOMENTS.map((m) => ({ photo: m.photo, tint: m.tint }));
+
+/** `moments` swaps the names and actions; photos and colours stay. */
+export function HeroLiveFeed({ moments }: { moments?: readonly LiveMoment[] } = {}) {
+  const MOMENTS = moments?.length
+    ? moments.map((m, i) => ({ ...m, ...PHOTOS[i % PHOTOS.length] }))
+    : DEFAULT_MOMENTS;
   const rootRef = useRef<HTMLDivElement>(null);
   const [step, setStep] = useState(0);
 

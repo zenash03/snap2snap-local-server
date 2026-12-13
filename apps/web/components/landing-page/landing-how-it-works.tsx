@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowRight,
   CalendarDays,
@@ -14,6 +14,12 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+
+/** The sample event shown inside the scenes (use-case pages swap it). */
+const EventNameContext = createContext("Anna & Ben's Wedding");
+function EventName() {
+  return <>{useContext(EventNameContext)}</>;
+}
 
 /* ════════════════════════════════════════════════════════════════
    How it works: four steps, each with an animated scene.
@@ -117,7 +123,7 @@ function CreateVisual() {
         </div>
         <div className="px-4 pb-4 pt-7">
           <p className="relative inline-block font-heading text-[15px] font-bold leading-tight sm:text-base">
-            <span className="hw-c-type inline-block whitespace-nowrap">Anna &amp; Ben&apos;s Wedding</span>
+            <span className="hw-c-type inline-block whitespace-nowrap"><EventName /></span>
             <span className="hw-c-caret absolute top-0 h-full w-[2px] bg-brand-purple" />
           </p>
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
@@ -278,7 +284,7 @@ function QrVisual() {
               <Photo src={PHOTO.hug} className="h-[38%] w-full" sizes="160px" />
               <div className="flex flex-1 flex-col items-center px-2 pt-2 text-center">
                 <p className="text-[7px] font-semibold uppercase tracking-wider text-brand-purple">Welcome to</p>
-                <p className="mt-0.5 font-heading text-[10px] font-bold leading-tight">Anna &amp; Ben&apos;s Wedding</p>
+                <p className="mt-0.5 font-heading text-[10px] font-bold leading-tight"><EventName /></p>
                 <div className="mt-2 w-full rounded-md border border-[#241a3a]/15 px-1.5 py-1 text-left text-[7px] text-[#241a3a]/50">
                   Your name
                 </div>
@@ -367,7 +373,7 @@ function UploadScreen() {
 
       {/* upload grid */}
       <div className="hw-u-grid absolute inset-0 flex flex-col px-3.5 pb-4 pt-8">
-        <p className="text-[9px] font-semibold uppercase tracking-wider text-brand-purple">Anna &amp; Ben&apos;s Wedding</p>
+        <p className="text-[9px] font-semibold uppercase tracking-wider text-brand-purple"><EventName /></p>
         <p className="mt-0.5 font-heading text-[14px] font-bold">Add photos &amp; videos</p>
         <div className="mt-3 grid grid-cols-2 gap-2">
           {tiles.map((t, i) => (
@@ -598,7 +604,22 @@ function InlineVisual({ step }: { step: Step }) {
   );
 }
 
-export function LandingHowItWorks() {
+type LandingHowItWorksProps = {
+  /** Sample event name shown in the scenes. */
+  eventName?: string;
+  heading?: ReactNode;
+  subtext?: string;
+};
+
+export function LandingHowItWorks({
+  eventName = "Anna & Ben's Wedding",
+  heading = (
+    <>
+      Hassle-free for you <span className="text-[var(--highlight)]">and your guests.</span>
+    </>
+  ),
+  subtext = "Four quick steps from your first click to a full album. Guests just scan and upload.",
+}: LandingHowItWorksProps = {}) {
   const [active, setActive] = useState(0);
   const stepRefs = useRef<(HTMLLIElement | null)[]>([]);
 
@@ -627,6 +648,7 @@ export function LandingHowItWorks() {
   const railFill = steps.length > 1 ? (active / (steps.length - 1)) * 100 : 100;
 
   return (
+    <EventNameContext.Provider value={eventName}>
     <section id="how-it-works" aria-labelledby="how-it-works-title" className="px-4 py-16 sm:px-7 sm:py-24">
       <div className="relative mx-auto max-w-7xl">
         <style>{`
@@ -651,11 +673,11 @@ export function LandingHowItWorks() {
               id="how-it-works-title"
               className="max-w-[16ch] text-4xl font-bold leading-[1.04] tracking-[-0.02em] sm:text-5xl lg:text-6xl"
             >
-              Hassle-free for you <span className="text-[var(--highlight)]">and your guests.</span>
+              {heading}
             </h2>
           </div>
           <p className="max-w-xs text-sm leading-6 text-white/75 sm:pb-1 sm:text-base sm:leading-7">
-            Four quick steps from your first click to a full album. Guests just scan and upload.
+            {subtext}
           </p>
         </div>
 
@@ -782,5 +804,6 @@ export function LandingHowItWorks() {
         </div>
       </div>
     </section>
+    </EventNameContext.Provider>
   );
 }

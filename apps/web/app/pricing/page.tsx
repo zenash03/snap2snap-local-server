@@ -1,23 +1,16 @@
 import Link from "next/link";
-import { ArrowRight, Check, ShieldCheck } from "lucide-react";
+import { ArrowRight, ShieldCheck } from "lucide-react";
 import { PublicHeader } from "@/components/public-header";
 import { SiteFooter } from "@/components/site-footer";
 import { FaqSplit } from "@/components/marketing/faq-split";
-import { cn } from "@/lib/utils";
+import { PricingPlans, type PricingPlan } from "@/components/marketing/pricing-plans";
+import { PricingComparison, type ComparisonRow } from "@/components/marketing/pricing-comparison";
 
-type Plan = {
-  name: string;
-  price: string;
-  billingNote: string;
-  description: string;
-  featured?: boolean;
-  features: string[];
-};
-
-const plans: Plan[] = [
+const plans: PricingPlan[] = [
   {
     name: "Free",
-    price: "$0",
+    price: 0,
+    mediaLimit: 100,
     billingNote: "No card required",
     description: "A simple way to try shared event galleries.",
     features: [
@@ -30,7 +23,8 @@ const plans: Plan[] = [
   },
   {
     name: "Premium",
-    price: "$30",
+    price: 30,
+    mediaLimit: 1000,
     billingNote: "One-time fee",
     description: "More control for weddings, parties, and important events.",
     features: [
@@ -45,7 +39,8 @@ const plans: Plan[] = [
   },
   {
     name: "Pro",
-    price: "$50",
+    price: 50,
+    mediaLimit: 5000,
     billingNote: "One-time fee",
     description: "The complete experience for larger and more interactive events.",
     featured: true,
@@ -59,6 +54,24 @@ const plans: Plan[] = [
       "Priority access to new features",
     ],
   },
+];
+
+// Same features as the plan cards above, side by side.
+const comparisonRows: ComparisonRow[] = [
+  { feature: "Photos & videos per event", values: ["100", "1,000", "5,000"] },
+  { feature: "Guest photo and video uploads", values: [true, true, true] },
+  { feature: "QR code and private link", values: [true, true, true] },
+  { feature: "Individual downloads", values: [true, true, true] },
+  { feature: "Content moderation", values: [false, true, true] },
+  { feature: "Password-protected gallery", values: [false, true, true] },
+  { feature: "Custom cover and theme", values: [false, true, true] },
+  { feature: "ZIP download", values: [false, true, true] },
+  { feature: "Guest likes", values: [false, true, true] },
+  { feature: "POV disposable-camera mode", values: [false, false, true] },
+  { feature: "Per-guest upload limits", values: [false, false, true] },
+  { feature: "Scheduled gallery reveal", values: [false, false, true] },
+  { feature: "Advanced event customization", values: [false, false, true] },
+  { feature: "Priority access to new features", values: [false, false, true] },
 ];
 
 const faqs = [
@@ -98,9 +111,13 @@ export default function PricingPage() {
         {/* ─── HERO ─── */}
         <section
           aria-labelledby="pricing-title"
-          className="mx-auto max-w-4xl px-5 pb-12 pt-14 text-center sm:px-8 sm:pt-20"
+          className="relative mx-auto max-w-4xl px-5 pb-12 pt-14 text-center sm:px-8 sm:pt-20"
         >
-          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.05] px-3 py-1.5 text-[10px] font-semibold tracking-[0.08em] text-white/85 sm:text-[11px]">
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+            <div className="hero-aurora absolute -left-32 top-0 size-[26rem] rounded-full bg-brand-purple/30 blur-[110px]" />
+            <div className="hero-aurora hero-aurora-alt absolute -right-24 top-24 size-[22rem] rounded-full bg-[var(--highlight)]/12 blur-[120px]" />
+          </div>
+          <div className="hero-in relative mb-6 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.05] px-3 py-1.5 text-[10px] font-semibold tracking-[0.08em] text-white/85 sm:text-[11px]">
             <span aria-hidden="true" className="relative flex size-2.5">
               <span className="absolute inline-flex size-full animate-ping rounded-full bg-[var(--highlight)] opacity-75" />
               <span className="relative inline-flex size-2.5 rounded-full bg-[var(--highlight)]" />
@@ -110,20 +127,33 @@ export default function PricingPage() {
 
           <h1
             id="pricing-title"
-            className="text-[clamp(2.75rem,6.2vw,4.5rem)] font-semibold leading-[0.97] tracking-[-0.065em] text-white"
+            className="relative text-[clamp(2.75rem,6.2vw,4.5rem)] font-semibold leading-[0.97] tracking-[-0.065em] text-white"
           >
-            Pay once for your event.
-            <span className="mt-1 block font-normal italic tracking-[-0.055em] text-[var(--highlight)]">
+            <span className="hero-in block" style={{ ["--d" as string]: "80ms" }}>
+              Pay once for your event.
+            </span>
+            <span
+              className="hero-in relative mt-1 inline-block font-normal italic tracking-[-0.055em] text-[var(--highlight)]"
+              style={{ ["--d" as string]: "260ms" }}
+            >
               Keep every moment.
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 300 20"
+                preserveAspectRatio="none"
+                className="hero-underline absolute -bottom-2 left-0 h-[0.28em] w-full overflow-visible max-sm:hidden"
+              >
+                <path d="M4 14 C 70 4, 150 4, 296 10" pathLength={1} fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" />
+              </svg>
             </span>
           </h1>
 
-          <p className="mx-auto mt-6 max-w-xl text-base leading-7 text-white/75 sm:text-lg sm:leading-8">
+          <p style={{ ["--d" as string]: "420ms" }} className="hero-in relative mx-auto mt-6 max-w-xl text-base leading-7 text-white/75 sm:text-lg sm:leading-8">
             Start free, and upgrade only for the events that need more room or
             more control.
           </p>
 
-          <p className="mx-auto mt-6 inline-flex max-w-xl items-start gap-2 text-left text-sm leading-6 text-white/75">
+          <p style={{ ["--d" as string]: "560ms" }} className="hero-in relative mx-auto mt-6 inline-flex max-w-xl items-start gap-2 text-left text-sm leading-6 text-white/75">
             <ShieldCheck
               aria-hidden="true"
               className="mt-0.5 size-4 shrink-0 text-[var(--highlight)]"
@@ -138,88 +168,10 @@ export default function PricingPage() {
 
         {/* ─── PLANS ─── */}
         <section className="mx-auto max-w-6xl px-5 pb-24 sm:px-8 lg:pb-32">
-          <div className="grid gap-5 lg:grid-cols-3 lg:items-stretch">
-            {plans.map((plan) => (
-              <div
-                key={plan.name}
-                className={cn(
-                  "relative flex flex-col rounded-[2rem] border p-7 sm:p-8",
-                  plan.featured
-                    ? "border-white/10 bg-brand-surface text-white"
-                    : "border-border bg-card text-card-foreground"
-                )}
-              >
-                {plan.featured && (
-                  <div className="absolute right-7 top-0 -translate-y-1/2 rounded-full bg-[var(--highlight)] px-3 py-1 text-[11px] font-bold text-[var(--highlight-foreground)]">
-                    Most popular
-                  </div>
-                )}
-
-                <h2 className="text-lg font-semibold tracking-[-0.02em]">
-                  {plan.name}
-                </h2>
-
-                <div className="mt-5 flex items-baseline gap-2">
-                  <span className="text-6xl font-semibold leading-none tracking-[-0.06em]">
-                    {plan.price}
-                  </span>
-                </div>
-                <div
-                  className={cn(
-                    "mt-2 text-xs",
-                    plan.featured ? "text-white/60" : "text-muted-foreground"
-                  )}
-                >
-                  {plan.billingNote}
-                </div>
-
-                <p
-                  className={cn(
-                    "mt-5 min-h-12 text-sm leading-6",
-                    plan.featured ? "text-white/75" : "text-muted-foreground"
-                  )}
-                >
-                  {plan.description}
-                </p>
-
-                <ul className="mt-6 flex-1 space-y-3 text-sm">
-                  {plan.features.map((feature) => (
-                    <li key={feature} className="flex items-start gap-2.5">
-                      <Check
-                        aria-hidden="true"
-                        className={cn(
-                          "mt-0.5 size-4 shrink-0",
-                          plan.featured
-                            ? "text-[var(--highlight)]"
-                            : "text-primary dark:text-[var(--highlight)]"
-                        )}
-                      />
-                      <span className={plan.featured ? "text-white/85" : "text-foreground/85"}>
-                        {feature}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-
-                <Link
-                  href="/dashboard"
-                  className={cn(
-                    "group mt-8 inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-6 text-sm font-bold transition-colors",
-                    plan.featured
-                      ? "bg-[var(--highlight)] text-[var(--highlight-foreground)] hover:bg-[var(--highlight-hover)]"
-                      : "border border-border bg-background text-foreground hover:bg-muted"
-                  )}
-                >
-                  {plan.name === "Free" ? "Start free" : `Choose ${plan.name}`}
-                  <ArrowRight
-                    aria-hidden="true"
-                    className="size-4 transition-transform group-hover:translate-x-1"
-                  />
-                </Link>
-              </div>
-            ))}
-          </div>
+          <PricingPlans plans={plans} />
         </section>
+
+        <PricingComparison plans={plans.map((plan) => plan.name)} rows={comparisonRows} highlight="Pro" />
 
         {/* ─── FAQ ─── */}
         <FaqSplit
@@ -245,7 +197,7 @@ export default function PricingPage() {
             <div className="mt-10 flex justify-center">
               <Link
                 href="/dashboard"
-                className="group inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[var(--highlight)] px-8 text-sm font-bold text-[var(--highlight-foreground)] shadow-lg transition-transform hover:scale-105 hover:bg-[var(--highlight-hover)]"
+                className="btn-shine group relative inline-flex min-h-12 items-center justify-center gap-2 overflow-hidden rounded-full bg-[var(--highlight)] px-8 text-sm font-bold text-[var(--highlight-foreground)] shadow-lg transition-transform hover:scale-105 hover:bg-[var(--highlight-hover)]"
               >
                 Create your event
                 <ArrowRight
