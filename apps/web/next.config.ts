@@ -55,6 +55,11 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  // Share-preview images read their fonts and logo from disk.
+  outputFileTracingIncludes: {
+    "/opengraph-image": ["./assets/og/**/*"],
+    "/e/[slug]/opengraph-image": ["./assets/og/**/*"],
+  },
   poweredByHeader: false,
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];

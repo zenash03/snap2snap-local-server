@@ -1,5 +1,6 @@
 "use client";
 
+import { useOnline, useOnReconnect } from "@/lib/use-online";
 import { useEffect, useRef, useState } from "react";
 import {
   CameraIcon,
@@ -81,6 +82,8 @@ export function GuestUploadDialog({
   const [items, setItems] = useState<UploadItem[]>([]);
   const [uploading, setUploading] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const online = useOnline();
+  const [waitingForSignal, setWaitingForSignal] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
 
@@ -174,6 +177,13 @@ export function GuestUploadDialog({
   const handleUpload = async () => {
     if (!uploadsEnabled || queue.length === 0 || uploading || preparing) return;
 
+    // No connection: keep everything queued and send it once we're back.
+    if (!navigator.onLine) {
+      setWaitingForSignal(true);
+      return;
+    }
+    setWaitingForSignal(false);
+
     if (povLimited && !guestId) {
       showErrorAlert("Guest identity is required before uploading in POV mode.");
       return;
@@ -195,9 +205,15 @@ export function GuestUploadDialog({
         patch(item.id, { status: "done", progress: 100 });
       } catch (err) {
         console.error(err);
+        const offline = !navigator.onLine;
+        if (offline) setWaitingForSignal(true);
         patch(item.id, {
           status: "error",
-          error: err instanceof Error && err.message ? err.message : "Upload failed.",
+          error: offline
+            ? "Waiting for signal. It will retry by itself."
+            : err instanceof Error && err.message
+              ? err.message
+              : "Upload failed.",
         });
       }
     }
@@ -225,6 +241,11 @@ export function GuestUploadDialog({
       );
     }
   };
+
+  // Signal back: retry what was waiting, if the dialog is still open.
+  useOnReconnect(() => {
+    if (open && waitingForSignal) void handleUpload();
+  });
 
   const handleOpenChange = (next: boolean) => {
     if (!next && uploading) return;
@@ -289,7 +310,13 @@ export function GuestUploadDialog({
                 </div>
               )}
 
-              {notice && (
+              {!online && (
+                <p role="status" className="rounded-2xl bg-amber-500/10 px-3.5 py-2.5 text-xs font-semibold text-amber-500">
+                  No signal right now. Your files are kept here and will upload by themselves when you are back online. Keep this window open.
+                </p>
+              )}
+
+              {notice && online && (
                 <p className="rounded-2xl bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-500">
                   {notice}
                 </p>

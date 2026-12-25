@@ -1,5 +1,6 @@
 "use client";
 
+import { useOnReconnect } from "@/lib/use-online";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowRightIcon,
@@ -252,11 +253,20 @@ export function GuestQuickCamera({
     if (review) forget(review.url);
     setReview(null);
     setError(null);
+    setWaitingForSignal(false);
     setProgress(null);
   };
 
+  const [waitingForSignal, setWaitingForSignal] = useState(false);
+
   const share = async () => {
     if (!review || progress !== null) return;
+    if (!navigator.onLine) {
+      setWaitingForSignal(true);
+      setError(null);
+      return;
+    }
+    setWaitingForSignal(false);
     setError(null);
     setProgress(0);
     try {
@@ -276,9 +286,18 @@ export function GuestQuickCamera({
       onUploaded();
     } catch (err) {
       setProgress(null);
+      if (!navigator.onLine) {
+        setWaitingForSignal(true);
+        return;
+      }
       setError(err instanceof Error && err.message ? err.message : "Upload failed. Try again.");
     }
   };
+
+  // Signal back: send the photo that was waiting.
+  useOnReconnect(() => {
+    if (waitingForSignal) void share();
+  });
 
   const removeShot = (url: string) => {
     forget(url);
@@ -442,6 +461,11 @@ export function GuestQuickCamera({
         {review ? (
           <div className="space-y-3">
             {error && <p className="rounded-xl bg-red-500/15 px-3 py-2 text-center text-xs text-red-300">{error}</p>}
+            {waitingForSignal && (
+              <p role="status" className="rounded-xl bg-amber-500/15 px-3 py-2 text-center text-xs font-semibold text-amber-200">
+                No signal. Keep the camera open and it sends by itself once you are back online.
+              </p>
+            )}
             <input
               value={caption}
               onChange={(e) => setCaption(e.target.value)}

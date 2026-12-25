@@ -2,6 +2,8 @@
 
 import { StatusScreen, statusPrimaryButton, statusSecondaryButton } from "@/components/status-screen";
 import Link from "next/link";
+import { useLatestRef } from "@/lib/use-latest-ref";
+import { AddToHomeScreen } from "@/components/add-to-home-screen";
 import { useCallback, useEffect, useMemo, useRef, useState, FormEvent, ReactNode } from "react";
 import { useParams } from "next/navigation";
 import { API_URL, apiFetch, ApiError, reportApiError, showErrorAlert } from "@/lib/api";
@@ -26,6 +28,7 @@ import {
 import { Button } from "@/components/ui/button";
 import {
   ArrowsClockwiseIcon,
+  ArrowUpIcon,
   CaretLeftIcon,
   CaretRightIcon,
   CheckIcon,
@@ -136,6 +139,10 @@ type MediaResponse = {
 };
 
 type GalleryFilter = "all" | "photos" | "videos" | "liked";
+
+/** How often an open album checks for other guests' new uploads. */
+const NEW_MEDIA_CHECK_MS = 25_000;
+const NEW_MEDIA_CHECK_SIZE = 24;
 
 const GALLERY_FILTERS: { value: GalleryFilter; label: string }[] = [
   { value: "all", label: "All moments" },
@@ -348,6 +355,8 @@ export default function GuestEventPage() {
   const [loadingMedia, setLoadingMedia] = useState(false);
   const [mediaHasMore, setMediaHasMore] = useState(false);
   const [mediaTotalCount, setMediaTotalCount] = useState<number | null>(null);
+  // Photos added by other guests since the album last loaded.
+  const [newMediaCount, setNewMediaCount] = useState(0);
   const [revealAt, setRevealAt] = useState<string | null>(null);
   const [galleryFilter, setGalleryFilter] = useState<GalleryFilter>("all");
   const pendingLikesRef = useRef(new Set<string>());
@@ -425,6 +434,7 @@ export default function GuestEventPage() {
         if (initial) {
           setMedia(res.items);
           setMediaTotalCount(res.totalCount);
+          setNewMediaCount(0);
         } else {
           setMedia((prev) => appendUniqueById(prev, res.items));
         }
@@ -502,6 +512,56 @@ export default function GuestEventPage() {
     if (!slug || !event || !galleryUnlocked) return;
     void loadMedia(true);
   }, [slug, event, galleryUnlocked, galleryFilter, loadMedia]);
+
+  // Check for new uploads while the album is open and visible, and offer
+  // them in a "new photos" pill rather than moving the grid under the guest.
+  const knownMediaRef = useLatestRef(media);
+  const knownTotalRef = useLatestRef(mediaTotalCount);
+  useEffect(() => {
+    if (!slug || !event || !galleryUnlocked || galleryFilter === "liked") return;
+    let cancelled = false;
+    let inFlight = false;
+
+    const check = async () => {
+      if (inFlight || document.visibilityState !== "visible") return;
+      inFlight = true;
+      try {
+        const query = new URLSearchParams({ limit: String(NEW_MEDIA_CHECK_SIZE) });
+        if (guestId) query.set("guestId", guestId);
+        if (galleryFilter !== "all") query.set("filter", galleryFilter);
+        const res = (await apiFetch(`/e/${slug}/media?${query.toString()}`)) as MediaResponse;
+        if (cancelled) return;
+        const known = new Set(knownMediaRef.current.map((item) => item.id));
+        const unseen = res.items.filter((item) => !known.has(item.id)).length;
+        const grown = res.totalCount - (knownTotalRef.current ?? res.totalCount);
+        setNewMediaCount(Math.max(unseen, grown, 0));
+      } catch {
+        // A missed check is harmless; the next one tries again.
+      } finally {
+        inFlight = false;
+      }
+    };
+
+    const timer = window.setInterval(() => void check(), NEW_MEDIA_CHECK_MS);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void check();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [slug, event, galleryUnlocked, galleryFilter, guestId, knownMediaRef, knownTotalRef]);
+
+  const showNewMedia = async () => {
+    const section = document.getElementById("album-grid");
+    if (section) {
+      const top = section.getBoundingClientRect().top + window.scrollY - 96;
+      window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+    }
+    await loadMedia(true);
+  };
 
   const handleUnlock = async (e: FormEvent) => {
     e.preventDefault();
@@ -1013,7 +1073,7 @@ export default function GuestEventPage() {
         )}
       </div>
 
-      <section className={cn("mx-auto mt-6 max-w-6xl px-4 sm:px-6", mobileTab === "mine" && "max-sm:hidden")}>
+      <section id="album-grid" className={cn("mx-auto mt-6 max-w-6xl scroll-mt-24 px-4 sm:px-6", mobileTab === "mine" && "max-sm:hidden")}>
         {galleryLocked ? (
           <div className={cn("mx-auto max-w-sm rounded-3xl border p-6", t.surface)}>
             <div className="flex flex-col items-center gap-3 text-center">
@@ -1139,6 +1199,7 @@ export default function GuestEventPage() {
             onShare={shareOwnUpload}
             onDeleted={() => loadMedia(true)}
           />
+          <AddToHomeScreen light={isLightAlbum} eventName={event.name} />
         </section>
       )}
 
@@ -1283,6 +1344,20 @@ export default function GuestEventPage() {
           loadMedia(true);
         }}
       />
+
+      {newMediaCount > 0 && mobileTab === "album" && !lightboxOpen && !galleryLocked && (
+        <div className="pointer-events-none fixed inset-x-0 top-[max(1rem,env(safe-area-inset-top))] z-40 flex justify-center px-4">
+          <button
+            type="button"
+            onClick={() => void showNewMedia()}
+            aria-live="polite"
+            className="new-media-pill pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--highlight)] px-5 text-sm font-bold text-[var(--highlight-foreground)] shadow-[0_14px_36px_-12px_rgba(0,0,0,0.55)] transition-transform hover:scale-[1.03] active:scale-95"
+          >
+            <ArrowUpIcon weight="bold" className="size-4" />
+            {newMediaCount === 1 ? "1 new photo" : `${newMediaCount > 99 ? "99+" : newMediaCount} new photos`}
+          </button>
+        </div>
+      )}
 
       <Dialog open={lightboxOpen} onOpenChange={setLightboxOpen}>
         <DialogContent
