@@ -24,7 +24,10 @@ export function useAdminPagedListLoad<T>({
   const [loading, setLoading] = useState(true);
   const prevQueryRef = useRef(debouncedQuery);
   const onSuccessRef = useRef(onSuccess);
-  onSuccessRef.current = onSuccess;
+  // Keep the latest callback without re-running the load.
+  useEffect(() => {
+    onSuccessRef.current = onSuccess;
+  });
 
   useEffect(() => {
     if (prevQueryRef.current !== debouncedQuery) {
@@ -83,14 +86,14 @@ export function useAdminDetailLoad<T>({
   const [loading, setLoading] = useState(true);
   const onSuccessRef = useRef(onSuccess);
   const onErrorRef = useRef(onError);
-  onSuccessRef.current = onSuccess;
-  onErrorRef.current = onError;
+  // Keep the latest callbacks without re-running the load.
+  useEffect(() => {
+    onSuccessRef.current = onSuccess;
+    onErrorRef.current = onError;
+  });
 
   useEffect(() => {
-    if (!enabled || !path) {
-      setLoading(false);
-      return;
-    }
+    if (!enabled || !path) return;
 
     let cancelled = false;
 
@@ -119,5 +122,5 @@ export function useAdminDetailLoad<T>({
     };
   }, [enabled, path, ...deps]);
 
-  return enabled ? loading : false;
+  return enabled && path ? loading : false;
 }

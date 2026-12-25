@@ -11,8 +11,9 @@ function useNearViewport<T extends Element>() {
     if (!node || near) return;
 
     if (typeof IntersectionObserver === "undefined") {
-      setNear(true);
-      return;
+      // Very old browsers: just load it, on the next frame.
+      const frame = requestAnimationFrame(() => setNear(true));
+      return () => cancelAnimationFrame(frame);
     }
 
     const observer = new IntersectionObserver(
@@ -36,11 +37,14 @@ function useFallbackSrc(candidates: (string | undefined | null)[]) {
   const sourceKey = sources.join("|");
   const [index, setIndex] = useState(0);
   const [failed, setFailed] = useState(false);
+  const [triedKey, setTriedKey] = useState(sourceKey);
 
-  useEffect(() => {
+  // New sources: start again from the first one.
+  if (triedKey !== sourceKey) {
+    setTriedKey(sourceKey);
     setIndex(0);
     setFailed(false);
-  }, [sourceKey]);
+  }
 
   const src = sources[index] ?? "";
   const onError = () => {

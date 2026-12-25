@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type AnimationEvent, type CSSProperties } from "react";
+import { useLatestRef } from "@/lib/use-latest-ref";
+import { useEffect, useLayoutEffect, useRef, useState, type AnimationEvent, type CSSProperties } from "react";
 import type { SlideshowMedia } from "@/components/event-slideshow-overlay";
 import { preloadStill, wallStillUrl } from "@/lib/wall-still";
 
@@ -134,18 +135,17 @@ export function LivePhotoMosaic({
 }) {
   const reduced = usePrefersReducedMotion();
   const containerRef = useRef<HTMLDivElement>(null);
-  const mediaRef = useRef(media);
-  mediaRef.current = media;
-  const pausedRef = useRef(paused);
-  pausedRef.current = paused;
-  const reducedRef = useRef(reduced);
-  reducedRef.current = reduced;
+  const mediaRef = useLatestRef(media);
+  const pausedRef = useLatestRef(paused);
+  const reducedRef = useLatestRef(reduced);
   const cellsRef = useRef<MosaicCell[]>([]);
   const knownRef = useRef<Set<string>>(new Set());
   const timersRef = useRef<Map<number, number>>(new Map());
   const [layout, setLayout] = useState<MosaicLayout | null>(null);
   const [cells, setCells] = useState<MosaicCell[]>([]);
-  cellsRef.current = cells;
+  useLayoutEffect(() => {
+    cellsRef.current = cells;
+  });
 
   const clearTimers = () => {
     for (const timer of timersRef.current.values()) window.clearTimeout(timer);

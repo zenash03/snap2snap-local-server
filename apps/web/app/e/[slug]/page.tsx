@@ -1,5 +1,7 @@
 "use client";
 
+import { StatusScreen, statusPrimaryButton, statusSecondaryButton } from "@/components/status-screen";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, FormEvent, ReactNode } from "react";
 import { useParams } from "next/navigation";
 import { API_URL, apiFetch, ApiError, reportApiError, showErrorAlert } from "@/lib/api";
@@ -377,7 +379,10 @@ export default function GuestEventPage() {
         }
       } catch (err) {
         console.error(err);
-        reportApiError(err, "Failed to load event.");
+        // A missing event gets its own full-page screen; no extra alert.
+        if (!(err instanceof ApiError && err.status === 404)) {
+          reportApiError(err, "Failed to load event.");
+        }
       } finally {
         setLoadingEvent(false);
       }
@@ -388,11 +393,10 @@ export default function GuestEventPage() {
     }
   }, [slug]);
 
-  useEffect(() => {
-    if (event && !event.likesEnabled && galleryFilter === "liked") {
-      setGalleryFilter("all");
-    }
-  }, [event, galleryFilter]);
+  // "Liked" makes no sense once the organizer turns likes off.
+  if (event && !event.likesEnabled && galleryFilter === "liked") {
+    setGalleryFilter("all");
+  }
 
   const loadMedia = useCallback(
     async (initial = false, options: LoadMoreOptions = {}) => {
@@ -643,16 +647,31 @@ export default function GuestEventPage() {
   if (loadingEvent) {
     return (
       <div className="flex min-h-screen flex-1 items-center justify-center bg-background p-6">
-        <div className="text-sm text-muted-foreground">Loading event…</div>
+        <div role="status" className="flex flex-col items-center gap-3 text-sm text-muted-foreground">
+          <span aria-hidden="true" className="size-8 animate-spin rounded-full border-2 border-muted-foreground/25 border-t-[var(--highlight)]" />
+          Loading event…
+        </div>
       </div>
     );
   }
 
   if (eventError || !event) {
     return (
-      <div className="flex min-h-screen flex-1 items-center justify-center bg-background p-6">
-        <div className="text-sm text-red-500">{eventError ?? "Event not found"}</div>
-      </div>
+      <StatusScreen
+        code="404"
+        title="We couldn't open this event."
+        description="The link may be mistyped, or the organizer may have removed the event. Check the link or scan the event's QR code again. If your signal is weak, try again in a moment."
+        actions={
+          <>
+            <button type="button" onClick={() => window.location.reload()} className={statusPrimaryButton}>
+              Try again
+            </button>
+            <Link href="/" className={statusSecondaryButton}>
+              Go to Snap2Snap
+            </Link>
+          </>
+        }
+      />
     );
   }
 

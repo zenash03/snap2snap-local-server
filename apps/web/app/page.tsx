@@ -106,7 +106,7 @@ const homeUseCases = useCases.filter((useCase) =>
 );
 
 const marqueeItems = [
-  "Loved by 10,000+ hosts",
+  "Free to start",
   "No app downloads",
   "Instant live slideshow",
   "Original-quality downloads",
@@ -256,7 +256,7 @@ export default async function LandingPage() {
           occasions={homeUseCases}  
         />
 
-        {/* ─── STATS / CTA BANNER — full-bleed purple, no SocialProofPan ─── */}
+        {/* ─── STATS / CTA BANNER — full-bleed purple ─── */}
         <section
           className="landing-reveal landing-brand-block bg-brand-surface px-6 py-20 text-white sm:px-12 sm:py-28 lg:px-24 lg:py-32"
           aria-label="Stats and CTA"

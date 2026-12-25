@@ -21,6 +21,12 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @app/shared build
+      - name: Typecheck
+        run: |
+          pnpm --filter @app/web typecheck
+          pnpm --filter @app/api exec tsc --noEmit -p tsconfig.json
+      - name: Lint (web)
+        run: pnpm --filter @app/web lint
       - run: pnpm test
         env:
           DATABASE_URL: postgresql://user:pass@127.0.0.1:5432/ci

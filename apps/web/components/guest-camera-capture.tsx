@@ -47,7 +47,15 @@ export function GuestCameraCapture({
   const [error, setError] = useState<string | null>(null);
   const [frameAspect, setFrameAspect] = useState(1080 / 1350);
 
-  activeRef.current = active;
+  useEffect(() => {
+    activeRef.current = active;
+  }, [active]);
+
+  // Turning the camera off clears its on-screen state straight away.
+  if (!active && (live || starting)) {
+    setLive(false);
+    setStarting(false);
+  }
 
   const release = () => {
     requestId.current += 1;
@@ -59,13 +67,17 @@ export function GuestCameraCapture({
   };
 
   useEffect(() => {
-    if (!active) release();
+    if (!active) {
+      requestId.current += 1;
+      stopStream(streamRef.current);
+      streamRef.current = null;
+      if (videoRef.current) videoRef.current.srcObject = null;
+    }
     return () => {
       requestId.current += 1;
       stopStream(streamRef.current);
       streamRef.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active]);
 
   const openDeviceCamera = () => {

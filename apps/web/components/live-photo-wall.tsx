@@ -1,5 +1,6 @@
 "use client";
 
+import { useLatestRef } from "@/lib/use-latest-ref";
 import { useEffect, useRef, useState, type AnimationEvent, type CSSProperties } from "react";
 import { PlayIcon } from "@phosphor-icons/react";
 import type { SlideshowMedia } from "@/components/event-slideshow-overlay";
@@ -306,12 +307,12 @@ export function LivePhotoWall({
   paused: boolean;
 }) {
   const reducedMotion = usePrefersReducedMotion();
-  const mediaRef = useRef(media);
-  mediaRef.current = media;
-  const pausedRef = useRef(paused);
-  pausedRef.current = paused;
+  const mediaRef = useLatestRef(media);
+  const pausedRef = useLatestRef(paused);
   const sessionRef = useRef<WallSession | null>(null);
   const stageRef = useRef<Stage>({ w: 0, h: 0 });
+  // Width for rendering card positions; the ref is for timers.
+  const [stageWidth, setStageWidth] = useState(0);
   const layerRef = useRef<HTMLDivElement>(null);
   const nodesRef = useRef<Map<number, HTMLDivElement>>(new Map());
   const generation = useRef(0);
@@ -338,7 +339,11 @@ export function LivePhotoWall({
       }
     };
     measure();
-    const observer = new ResizeObserver(measure);
+    // Fires once on observe, then on every resize.
+    const observer = new ResizeObserver(() => {
+      measure();
+      setStageWidth(stageRef.current.w);
+    });
     observer.observe(el);
     return () => observer.disconnect();
   }, [reducedMotion, media.length]);
@@ -476,7 +481,7 @@ export function LivePhotoWall({
     );
   }
 
-  const metrics = stageMetrics(stageRef.current.w || 1280);
+  const metrics = stageMetrics(stageWidth || 1280);
   const byId = new Map(media.map((item) => [item.id, item]));
 
   return (

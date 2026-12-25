@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   CaretLeftIcon,
@@ -240,13 +240,16 @@ export function EventSlideshowOverlay({
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const [paused, setPaused] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
+  // Bumped on every interaction to restart the hide-controls timer.
   const [interactionAt, setInteractionAt] = useState(0);
   const [style, setStyle] = useState<SlideshowStyle>(() => visibleStyle(defaultStyle, variant));
   const rootRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [fullscreenState, setIsFullscreen] = useState(false);
+  const isFullscreen = open && fullscreenState;
   const currentIdRef = useRef<string | null>(null);
-  const pendingAdvanceRef = useRef(false);
+  // Waiting for the next page so "next" can move on once it arrives.
+  const [pendingAdvance, setPendingAdvance] = useState(false);
   const cursorRef = useRef<string | null>(null);
   const hasMoreRef = useRef(false);
   const moreInFlightRef = useRef<Promise<boolean> | null>(null);
@@ -256,15 +259,17 @@ export function EventSlideshowOverlay({
   const heldThumbsRef = useRef(new Map<string, string>());
   const thumbMissesRef = useRef(new Map<string, number>());
   const loadingRef = useRef(false);
-  internalMediaRef.current = internalMedia;
-  loadingRef.current = loading;
+  useLayoutEffect(() => {
+    internalMediaRef.current = internalMedia;
+    loadingRef.current = loading;
+  });
 
   const media = controlled ? items : internalMedia;
   const hasMore = controlled ? Boolean(hasMoreProp) : internalHasMore;
 
   const revealControls = () => {
     setControlsVisible(true);
-    setInteractionAt(Date.now());
+    setInteractionAt((n) => n + 1);
   };
 
   const loadInternalPage = useCallback(
@@ -320,10 +325,8 @@ export function EventSlideshowOverlay({
         }
       };
 
-      if (initial) {
-        setLoading(true);
-        return run();
-      }
+      // The loading state for the first page is set when the slideshow opens.
+      if (initial) return run();
 
       const promise = run();
       moreInFlightRef.current = promise;
@@ -385,46 +388,46 @@ export function EventSlideshowOverlay({
     [controlled, onLoadMore, loadInternalPage]
   );
 
+  // Each time the slideshow opens, start fresh (adjusting state while
+  // rendering rather than in an effect).
+  const [wasOpen, setWasOpen] = useState(false);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setCurrentIndex(initialIndex);
+      setPaused(false);
+      setControlsVisible(true);
+      setInteractionAt((n) => n + 1);
+      setPendingAdvance(false);
+      setLoading(!controlled && Boolean(mediaPath));
+    }
+  }
+
+  // The style follows the stored choice whenever it is opened or its inputs change.
+  const styleKey = open ? [defaultStyle, persistKey, lockStyle, variant].join("|") : null;
+  const [appliedStyleKey, setAppliedStyleKey] = useState<string | null>(null);
+  if (styleKey !== appliedStyleKey) {
+    setAppliedStyleKey(styleKey);
+    if (styleKey !== null) {
+      setStyle(
+        visibleStyle(
+          variant === "wall" || lockStyle ? defaultStyle : (readStoredStyle(persistKey) ?? defaultStyle),
+          variant
+        )
+      );
+    }
+  }
+
   useEffect(() => {
     if (!open) return;
-
-    setCurrentIndex(initialIndex);
-    setPaused(false);
-    setControlsVisible(true);
-    setInteractionAt(Date.now());
-    setStyle(
-      visibleStyle(
-        variant === "wall" || lockStyle ? defaultStyle : (readStoredStyle(persistKey) ?? defaultStyle),
-        variant
-      )
-    );
-    pendingAdvanceRef.current = false;
     currentIdRef.current = null;
-
-    if (!controlled) {
-      void loadInternalPage(true);
-    } else {
-      setLoading(false);
-    }
+    if (!controlled) void loadInternalPage(true);
   }, [open, initialIndex, controlled, loadInternalPage]);
 
   useEffect(() => {
     if (!open) return;
-    setStyle(
-      visibleStyle(
-        variant === "wall" || lockStyle ? defaultStyle : (readStoredStyle(persistKey) ?? defaultStyle),
-        variant
-      )
-    );
-  }, [open, defaultStyle, persistKey, lockStyle, variant]);
-
-  useEffect(() => {
-    if (!open) {
-      setIsFullscreen(false);
-      return;
-    }
+    // Fullscreen changes always fire these events, including on entering.
     const sync = () => setIsFullscreen(Boolean(fullscreenElement()));
-    sync();
     document.addEventListener("fullscreenchange", sync);
     document.addEventListener("webkitfullscreenchange", sync);
     return () => {
@@ -462,15 +465,16 @@ export function EventSlideshowOverlay({
     if (current) currentIdRef.current = current.id;
   }, [media, currentIndex]);
 
-  useEffect(() => {
-    if (!open || media.length === 0) return;
-    const kept = indexOfId(media, currentIdRef.current);
-    if (kept >= 0) {
-      setCurrentIndex((idx) => (idx === kept ? idx : kept));
-      return;
+  // When the list changes (new uploads, removals), stay on the same photo.
+  const [indexedMedia, setIndexedMedia] = useState(media);
+  if (indexedMedia !== media) {
+    setIndexedMedia(media);
+    if (open && media.length > 0) {
+      const kept = indexOfId(media, indexedMedia[currentIndex]?.id ?? null);
+      const next = kept >= 0 ? kept : Math.min(currentIndex, media.length - 1);
+      if (next !== currentIndex) setCurrentIndex(next);
     }
-    setCurrentIndex((idx) => Math.min(idx, media.length - 1));
-  }, [media, open]);
+  }
 
   useEffect(() => {
     if (!open || !hasMore || media.length === 0) return;
@@ -478,15 +482,14 @@ export function EventSlideshowOverlay({
     void requestMore();
   }, [open, hasMore, currentIndex, media.length, requestMore]);
 
-  useEffect(() => {
-    if (!pendingAdvanceRef.current) return;
+  if (pendingAdvance) {
     if (currentIndex < media.length - 1) {
-      pendingAdvanceRef.current = false;
-      setCurrentIndex((idx) => idx + 1);
-      return;
+      setPendingAdvance(false);
+      setCurrentIndex(currentIndex + 1);
+    } else if (!hasMore) {
+      setPendingAdvance(false);
     }
-    if (!hasMore) pendingAdvanceRef.current = false;
-  }, [media.length, hasMore, currentIndex]);
+  }
 
   const goNext = useCallback(
     (fromUser = false) => {
@@ -496,9 +499,9 @@ export function EventSlideshowOverlay({
         return;
       }
       if (hasMore) {
-        pendingAdvanceRef.current = true;
+        setPendingAdvance(true);
         void requestMore(fromUser).then((ok) => {
-          if (!ok) pendingAdvanceRef.current = false;
+          if (!ok) setPendingAdvance(false);
         });
         return;
       }
@@ -541,10 +544,7 @@ export function EventSlideshowOverlay({
 
   useEffect(() => {
     if (!open) return;
-    if (paused) {
-      setControlsVisible(true);
-      return;
-    }
+    if (paused) return;
 
     const timer = window.setTimeout(() => {
       setControlsVisible(false);
@@ -616,6 +616,8 @@ export function EventSlideshowOverlay({
     enterFullscreen();
   };
 
+  // Controls stay up while paused, so they are still showing on resume.
+  if (open && paused && !controlsVisible) setControlsVisible(true);
   const showPlayPause = paused || controlsVisible;
 
   const overlay = (

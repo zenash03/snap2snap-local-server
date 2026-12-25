@@ -123,11 +123,10 @@ export default function EventDashboardPage() {
       router.replace("/events");
       return;
     }
-    if (
-      shouldShowWelcomeFromOnboarding(slug) ||
-      (!hasSeenWelcome(slug) && event)
-    ) {
-      setWelcomeOpen(true);
+    if (shouldShowWelcomeFromOnboarding(slug) || !hasSeenWelcome(slug)) {
+      // Open once the dashboard has painted.
+      const frame = requestAnimationFrame(() => setWelcomeOpen(true));
+      return () => cancelAnimationFrame(frame);
     }
   }, [event, eventReady, router, slug]);
 

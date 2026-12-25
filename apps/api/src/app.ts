@@ -2,6 +2,7 @@ import "./load-env.js";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { bodyLimit } from "hono/body-limit";
+import { secureHeaders } from "hono/secure-headers";
 import { authRoutes } from "./routes/auth.js";
 import {
   eventRoutes,
@@ -66,6 +67,19 @@ app.use(
 const tooLarge = (c: { json: (body: unknown, status: number) => Response }) =>
   c.json({ error: "Request body is too large" }, 413);
 
+// Standard browser protections. QR images and media are loaded by the
+// web app from another origin, so resources may be read cross-origin.
+app.use(
+  "*",
+  secureHeaders({
+    crossOriginResourcePolicy: "cross-origin",
+    // Guest downloads load an API URL in a hidden frame from the web app's
+    // origin; a JSON API has nothing to protect from framing.
+    xFrameOptions: false,
+    crossOriginOpenerPolicy: "same-origin-allow-popups",
+    referrerPolicy: "strict-origin-when-cross-origin",
+  })
+);
 app.use("/auth/*", bodyLimit({ maxSize: 64 * 1024, onError: tooLarge }));
 app.use("/events/*", bodyLimit({ maxSize: 256 * 1024, onError: tooLarge }));
 app.use("/e/*", bodyLimit({ maxSize: 256 * 1024, onError: tooLarge }));

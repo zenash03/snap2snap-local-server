@@ -109,8 +109,23 @@ export default function DashboardPage() {
     }
   };
 
+  // First load: the loading state is already set from the cache check above.
   useEffect(() => {
-    void loadAnalytics();
+    let cancelled = false;
+    fetchOrganizerDashboardAnalytics({ force: false })
+      .then((response) => {
+        if (!cancelled) setAnalytics(response);
+      })
+      .catch((err) => {
+        console.error(err);
+        if (!cancelled) reportApiError(err, "Failed to load dashboard analytics.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const mediaChartData = useMemo(() => {

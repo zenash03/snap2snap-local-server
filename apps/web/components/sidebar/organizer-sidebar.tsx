@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, type ComponentType } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type ComponentType } from "react";
 import { RankingIcon } from "@phosphor-icons/react";
 import {
   Calendar,
@@ -53,9 +53,22 @@ function readSavedSlug() {
   return localStorage.getItem(CURRENT_SLUG_KEY);
 }
 
+const SAVED_SLUG_EVENT = "snap2snap-saved-slug";
+
 function writeSavedSlug(slug: string) {
   if (typeof window === "undefined") return;
+  if (localStorage.getItem(CURRENT_SLUG_KEY) === slug) return;
   localStorage.setItem(CURRENT_SLUG_KEY, slug);
+  window.dispatchEvent(new Event(SAVED_SLUG_EVENT));
+}
+
+function subscribeSavedSlug(onChange: () => void) {
+  window.addEventListener(SAVED_SLUG_EVENT, onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    window.removeEventListener(SAVED_SLUG_EVENT, onChange);
+    window.removeEventListener("storage", onChange);
+  };
 }
 
 function isNavActive(pathname: string, href: string) {
@@ -106,7 +119,7 @@ export function Sidebar() {
   const inEventContext = Boolean(eventSlug);
 
   const [events, setEvents] = useState<EventSummary[]>([]);
-  const [savedSlug, setSavedSlug] = useState<string | null>(null);
+  const savedSlug = useSyncExternalStore(subscribeSavedSlug, readSavedSlug, () => null);
   const [newEventOpen, setNewEventOpen] = useState(false);
   const [accountLabel, setAccountLabel] = useState("Organizer");
 
@@ -124,13 +137,7 @@ export function Sidebar() {
   }, []);
 
   useEffect(() => {
-    setSavedSlug(readSavedSlug());
-  }, [pathname]);
-
-  useEffect(() => {
-    if (!eventSlug) return;
-    writeSavedSlug(eventSlug);
-    setSavedSlug(eventSlug);
+    if (eventSlug) writeSavedSlug(eventSlug);
   }, [eventSlug]);
 
   const activeSlug = eventSlug ?? savedSlug;
@@ -158,7 +165,6 @@ export function Sidebar() {
 
   const openEvent = (slug: string) => {
     writeSavedSlug(slug);
-    setSavedSlug(slug);
     router.push(`/events/${slug}`);
   };
 

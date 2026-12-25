@@ -93,11 +93,18 @@ export default function EventMediaPage() {
   const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
   const [deleteAllBusy, setDeleteAllBusy] = useState(false);
 
+  // Show the loading state again whenever a different event's media loads.
+  const mediaKey = eventReady && slug ? slug : null;
+  const [loadingKey, setLoadingKey] = useState(mediaKey);
+  if (loadingKey !== mediaKey) {
+    setLoadingKey(mediaKey);
+    if (mediaKey) setMediaLoading(true);
+  }
+
   useEffect(() => {
     if (!eventReady || !slug) return;
 
     let cancelled = false;
-    setMediaLoading(true);
 
     const load = async () => {
       try {

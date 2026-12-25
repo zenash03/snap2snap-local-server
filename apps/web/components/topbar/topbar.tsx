@@ -171,11 +171,13 @@ export function TopBar() {
   const router = useRouter();
   const pathname = usePathname();
   const [organizer, setOrganizer] = useState<OrganizerUser | null>(null);
-  const [events, setEvents] = useState<EventSummary[]>([]);
+  const [loadedEvents, setEvents] = useState<EventSummary[]>([]);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
 
   const pageMeta = useMemo(() => getPageMeta(pathname), [pathname]);
   const eventSlug = extractEventSlug(pathname);
+  // Only relevant inside an event; elsewhere the switcher is hidden.
+  const events = eventSlug ? loadedEvents : [];
   const currentEvent = events.find((event) => event.slug === eventSlug) ?? null;
 
   useEffect(() => {
@@ -186,10 +188,7 @@ export function TopBar() {
   }, []);
 
   useEffect(() => {
-    if (!eventSlug) {
-      setEvents([]);
-      return;
-    }
+    if (!eventSlug) return;
 
     const load = async () => {
       try {

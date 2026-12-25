@@ -11,16 +11,15 @@ export default function CalendarPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    setToday(new Date());
-
     const load = async () => {
-      setLoading(true);
       try {
         const res = await fetchOrganizerEvents<CalendarEvent[]>();
         setEvents(res);
       } catch (err) {
         reportApiError(err, "Failed to load events");
       } finally {
+        // "Today" comes from the browser's clock, never the server's.
+        setToday(new Date());
         setLoading(false);
       }
     };

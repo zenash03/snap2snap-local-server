@@ -52,6 +52,17 @@ export function EventRouteProvider({ children }: { children: ReactNode }) {
   const slug = params?.slug as string;
   const [event, setEvent] = useState<OrganizerEventRecord | null>(null);
   const [eventReady, setEventReady] = useState(false);
+  const [loadedSlug, setLoadedSlug] = useState<string | null>(null);
+
+  // When the slug changes, show the cached event straight away (or a
+  // loading state) before the fresh list arrives.
+  if (loadedSlug !== slug) {
+    setLoadedSlug(slug);
+    const cached = getOrganizerEventsCache<OrganizerEventRecord[]>();
+    const cachedEvent = cached?.find((item) => item.slug === slug) ?? null;
+    setEvent(cachedEvent);
+    setEventReady(Boolean(cachedEvent));
+  }
 
   const syncFromList = useCallback(
     (events: OrganizerEventRecord[]) => {
@@ -63,16 +74,6 @@ export function EventRouteProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
-
-    const cached = getOrganizerEventsCache<OrganizerEventRecord[]>();
-    const cachedEvent = cached?.find((item) => item.slug === slug) ?? null;
-    if (cachedEvent) {
-      setEvent(cachedEvent);
-      setEventReady(true);
-    } else {
-      setEvent(null);
-      setEventReady(false);
-    }
 
     void fetchOrganizerEvents<OrganizerEventRecord[]>().then((events) => {
       if (cancelled) return;

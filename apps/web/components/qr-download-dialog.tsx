@@ -182,12 +182,15 @@ export function QrDownloadDialog({
   const [greeting, setGreeting] = useState("");
   const [downloading, setDownloading] = useState(false);
 
-  useEffect(() => {
+  // Each time the dialog opens, start from the warm layout.
+  const [wasOpen, setWasOpen] = useState(false);
+  if (open !== wasOpen) {
+    setWasOpen(open);
     if (open) {
       setSelectedLayout("warm");
       setGreeting(QR_LAYOUT_CONFIG.warm.defaultGreeting);
     }
-  }, [open]);
+  }
 
   const handleLayoutChange = (layout: QrLayout) => {
     setSelectedLayout(layout);

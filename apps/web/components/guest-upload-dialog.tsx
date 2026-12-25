@@ -98,9 +98,12 @@ export function GuestUploadDialog({
     };
   }, []);
 
-  useEffect(() => {
+  // Clear the last success message each time the dialog opens.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
     if (open) setSuccess(null);
-  }, [open]);
+  }
 
   const patch = (id: string, changes: Partial<UploadItem>) =>
     setItems((prev) => prev.map((u) => (u.id === id ? { ...u, ...changes } : u)));

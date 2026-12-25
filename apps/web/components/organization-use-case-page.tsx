@@ -4,7 +4,6 @@ import { PublicHeader } from "@/components/public-header";
 import { SiteFooter } from "@/components/site-footer";
 import { UseCaseHero } from "@/components/marketing/use-case-hero";
 import { LandingHowItWorks } from "@/components/landing-page/landing-how-it-works";
-import { TrustLogos } from "@/components/marketing/trust-logos";
 import { FeatureImageGrid } from "@/components/marketing/feature-image-grid";
 import { AllYouNeedGrid } from "@/components/marketing/all-you-need-grid";
 import { TestimonialsRow } from "@/components/marketing/testimonials-row";
@@ -66,11 +65,6 @@ export function OrganizationUseCasePage({ useCase }: { useCase: UseCase }) {
           imageAlt={`Attendees sharing photos at a ${labelLower} event`}
           cta={{ label: "Create your event", href: "/dashboard" }}
           assurances={["No app for attendees", "Your branding", "Free to start"]}
-        />
-
-        <TrustLogos
-          label="Trusted by event teams everywhere"
-          imageSrc={marketingImages.socialProof}
         />
 
         <FeatureImageGrid

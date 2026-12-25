@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useState, FormEvent } from "react";
+import { useEffect, useState, FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
@@ -145,6 +145,13 @@ export default function EventSettingsPage() {
   const [tab, setTab] = useState<TabId>(() =>
     settingsTabFromQuery(searchParams.get("tab"))
   );
+  // Follow ?tab= when it changes (e.g. back/forward or a link).
+  const queryTab = searchParams.get("tab");
+  const [syncedQueryTab, setSyncedQueryTab] = useState(queryTab);
+  if (queryTab !== syncedQueryTab) {
+    setSyncedQueryTab(queryTab);
+    setTab(settingsTabFromQuery(queryTab));
+  }
   const [formsHydrated, setFormsHydrated] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formDescription, setFormDescription] = useState("");
@@ -204,8 +211,6 @@ export default function EventSettingsPage() {
 
   useEffect(() => {
     const rawTab = searchParams.get("tab");
-    const nextTab = settingsTabFromQuery(rawTab);
-    setTab(nextTab);
     if (
       rawTab === "plan" &&
       !ORGANIZER_PLANS_UI_ENABLED &&
@@ -214,22 +219,21 @@ export default function EventSettingsPage() {
       router.replace(`/events/${slug}/settings?tab=general`, { scroll: false });
     }
 
-    if (!ORGANIZER_PLANS_UI_ENABLED) {
-      return;
-    }
+  }, [searchParams, router, slug]);
 
-    const payment = searchParams.get("payment");
-    if (payment === "success") {
+  // Message for ?payment=success|cancelled|failed after returning from Whop.
+  const paymentParam = searchParams.get("payment");
+  const [shownPaymentParam, setShownPaymentParam] = useState<string | null>(null);
+  if (ORGANIZER_PLANS_UI_ENABLED && paymentParam !== shownPaymentParam) {
+    setShownPaymentParam(paymentParam);
+    if (paymentParam === "success") {
       setPlanMessage("Payment received. Unlocking paid features…");
-      return;
-    }
-    if (payment === "cancelled") {
+    } else if (paymentParam === "cancelled") {
       setPlanMessage("Checkout was cancelled. No charge was made.");
-    }
-    if (payment === "failed") {
+    } else if (paymentParam === "failed") {
       setPlanMessage("Payment failed. You can try checkout again.");
     }
-  }, [searchParams, router, slug]);
+  }
 
   useEffect(() => {
     if (searchParams.get("payment") !== "success" || !slug) return;
@@ -331,55 +335,54 @@ export default function EventSettingsPage() {
     };
   }, [event?.id, event?.paymentStatus, slug, searchParams]);
 
-  useLayoutEffect(() => {
-    if (!eventReady || !event) {
+  // Fill the forms from the event when it loads, and again whenever its
+  // saved basics change (adjusting state during render, not in an effect).
+  const formKey =
+    eventReady && event
+      ? [slug, event.id, event.eventDate, event.uploadsDeadline, event.name, event.category].join("|")
+      : null;
+  const [loadedFormKey, setLoadedFormKey] = useState<string | null>(null);
+  if (formKey !== loadedFormKey) {
+    setLoadedFormKey(formKey);
+    if (!event || formKey === null) {
       setFormsHydrated(false);
-      return;
+    } else {
+      setFormName(event.name);
+      setFormDate(event.eventDate ? dateInputValue(event.eventDate) : "");
+      setFormCategory(event.category ?? "other");
+      setFormProtected(event.protected);
+      setFormPrimaryColor(event.primaryColor ?? "#ffffff");
+      setFormBackgroundVariant(event.backgroundVariant ?? "dark");
+      setFormTemplate(event.template || "classic");
+      setFormPOVEnabled(event.povEnabled ?? false);
+      setFormPovMaxPerGuest(event.povMaxPerGuest ?? 0);
+      setFormPovRevealAt(event.povRevealAt ? event.povRevealAt.slice(0, 10) : "");
+      setFormCoverLayout(event.coverLayout ?? "banner");
+      setFormCoverOverlay(event.coverOverlay ?? "none");
+      setFormSlideshowStyle(event.slideshowStyle ?? "classic");
+      setFormPhotoWallCoverBackground(event.photoWallCoverBackground ?? false);
+      setFormUploadsEnabled(event.uploadsEnabled ?? true);
+      setFormGuestDownloadsEnabled(event.guestDownloadsEnabled ?? true);
+      setFormRequireMediaApproval(event.requireMediaApproval ?? false);
+      setFormDescription(event.description ?? "");
+      setFormHashtag(event.hashtag ?? "");
+      setFormVoting(event.votingEnabled ?? false);
+      setFormVotingDeadline(
+        event.votingDeadline ? event.votingDeadline.slice(0, 16) : ""
+      );
+      setFormShowVotes(event.showVoteCounts ?? true);
+      setFormSelfVote(event.allowSelfVoting ?? false);
+      setFormHideAttribution(event.hideAttribution ?? false);
+      setFormUseFrame(event.useFrame ?? false);
+      setFormFrameKind(event.frameKind === "custom" ? "custom" : "snap2snap");
+      setFormAllowOriginal(event.allowOriginalDownload ?? true);
+      setWinnerNote(event.winnerDisplayName ?? null);
+      setFormUploadsDeadline(
+        event.uploadsDeadline ? dateInputValue(event.uploadsDeadline) : ""
+      );
+      setFormsHydrated(true);
     }
-
-    setFormName(event.name);
-    setFormDate(event.eventDate ? dateInputValue(event.eventDate) : "");
-    setFormCategory(event.category ?? "other");
-    setFormProtected(event.protected);
-    setFormPrimaryColor(event.primaryColor ?? "#ffffff");
-    setFormBackgroundVariant(event.backgroundVariant ?? "dark");
-    setFormTemplate(event.template || "classic");
-    setFormPOVEnabled(event.povEnabled ?? false);
-    setFormPovMaxPerGuest(event.povMaxPerGuest ?? 0);
-    setFormPovRevealAt(event.povRevealAt ? event.povRevealAt.slice(0, 10) : "");
-    setFormCoverLayout(event.coverLayout ?? "banner");
-    setFormCoverOverlay(event.coverOverlay ?? "none");
-    setFormSlideshowStyle(event.slideshowStyle ?? "classic");
-    setFormPhotoWallCoverBackground(event.photoWallCoverBackground ?? false);
-    setFormUploadsEnabled(event.uploadsEnabled ?? true);
-    setFormGuestDownloadsEnabled(event.guestDownloadsEnabled ?? true);
-    setFormRequireMediaApproval(event.requireMediaApproval ?? false);
-    setFormDescription(event.description ?? "");
-    setFormHashtag(event.hashtag ?? "");
-    setFormVoting(event.votingEnabled ?? false);
-    setFormVotingDeadline(
-      event.votingDeadline ? event.votingDeadline.slice(0, 16) : ""
-    );
-    setFormShowVotes(event.showVoteCounts ?? true);
-    setFormSelfVote(event.allowSelfVoting ?? false);
-    setFormHideAttribution(event.hideAttribution ?? false);
-    setFormUseFrame(event.useFrame ?? false);
-    setFormFrameKind(event.frameKind === "custom" ? "custom" : "snap2snap");
-    setFormAllowOriginal(event.allowOriginalDownload ?? true);
-    setWinnerNote(event.winnerDisplayName ?? null);
-    setFormUploadsDeadline(
-      event.uploadsDeadline ? dateInputValue(event.uploadsDeadline) : ""
-    );
-    setFormsHydrated(true);
-  }, [
-    slug,
-    eventReady,
-    event?.id,
-    event?.eventDate,
-    event?.uploadsDeadline,
-    event?.name,
-    event?.category,
-  ]);
+  }
 
   useEffect(() => {
     if (eventReady && !event) {

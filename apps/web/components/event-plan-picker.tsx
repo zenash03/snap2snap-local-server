@@ -28,14 +28,26 @@ type EventPlanPickerProps = {
 
 export function EventPlanPicker({ event }: EventPlanPickerProps) {
   const searchParams = useSearchParams();
+  // ?checkout=premium|pro opens Whop straight away, unless already paid
+  // or the organizer just came back from a cancelled checkout.
+  const requested = searchParams.get("checkout");
+  const autoPlan: PaidEventPlan | null =
+    event.paymentStatus !== "paid" &&
+    searchParams.get("payment") !== "cancelled" &&
+    (requested === "premium" || requested === "pro")
+      ? requested
+      : null;
   const [checkoutLoading, setCheckoutLoading] = useState<PaidEventPlan | null>(
-    null
+    autoPlan
   );
   const autoCheckoutStarted = useRef(false);
 
   const startCheckout = async (plan: PaidEventPlan) => {
     setCheckoutLoading(plan);
+    await openCheckout(plan);
+  };
 
+  const openCheckout = async (plan: PaidEventPlan) => {
     try {
       const result = await apiFetch(`/billing/events/${event.slug}/checkout`, {
         method: "POST",
@@ -48,7 +60,7 @@ export function EventPlanPicker({ event }: EventPlanPickerProps) {
         throw new Error("Whop Checkout URL was not returned.");
       }
 
-      window.location.href = payload.checkoutUrl;
+      window.location.assign(payload.checkoutUrl);
     } catch (err) {
       reportApiError(err, "Unable to start Whop Checkout.");
       setCheckoutLoading(null);
@@ -56,14 +68,12 @@ export function EventPlanPicker({ event }: EventPlanPickerProps) {
   };
 
   useEffect(() => {
-    const checkout = searchParams.get("checkout");
-    if (autoCheckoutStarted.current) return;
-    if (event.paymentStatus === "paid") return;
-    if (searchParams.get("payment") === "cancelled") return;
-    if (checkout !== "premium" && checkout !== "pro") return;
+    if (autoCheckoutStarted.current || !autoPlan) return;
     autoCheckoutStarted.current = true;
-    void startCheckout(checkout);
-  }, [event.paymentStatus, event.slug, searchParams]);
+    void openCheckout(autoPlan);
+    // openCheckout only reads the slug, which is in the deps below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoPlan, event.slug]);
 
   return (
     <div className="grid gap-4 md:grid-cols-3">

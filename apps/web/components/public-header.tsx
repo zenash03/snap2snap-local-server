@@ -27,9 +27,13 @@ export function PublicHeader() {
 
   const closeMobileMenu = () => setMobileOpen(false);
 
-  useEffect(() => {
+  // Close the mobile menu when the page changes (adjusting state during
+  // render, as React recommends, instead of in an effect).
+  const [menuPathname, setMenuPathname] = useState(pathname);
+  if (menuPathname !== pathname) {
+    setMenuPathname(pathname);
     setMobileOpen(false);
-  }, [pathname]);
+  }
 
   useEffect(() => {
     if (!mobileOpen) return;
